@@ -1,0 +1,8 @@
+# Default deny. These exceptions are documentation candidates, not publication approval.
+*
+!/.gitignore
+!/README.md
+!/docs/
+/docs/*
+!/docs/PROJECT_BRIEF.md
+!/docs/SOURCES.md
