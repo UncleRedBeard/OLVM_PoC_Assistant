@@ -1,6 +1,6 @@
 # Sources, reusable material, and gaps
 
-Read-only inventory dated 10 November 2026. Relative links assume the three OLVM project folders remain siblings. These references do not bundle the source projects or grant permission to publish them.
+Initial read-only inventory dated 10 November 2026; additional sources carry their own review dates below. Relative links assume the three OLVM project folders remain siblings. These references do not bundle the source projects or grant permission to publish them.
 
 ## Evidence basis
 
@@ -34,12 +34,23 @@ The [SAN best-practices document](../../OLVM_BOOT_FROM_SAN/docs/OLVM_SAN_Boot_De
 
 ## Prioritized documentation gaps
 
-1. **Bound the first example.** Settle SHE versus standalone coverage, platform/version, host boot and shared-storage example, OS-install depth, and the acceptance endpoint. The brief labels a proposed default, not a user decision.
+1. **Bound the examples for both approved paths.** SHE plus standalone Manager coverage is settled. Define platform/version, host boot and shared-storage examples, OS-install depth, and the acceptance endpoint for each path. The brief separates that approved scope from the remaining proposals.
 2. **Refresh primary evidence.** Reconcile role-specific OS/kernel/Manager/cluster/appliance requirements, repositories, security constraints, and sizing for that exact example. Preserve source section, access date, and unresolved conflicts. Do not inherit wrapper thresholds as product requirements.
 3. **Write a complete native path.** Explain preparation, each native prompt/action, expected observations, and verification without requiring the wrapper, AI, or a plugin. Include approved-mirror preparation or explicitly bound that variation.
 4. **Write failure and recovery branches.** Cover precheck failure, update/reboot failure, partial engine setup, lost management access, enrollment mismatch, and storage identity uncertainty. Bind recovery advice to current native procedures and observed state; do not assume rerunning is safe.
 5. **Define acceptance and evidence.** Separate installation checks from workload, HA/failover, and restore testing. Provide an evidence mapping based on the existing workbook concepts, with unresolved outcomes retained. Plan any disruptive pilot separately.
 6. **Defer automation design.** After the manual path is reviewable, identify only the steps where optional customer-controlled automation would help. Decide reuse then; no service/module is approved for import now.
+
+## Additional source material
+
+### Oracle Luna — Deploy Oracle Virtualization - from Setup to Administration
+
+- **Source:** [Deploy Oracle Virtualization - from Setup to Administration](https://luna.oracle.com/lab/334310b2-6273-4576-bd84-1f7ae1307f3a/steps).
+- **Added and inspected:** 12 November 2026. Content was accessible in an authenticated browser tab on recheck, superseding the initial sign-in-only observation. The page describes a direct-link-only lab.
+- **Observed installation coverage:** an OLVM 4.5/Oracle Linux 8 example using a dedicated Manager and two KVM hosts. The lab provisions infrastructure in OCI using Ansible, then explains native engine setup, portal access, host enrollment, networking, shared storage, templates, and test workloads. It discusses SHE conceptually; its demonstrated Manager installation uses dedicated infrastructure, not the SHE deployment path.
+- **Related material:** VM and storage migration, engine backup, monitoring, snapshots, and user/role administration. Keep those topics mapped to the separate related runbooks; the backup exercise is not a demonstrated DR restore.
+- **Proposed use:** assess the lab's explanations of actions and purpose, validation checklists, and portal walkthroughs during the scope/end-goal discussion about what administrators should see, understand, and control. It offers a standalone-installation and learning-flow reference; SHE procedures still need separate sources.
+- **Evidence limit:** content inspection only, not a command-by-command technical audit or live validation. No lab was launched or executed. Recheck version-specific instructions, lab shortcuts, topology assumptions, and operational claims against current product documentation before adapting them.
 
 ## Primary-source refresh queue
 
