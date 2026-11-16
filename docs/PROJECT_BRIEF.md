@@ -4,7 +4,9 @@
 
 ## Purpose and success
 
-An administrator should be able to explain what an installation step changes, perform it using native procedures, compare the result with an expected observation, and know when to stop and how to investigate or recover. The manual path must stand on its own. Optional customer-controlled automation must map to the same understandable steps and evidence.
+Guide an administrator to a functioning OLVM PoC and leave the customer with the knowledge, deployment aids, and troubleshooting record needed for subsequent deployments. The administrator should be able to explain what an installation step changes, perform it using native procedures, compare the result with an expected observation, and know when to stop and how to investigate or recover. The manual path must stand on its own.
+
+Completion requires both the demonstrated deployment outcomes and the three handoff deliverables below. Delivering the prerequisite-check and installation scripts is required; using them remains optional and customer-controlled. The scripts must map to the same understandable native steps and evidence.
 
 A first runbook is ready for pilot review when it has a bounded, source-checked platform/topology, complete native steps, verification and failure handling, and an explicit acceptance checklist. Pilot review is not live validation. Successful deployment, resilience, and recovery claims require retained observations from separately authorized tests.
 
@@ -27,7 +29,15 @@ This preference belongs to this project's PoC design; it is not a claim that Ora
 
 Once selected, show the architecture for that deployment type, including Engine placement, both KVM hosts, relevant networks, shared storage, the test VM, and its migration path. Identify it as the planned architecture. Exact storage/network details still depend on later environment decisions.
 
-The experience must be interactive: the deployment choice determines the diagram and the applicable guidance. If the administrator changes the choice, the displayed architecture must reflect the new selection. These are recorded requirements; an interface has not been implemented, and its delivery format and subsequent interactions remain under discussion.
+The experience must be interactive: the deployment choice determines the diagram and the applicable guidance. If the administrator changes the choice, the displayed architecture must reflect the new selection. These are recorded requirements; an interface has not been implemented, and its delivery format remains under discussion.
+
+## Guided administrator workflow
+
+After the overview and deployment selection, guide the administrator through environment details and readiness checks. The administrator runs the native commands or performs the indicated console actions and supplies the relevant results. The assistant explains the checks, interprets the supplied evidence, and guides the next step; this workflow does not use direct assistant connections to execute checks on the hosts.
+
+Each step identifies the target node or interface, the purpose of the action, required access, whether it changes the system, the expected result, and the evidence to return. Explain unfamiliar Linux and OLVM details at the point of use. A missing or unclear result stays unverified; a discrepancy leads to guided investigation and correction, with the SC available as coach or support facilitator.
+
+Carry confirmed inputs and decisions forward instead of asking for them again. Maintain a deployment record as work proceeds: selected topology and configuration, actions performed, relevant outputs, expected and observed results, issues encountered, corrective actions, and verification after correction. Distinguish administrator-supplied observations from anything independently verified. Keep credentials out of the conversation record and use approved customer storage for operational evidence. These records support the required completion deliverables.
 
 ## Approved PoC success criteria
 
@@ -47,24 +57,43 @@ Networking and planned host maintenance were added to the required outcomes on 1
 
 For each criterion, retain expected and actual observations with Pass/Fail/Blocked/Not tested status. Detailed prerequisites, steps, and acceptance measurements remain to be drafted. Native networking and host-maintenance references are listed in [Sources](SOURCES.md).
 
+## Required completion deliverables
+
+A functioning deployment alone does not complete the PoC. The customer must also receive:
+
+| Deliverable | Required purpose and content |
+| --- | --- |
+| Prerequisite-check script | A script the customer can use to check prerequisites for their subsequent deployments. Explain the checks, applicable roles and platform assumptions, results, and any prerequisites that still require manual verification. |
+| Deployment and troubleshooting documentation | Record the deployment choices and results, issues encountered, investigation performed, corrective actions, and verification of the outcome. Preserve unresolved issues and untested items explicitly; include source and evidence references where appropriate. |
+| Installation script derived from the assistant session | Create a script from the session's relevant inputs, outputs, and installation decisions, with usage instructions, applicable topology and prerequisites, and an explicit validation status. Its exact coverage and degree of reuse across environments remain to be defined. |
+
+Working design proposal: derive the installation script from the final reviewed installation procedure and configuration; retain failed attempts and their resolutions in the troubleshooting record rather than automatically replaying them. Separate configurable environment values from the procedure and obtain secrets through an appropriate customer-controlled mechanism. These details still need design and validation; a successful guided installation does not by itself prove that the generated script works.
+
+Retain customer-specific deliverables in approved customer operational storage, outside the shareable source repository. Delivery must state what was inspected or tested and what remains unverified. These are required future PoC outputs, not artifacts already implemented or validated by this documentation update.
+
 ## Decisions, working baseline, and proposals
 
 | Status | Direction |
 | --- | --- |
 | User decision | Pivot to a local OLVM PoC Assistant project focused on customer understanding of native installation, verification, and recovery. |
-| User decision | Automation is optional and customer-controlled; a plugin or AI service is not required. |
+| User decision | Script delivery is required at PoC completion; script execution remains optional and customer-controlled. The native procedures and resulting scripts must not require a plugin or AI service. |
 | User decision | General-installation coverage includes both self-hosted engine (SHE) and standalone Manager, with distinct installation paths. |
+| User decision | The starting nodes already have Oracle Linux 9 or Oracle Linux 8 installed using the **Minimal Install** software selection. OS installation is a prerequisite to the guided deployment. Exact supported releases and kernels remain subject to role-specific verification. |
+| User decision | Hostnames, IP addresses, DNS, and time synchronization are all preconfigured. Readiness checks verify their effective behavior and identify discrepancies for correction before proceeding. This prerequisite does not remove the OLVM VM-network configuration exercise from the success criteria. |
+| User preference / expected baseline | Shared storage is provisioned and presented to the intended hosts before the administrator begins. Readiness checks verify visibility and access to the intended resources; creating/configuring the OLVM storage domain remains part of the PoC. Missing storage preparation is an outstanding prerequisite for the administrator and SC to coordinate. |
 | User decision | Three-node standalone is the preferred/default PoC deployment; two-node SHE is the alternative. Ask the administrator to choose before showing the matching architecture diagram. |
 | User decision | The opening experience is interactive and presents an OLVM summary, PoC coverage, success criteria, and the selected planned architecture. |
+| User decision | Guide the administrator through readiness checks and native actions. The administrator runs the checks and supplies results for interpretation; direct assistant execution on the hosts is not the selected interaction model. |
+| User decision | Completion includes a reusable prerequisite-check script, documentation of issues and troubleshooting addressed, and an installation script derived from the assistant session's inputs and outputs. |
 | User decision | This kickoff inventories existing material and creates starter documentation only. |
 | Working baseline retained from prior direction | General OLVM installation first; host boot from SAN as the first extension. |
 | User decision | PoC acceptance includes storage, VM networking, template import, VM creation, live migration, and planned host maintenance as detailed above. |
 | Scope boundary | Keep broader migration, routine administration, and disaster recovery in separate related runbooks. The bounded PoC demonstrations above and installation failure handling are included in the initial runbook. |
-| Proposal for review | Use fresh installations on locally booted hosts for the first general-install examples. Platform/version, storage examples, OS-install depth, and detailed acceptance measurements remain to be settled for the two approved paths. |
+| Proposal for review | Use locally booted hosts for the first general-install examples. Exact platform versions, storage examples, remaining role-specific software preparation, and detailed acceptance measurements remain to be settled for the two approved paths. |
 
 ## Initial boundaries
 
-The current deliverable is an outline and source/gap map. It does not copy or adapt the legacy codebase, deliver an executor/service/plugin, install packages, run host or target tests, activate anything, or create/publish a Git repository. Historical execution approvals do not transfer to a new architecture or target.
+The current work captures requirements in the outline and source/gap map. The required script deliverables are part of the product scope; this requirements update does not implement them, copy or adapt the legacy codebase, deliver an executor/service/plugin, install packages, run host or target tests, or activate anything. Historical execution approvals do not transfer to a new architecture or target.
 
 The inherited installer is a reference implementation, not the general-install path: its compute and self-hosted-engine roles retain mandatory SAN-root checks. Historical plugin and protected-executor designs are background, not the required architecture for this project.
 
@@ -77,12 +106,12 @@ Working title: **General OLVM installation — native procedures and verificatio
 | Stage | Content to write | Evidence and stop/recovery boundary to specify |
 | --- | --- | --- |
 | 1. Scope and installation map | Explain Manager, KVM hosts, engine placement, host boot storage, engine storage, and VM-data storage. State chosen versions, topology, assumptions, exclusions, and owners. | Approved choices and primary references; stop if a supported combination or intended storage role is unresolved. Local host boot does not imply local-only engine/data storage. |
-| 2. Readiness and recovery access | Sizing, installation media/profile, DNS/time, addressing, management connectivity, security policy, repository/mirror access, and console access. Separate observable facts from administrator decisions. | Planned-versus-observed checklist and approved evidence location; stop on discrepancies or missing recovery access. |
-| 3. Prepare the operating systems | Explain native role-specific OS preparation, repository configuration, package policy, prechecks, and update/reboot sequence. Establish which OS-install steps are included versus prerequisites. | Before/after OS, kernel, repository, and precheck observations; define failed-update and failed-boot escalation without promising automatic rollback. |
+| 2. Readiness and recovery access | Guide the administrator through native checks for sizing, the installed Minimal profile, preconfigured hostnames, IP addresses, DNS, and time synchronization. Check that the intended preprovisioned shared storage is visible and accessible to the required hosts. Include management connectivity, security policy, repository/mirror access, and console access. Interpret the results supplied by the administrator and separate observations from decisions. | Planned-versus-observed checklist and approved evidence location; stop on discrepancies or missing recovery access. Preconfigured values and reported storage presentation are not proof of effective behavior. |
+| 3. Prepare the operating systems | Start from installed Oracle Linux 9 or 8 Minimal systems. Verify the installation baseline and applicable platform requirements, then explain native role-specific preparation, repository configuration, package policy, prechecks, and update/reboot sequence. | Before/after OS, kernel, repository, and precheck observations; define failed-update and failed-boot escalation without promising automatic rollback. |
 | 4. Install the Manager | Provide distinct native SHE deployment and standalone Manager installation branches. Explain each branch's prerequisites and native prompts, distinguishing credentials from recordable choices. | Manager access/identity and role-specific setup evidence; stop after partial native setup and preserve logs/checkpoints before any supported recovery attempt. |
 | 5. Verify the engine and enroll hosts | Cover verification for both Manager paths. For SHE, distinguish engine-VM checks from bootstrap-host checks; for standalone, verify the separate Manager. Explain trusted access, cluster selection, native host enrollment, and SHE participation where applicable. | Actual host/engine state, platform compatibility, network changes, and expected identity; stop on mismatches rather than silently moving or reinstalling hosts. |
 | 6. Establish the PoC baseline | Configure data storage and VM networking on both hosts, import the Oracle Linux template, and create the test VM. Identify fencing and backup prerequisites for any later resilience test. | Expected versus observed connectivity/storage/workload results; failed checks remain unresolved, not accepted through a healthy host status. |
-| 7. PoC acceptance and handoff | Demonstrate live migration and a planned host-maintenance cycle against the approved criteria above. Record remaining work and evidence references. Keep resilience/restore testing separately scoped. | Named checks and owners with Pass/Fail/Blocked/Not tested outcomes; no HA, failover, restore, or performance claim without the corresponding test evidence. |
+| 7. PoC acceptance and handoff | Demonstrate live migration and a planned host-maintenance cycle against the approved criteria above. Deliver the prerequisite-check script, deployment/troubleshooting documentation, and session-derived installation script. Record usage instructions, validation status, remaining work, and evidence references. Keep resilience/restore testing separately scoped. | Named checks and owners with Pass/Fail/Blocked/Not tested outcomes, plus all three handoff deliverables; no HA, failover, restore, performance, or script-repeatability claim without the corresponding test evidence. |
 | 8. Failure reference and continuation | Map common failures to native logs, known checkpoints, diagnosis, supported recovery sources, and conditions for resuming. | State what is safe to inspect and what requires a new change decision; do not clear records or rerun partial deployment merely to bypass a stop. |
 
 For each actionable step, use: **purpose → prerequisites and decisions → native action → expected result → verification/evidence → stop condition → recovery or escalation → resume condition**. Record the target role, applicable versions, source section/check date, and whether the step changes the system. Keep secrets out of examples and evidence templates.
@@ -98,12 +127,14 @@ For each actionable step, use: **purpose → prerequisites and decisions → nat
 
 Coverage of **SHE plus standalone Manager is approved**. Both paths need their own prerequisites, installation steps, verification, and failure/recovery guidance; neither is optional coverage.
 
-Before command-level drafting, settle the primary platform/version and storage example, OS installation depth, and detailed acceptance measurements for the approved criteria. Test-VM creation, networking, live migration, and planned host maintenance are required outcomes. Reuse existing evidence for observable facts; ask administrators only for missing intent, constraints, and decisions.
+Before command-level drafting, settle the exact platform versions and storage examples, remaining role-specific software preparation, and detailed acceptance measurements for the approved criteria. The installed Minimal systems already have hostnames, IP addresses, DNS, and time synchronization configured, and shared storage is expected to be provisioned and presented to the intended hosts; verify these in readiness checks. Storage-domain creation, test-VM creation, OLVM VM networking, live migration, and planned host maintenance remain required outcomes. Reuse existing evidence for observable facts; ask administrators only for missing intent, constraints, and decisions.
+
+Define the installation script's task coverage, whether it is tailored to the completed deployment or reusable with new environment inputs, and how both scripts will be validated before handoff. The requirement to provide the scripts and troubleshooting documentation is settled.
 
 ## Next reviewable step
 
-Continue defining what the end user/administrator should see, understand, and control after the interactive overview and deployment selection. The opening requirements above are settled; delivery format and subsequent interactions remain open. Complete this discussion before drafting installation procedures; the outline above is a starting point for review, not a complete user-experience design.
+Continue defining what the end user/administrator should see, understand, and control. The opening experience, guided administrator-run checks, and required handoff deliverables are settled; delivery format, detailed interaction flow, and the script design choices above remain open. Complete this discussion before drafting installation procedures; the outline above is a starting point for review, not a complete user-experience design.
 
-After that review, resolve the remaining example choices and version/topology uncertainties against current Oracle documentation before adding executable commands. Keep all live checks and optional automation as subsequent, separately scoped work.
+After that review, resolve the remaining example choices and version/topology uncertainties against current Oracle documentation before adding executable commands. Script implementation and validation, and all live checks, remain subsequent, separately scoped work.
 
 See [Sources and gaps](SOURCES.md) for the evidence supporting this outline.

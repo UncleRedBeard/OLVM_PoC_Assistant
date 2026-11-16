@@ -1,6 +1,6 @@
 # OLVM PoC Assistant
 
-Help customers understand, perform, verify, and recover from native Oracle Linux Virtualization Manager (OLVM) installation steps. Customer-controlled automation may later assist with selected steps; AI access and a Codex plugin are not required deployment dependencies.
+Guide customers through native Oracle Linux Virtualization Manager (OLVM) installation, verification, and troubleshooting, then provide reusable deployment aids and a record of what was learned. The administrator performs the guided actions. AI access and a Codex plugin are not required dependencies for using the resulting native procedures and scripts.
 
 **Status — 16 November 2026:** scope and success criteria under review. The first runbook is outlined, not yet a verified installation procedure. No executable implementation or live-installation validation is included.
 
@@ -9,9 +9,11 @@ Help customers understand, perform, verify, and recover from native Oracle Linux
 - [Project brief](docs/PROJECT_BRIEF.md): decisions, boundaries, proposed first runbook, and remaining scope choices.
 - [Sources and gaps](docs/SOURCES.md): reusable references, evidence limits, and work needed before writing an executable procedure.
 
-The approved general-installation scope covers **self-hosted engine (SHE) plus standalone Manager**, with distinct installation paths. PoC success includes an Engine and two KVM hosts, shared data storage, VM networking, Oracle Linux template import, VM creation, live migration, and a planned host-maintenance cycle; see the [success criteria](docs/PROJECT_BRIEF.md#approved-poc-success-criteria).
+The approved general-installation scope covers **self-hosted engine (SHE) plus standalone Manager**, with distinct installation paths. PoC success includes an Engine and two KVM hosts, shared data storage, VM networking, Oracle Linux template import, VM creation, live migration, and a planned host-maintenance cycle; see the [success criteria](docs/PROJECT_BRIEF.md#approved-poc-success-criteria). Completion also requires a customer prerequisite-check script for future deployments, documentation of issues and troubleshooting addressed, and an installation script derived from the assistant session's inputs and outputs. See the [required handoff deliverables](docs/PROJECT_BRIEF.md#required-completion-deliverables). Script delivery is required; subsequent execution is customer-controlled.
 
 The planned experience is interactive. It introduces OLVM, PoC coverage, and success criteria, then asks the administrator to choose **three-node standalone Manager (preferred/default)** or **two-node SHE** before showing the matching architecture diagram. See the [opening experience](docs/PROJECT_BRIEF.md#interactive-opening-experience). No interface has been implemented yet.
+
+The starting nodes already have **Oracle Linux 9 or 8 Minimal Install**, with hostnames, IP addresses, DNS, and time synchronization configured. Shared storage is expected to be provisioned and presented to the intended hosts beforehand; storage-domain creation remains part of the PoC. The assistant guides the administrator through readiness checks and interprets the results they provide. Exact release and kernel eligibility must be verified for the chosen roles before deployment.
 
 The working release order is **general OLVM installation first**, followed by a **host boot-from-SAN extension**. Broader migration, routine administration, and disaster recovery belong in separate related runbooks.
 
