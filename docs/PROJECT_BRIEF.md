@@ -1,12 +1,30 @@
 # OLVM PoC Assistant — project brief
 
-10 November 2026 · Initial documentation draft
+16 November 2026 · Scope and success criteria under review
 
 ## Purpose and success
 
 An administrator should be able to explain what an installation step changes, perform it using native procedures, compare the result with an expected observation, and know when to stop and how to investigate or recover. The manual path must stand on its own. Optional customer-controlled automation must map to the same understandable steps and evidence.
 
 A first runbook is ready for pilot review when it has a bounded, source-checked platform/topology, complete native steps, verification and failure handling, and an explicit acceptance checklist. Pilot review is not live validation. Successful deployment, resilience, and recovery claims require retained observations from separately authorized tests.
+
+## Approved PoC success criteria
+
+The target outcome is a working OLVM environment with one Engine and two KVM hosts, demonstrated through the following administrator tasks. SHE and standalone Manager remain distinct installation paths. These are required outcomes to verify during a future PoC, not results already achieved.
+
+| Criterion | Observable completion evidence |
+| --- | --- |
+| Deploy the Engine and two KVM hosts | The Manager is accessible and both intended KVM hosts are enrolled and operational in the intended cluster. |
+| Create/configure a storage domain | The intended data storage domain is active and usable by both hosts for the test VM. |
+| Configure and verify VM networking | The intended logical VM network is assigned to both hosts, the test VM uses the intended vNIC profile, and guest connectivity is verified before and after migration. |
+| Import an Oracle Linux template | The intended template is available for VM creation. |
+| Create an Oracle Linux VM from the template | The VM boots and runs with the intended storage and network configuration. |
+| Live-migrate the VM between hosts | The running VM moves from one KVM host to the other; its destination and guest connectivity are verified. Record observed interruption, if any, rather than assuming zero downtime. |
+| Complete a planned host-maintenance cycle | Workloads are moved off the selected host, the host enters maintenance and returns to service, and host readiness, Manager access, and test-VM availability are verified. The SHE path must account for Engine placement and its topology-specific maintenance requirements. |
+
+Networking and planned host maintenance were added to the required outcomes on 16 November 2026. This bounded maintenance exercise does not add patching, host reboot, forced failure, or HA/failover testing. Other suggested exercises remain proposals outside the approved success criteria.
+
+For each criterion, retain expected and actual observations with Pass/Fail/Blocked/Not tested status. Detailed prerequisites, steps, and acceptance measurements remain to be drafted. Native networking and host-maintenance references are listed in [Sources](SOURCES.md).
 
 ## Decisions, working baseline, and proposals
 
@@ -17,8 +35,9 @@ A first runbook is ready for pilot review when it has a bounded, source-checked 
 | User decision | General-installation coverage includes both self-hosted engine (SHE) and standalone Manager, with distinct installation paths. |
 | User decision | This kickoff inventories existing material and creates starter documentation only. |
 | Working baseline retained from prior direction | General OLVM installation first; host boot from SAN as the first extension. |
-| Scope boundary | Keep migration, routine administration, and disaster recovery in separate related runbooks. Installation failure handling remains part of the installation runbook. |
-| Proposal for review | Use fresh installations on locally booted hosts for the first general-install examples. Platform/version, storage examples, OS-install depth, and acceptance endpoint remain to be settled for the two approved paths. |
+| User decision | PoC acceptance includes storage, VM networking, template import, VM creation, live migration, and planned host maintenance as detailed above. |
+| Scope boundary | Keep broader migration, routine administration, and disaster recovery in separate related runbooks. The bounded PoC demonstrations above and installation failure handling are included in the initial runbook. |
+| Proposal for review | Use fresh installations on locally booted hosts for the first general-install examples. Platform/version, storage examples, OS-install depth, and detailed acceptance measurements remain to be settled for the two approved paths. |
 
 ## Initial boundaries
 
@@ -39,8 +58,8 @@ Working title: **General OLVM installation — native procedures and verificatio
 | 3. Prepare the operating systems | Explain native role-specific OS preparation, repository configuration, package policy, prechecks, and update/reboot sequence. Establish which OS-install steps are included versus prerequisites. | Before/after OS, kernel, repository, and precheck observations; define failed-update and failed-boot escalation without promising automatic rollback. |
 | 4. Install the Manager | Provide distinct native SHE deployment and standalone Manager installation branches. Explain each branch's prerequisites and native prompts, distinguishing credentials from recordable choices. | Manager access/identity and role-specific setup evidence; stop after partial native setup and preserve logs/checkpoints before any supported recovery attempt. |
 | 5. Verify the engine and enroll hosts | Cover verification for both Manager paths. For SHE, distinguish engine-VM checks from bootstrap-host checks; for standalone, verify the separate Manager. Explain trusted access, cluster selection, native host enrollment, and SHE participation where applicable. | Actual host/engine state, platform compatibility, network changes, and expected identity; stop on mismatches rather than silently moving or reinstalling hosts. |
-| 6. Establish the PoC baseline | Specify required data storage and networks, a bounded test workload if selected, and the remaining administrator tasks. Identify fencing and backup prerequisites for any later resilience test. | Expected versus observed connectivity/storage/workload results; failed checks remain unresolved, not accepted through a healthy host status. |
-| 7. Installation acceptance and handoff | Separate installation completion, workload readiness, and optional resilience/restore acceptance. Record remaining work and evidence references. | Named checks and owners with Pass/Fail/Blocked/Not tested outcomes; no HA, failover, restore, or performance claim without the corresponding test evidence. |
+| 6. Establish the PoC baseline | Configure data storage and VM networking on both hosts, import the Oracle Linux template, and create the test VM. Identify fencing and backup prerequisites for any later resilience test. | Expected versus observed connectivity/storage/workload results; failed checks remain unresolved, not accepted through a healthy host status. |
+| 7. PoC acceptance and handoff | Demonstrate live migration and a planned host-maintenance cycle against the approved criteria above. Record remaining work and evidence references. Keep resilience/restore testing separately scoped. | Named checks and owners with Pass/Fail/Blocked/Not tested outcomes; no HA, failover, restore, or performance claim without the corresponding test evidence. |
 | 8. Failure reference and continuation | Map common failures to native logs, known checkpoints, diagnosis, supported recovery sources, and conditions for resuming. | State what is safe to inspect and what requires a new change decision; do not clear records or rerun partial deployment merely to bypass a stop. |
 
 For each actionable step, use: **purpose → prerequisites and decisions → native action → expected result → verification/evidence → stop condition → recovery or escalation → resume condition**. Record the target role, applicable versions, source section/check date, and whether the step changes the system. Keep secrets out of examples and evidence templates.
@@ -48,15 +67,15 @@ For each actionable step, use: **purpose → prerequisites and decisions → nat
 ## Related runbooks
 
 - **SAN boot extension:** add private boot-LUN identity, path/fabric evidence, boot recovery, and SAN acceptance to the general flow. Reference the existing SAN guide and workbook instead of duplicating them now.
-- **Migration:** address source/destination prerequisites, data movement, conversion where applicable, cutover, downtime, validation, and rollback separately. No zero-downtime promise.
-- **Administration:** day-two operations, maintenance, patching, monitoring, and ownership.
+- **Migration:** broader source/destination migration, data movement, conversion where applicable, cutover, downtime, validation, and rollback. The initial PoC includes the bounded live-migration demonstration above. No zero-downtime promise.
+- **Administration:** broader day-two operations, patching, monitoring, and ownership. The initial PoC includes the bounded planned host-maintenance cycle above.
 - **Disaster recovery:** protected backup scope, failure scenarios, documented restore procedures, and measured recovery objectives. An installation repair is not a DR rehearsal.
 
 ## Remaining scope choices
 
 Coverage of **SHE plus standalone Manager is approved**. Both paths need their own prerequisites, installation steps, verification, and failure/recovery guidance; neither is optional coverage.
 
-Before command-level drafting, also settle the primary platform/version and storage example, OS installation depth, and whether acceptance ends at enrolled hosts or includes a test VM. Reuse existing evidence for observable facts; ask administrators only for missing intent, constraints, and decisions. These choices are recorded for the next review.
+Before command-level drafting, settle the primary platform/version and storage example, OS installation depth, and detailed acceptance measurements for the approved criteria. Test-VM creation, networking, live migration, and planned host maintenance are required outcomes. Reuse existing evidence for observable facts; ask administrators only for missing intent, constraints, and decisions.
 
 ## Next reviewable step
 

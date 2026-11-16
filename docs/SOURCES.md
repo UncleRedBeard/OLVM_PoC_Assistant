@@ -34,7 +34,7 @@ The [SAN best-practices document](../../OLVM_BOOT_FROM_SAN/docs/OLVM_SAN_Boot_De
 
 ## Prioritized documentation gaps
 
-1. **Bound the examples for both approved paths.** SHE plus standalone Manager coverage is settled. Define platform/version, host boot and shared-storage examples, OS-install depth, and the acceptance endpoint for each path. The brief separates that approved scope from the remaining proposals.
+1. **Bound the examples for both approved paths.** SHE plus standalone Manager coverage and the PoC success criteria are settled in the brief, including VM networking and planned host maintenance. Define platform/version, host boot and shared-storage examples, OS-install depth, and detailed acceptance measurements for each path.
 2. **Refresh primary evidence.** Reconcile role-specific OS/kernel/Manager/cluster/appliance requirements, repositories, security constraints, and sizing for that exact example. Preserve source section, access date, and unresolved conflicts. Do not inherit wrapper thresholds as product requirements.
 3. **Write a complete native path.** Explain preparation, each native prompt/action, expected observations, and verification without requiring the wrapper, AI, or a plugin. Include approved-mirror preparation or explicitly bound that variation.
 4. **Write failure and recovery branches.** Cover precheck failure, update/reboot failure, partial engine setup, lost management access, enrollment mismatch, and storage identity uncertainty. Bind recovery advice to current native procedures and observed state; do not assume rerunning is safe.
@@ -42,6 +42,15 @@ The [SAN best-practices document](../../OLVM_BOOT_FROM_SAN/docs/OLVM_SAN_Boot_De
 6. **Defer automation design.** After the manual path is reviewable, identify only the steps where optional customer-controlled automation would help. Decide reuse then; no service/module is approved for import now.
 
 ## Additional source material
+
+### Networking and planned host maintenance
+
+Reviewed 16 November 2026 to support the added PoC success criteria:
+
+- [Oracle OLVM networks](https://docs.oracle.com/en/virtualization/oracle-linux-virtualization-manager/admin/admin-admin-networks.html): creating logical VM networks, assigning networks to hosts, and connecting VM interfaces. Use to develop the two-host network and guest-connectivity checks.
+- [Oracle OLVM hosts](https://docs.oracle.com/en/virtualization/oracle-linux-virtualization-manager/admin/admin-host-tasks.html): entering maintenance, migration prerequisites and capacity, and returning a host to service. Use for the planned maintenance exercise; resolve SHE-specific Engine handling separately before executable instructions.
+
+These are procedure references, not evidence of a completed deployment or maintenance test.
 
 ### Oracle Luna — Deploy Oracle Virtualization - from Setup to Administration
 
