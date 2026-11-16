@@ -8,6 +8,27 @@ An administrator should be able to explain what an installation step changes, pe
 
 A first runbook is ready for pilot review when it has a bounded, source-checked platform/topology, complete native steps, verification and failure handling, and an explicit acceptance checklist. Pilot review is not live validation. Successful deployment, resilience, and recovery claims require retained observations from separately authorized tests.
 
+## Audience and SC involvement
+
+The intended administrator has extensive VMware experience and little or no OLVM knowledge. Linux familiarity varies from experienced but not seasoned to primarily Windows administration with little practical Linux experience. These are audience assumptions for this project, not claims about every administrator or industry.
+
+SCs remain attached to the PoCs, ideally acting as coaches and support facilitators. The experience should build on existing virtualization knowledge while explaining the Linux and OLVM details required for the work.
+
+## Interactive opening experience
+
+The administrator starts with an OLVM summary, the planned PoC coverage, and the approved success criteria. The assistant must ask which deployment type they will use **before displaying the planned deployment architecture diagram**.
+
+| Deployment choice | Planned arrangement | Project preference |
+| --- | --- | --- |
+| Three-node standalone Manager | One dedicated Engine node, KVM host01, and KVM host02. | Default/preferred PoC deployment. |
+| Two-node self-hosted engine (SHE) | KVM host01 and KVM host02, with the Engine running as a VM on the KVM hosts. The Engine VM is shown separately from the two host nodes. | Supported alternative. |
+
+This preference belongs to this project's PoC design; it is not a claim that Oracle universally recommends standalone deployment. The administrator chooses their path even though the three-node option is presented as preferred.
+
+Once selected, show the architecture for that deployment type, including Engine placement, both KVM hosts, relevant networks, shared storage, the test VM, and its migration path. Identify it as the planned architecture. Exact storage/network details still depend on later environment decisions.
+
+The experience must be interactive: the deployment choice determines the diagram and the applicable guidance. If the administrator changes the choice, the displayed architecture must reflect the new selection. These are recorded requirements; an interface has not been implemented, and its delivery format and subsequent interactions remain under discussion.
+
 ## Approved PoC success criteria
 
 The target outcome is a working OLVM environment with one Engine and two KVM hosts, demonstrated through the following administrator tasks. SHE and standalone Manager remain distinct installation paths. These are required outcomes to verify during a future PoC, not results already achieved.
@@ -33,6 +54,8 @@ For each criterion, retain expected and actual observations with Pass/Fail/Block
 | User decision | Pivot to a local OLVM PoC Assistant project focused on customer understanding of native installation, verification, and recovery. |
 | User decision | Automation is optional and customer-controlled; a plugin or AI service is not required. |
 | User decision | General-installation coverage includes both self-hosted engine (SHE) and standalone Manager, with distinct installation paths. |
+| User decision | Three-node standalone is the preferred/default PoC deployment; two-node SHE is the alternative. Ask the administrator to choose before showing the matching architecture diagram. |
+| User decision | The opening experience is interactive and presents an OLVM summary, PoC coverage, success criteria, and the selected planned architecture. |
 | User decision | This kickoff inventories existing material and creates starter documentation only. |
 | Working baseline retained from prior direction | General OLVM installation first; host boot from SAN as the first extension. |
 | User decision | PoC acceptance includes storage, VM networking, template import, VM creation, live migration, and planned host maintenance as detailed above. |
@@ -79,7 +102,7 @@ Before command-level drafting, settle the primary platform/version and storage e
 
 ## Next reviewable step
 
-Review the overall scope and end goal, then define what the end user/administrator should see, understand, and control. SHE plus standalone Manager remains the approved coverage baseline. Complete this discussion before drafting installation procedures; the outline above is a starting point for review, not a settled user experience.
+Continue defining what the end user/administrator should see, understand, and control after the interactive overview and deployment selection. The opening requirements above are settled; delivery format and subsequent interactions remain open. Complete this discussion before drafting installation procedures; the outline above is a starting point for review, not a complete user-experience design.
 
 After that review, resolve the remaining example choices and version/topology uncertainties against current Oracle documentation before adding executable commands. Keep all live checks and optional automation as subsequent, separately scoped work.
 
