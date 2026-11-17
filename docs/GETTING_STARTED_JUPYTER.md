@@ -2,20 +2,20 @@
 
 Install the tools and open a Jupyter notebook yourself in VS Code. This guide covers installation and access only.
 
-**Current availability:** the OLVM PoC Assistant notebook has not been delivered yet. You can prepare the environment and confirm notebook access with a blank notebook.
+**Current availability:** the [representative notebook](../notebooks/olvm_poc_representative.ipynb) demonstrates the opening experience and one prerequisite example. It is not an installer.
 
 ## Install the tools
 
-1. Install [Visual Studio Code](https://code.visualstudio.com/download) and [Python 3](https://www.python.org/downloads/) on the computer where you will use the notebook, using your organization's software installation process.
+1. Install [Visual Studio Code](https://code.visualstudio.com/download) and [Python 3.10 or newer](https://www.python.org/downloads/) on the computer where you will use the notebook, using your organization's software installation process.
 2. Open VS Code's **Extensions** view. Install **Python** and **Jupyter**, both published by Microsoft. VS Code opens `.ipynb` files in its notebook editor through the Jupyter extension. [Notebook setup reference](https://code.visualstudio.com/docs/datascience/jupyter-notebooks)
-3. Open a local working folder in VS Code. From the Command Palette, choose **Python: Create Environment**, select **venv**, and choose your installed Python interpreter. Use `.venv` as the environment name. [Environment setup reference](https://code.visualstudio.com/docs/python/environments)
-4. Open a new VS Code terminal with that environment activated and run `python -m pip install ipykernel`. This supplies the Python kernel that runs notebook cells; the local VS Code workflow does not require installing the full `jupyter` package or configuring a separate Jupyter server. [Kernel requirements](https://code.visualstudio.com/docs/datascience/jupyter-kernel-management)
+3. Open the supplied project's root folder in VS Code, keeping the `notebooks` folder and its helper files together. From the Command Palette, choose **Python: Create Environment**, select **venv**, and choose your installed Python interpreter. Use `.venv` as the environment name. [Environment setup reference](https://code.visualstudio.com/docs/python/environments)
+4. Open a new VS Code terminal with that environment activated. From the project root, run `python -m pip install -r notebooks/requirements.txt`. This supplies `ipykernel` for notebook execution and `ipywidgets` for the controls. The local VS Code workflow does not require a separate Jupyter server. [Kernel requirements](https://code.visualstudio.com/docs/datascience/jupyter-kernel-management), [widget installation](https://ipywidgets.readthedocs.io/en/stable/user_install.html)
 
 ## Open the notebook
 
-1. Once the PoC notebook is supplied, open its `.ipynb` file from VS Code's Explorer. To check access beforehand, use **Create: New Jupyter Notebook** from the Command Palette.
+1. Open `notebooks/olvm_poc_representative.ipynb` from VS Code's Explorer.
 2. If VS Code asks about workspace trust, enable it only for the folder and contents you have reviewed and trust; Restricted Mode prevents notebook execution.
 3. Choose **Select Kernel** at the top right, then your `.venv` Python environment. If it is not shown initially, choose **Select Another Kernel** and **Python Environments**. [Kernel selection](https://code.visualstudio.com/docs/datascience/jupyter-kernel-management)
-4. In a blank notebook, enter `1 + 1` in one code cell and click its **Run** button. Output of `2` confirms access to the selected kernel. [Opening and running a notebook](https://code.visualstudio.com/docs/datascience/jupyter-notebooks)
+4. Read the introduction, then click **Run** on the code cell below “Start the interactive example.” A deployment dropdown should appear below it. [Opening and running a notebook](https://code.visualstudio.com/docs/datascience/jupyter-notebooks)
 
-You are ready when the notebook opens and that local check returns `2`. This checks the notebook environment only; OLVM readiness checks belong in the PoC workflow.
+Access is ready when the notebook opens and the deployment dropdown appears. If Python reports a missing module, confirm the selected kernel is the same environment where you installed the requirements. If only widget text appears, confirm Microsoft's Jupyter extension is enabled and reopen the notebook. OLVM guidance and session controls are explained inside the notebook.

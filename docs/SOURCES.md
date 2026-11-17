@@ -51,7 +51,7 @@ Reviewed 17 November 2026 for the customer-launched notebook preference and the 
 - [Manage Jupyter kernels](https://code.visualstudio.com/docs/datascience/jupyter-kernel-management): local Python kernels require `ipykernel`; the full `jupyter` package is not required for that local VS Code workflow.
 - [Python environments in VS Code](https://code.visualstudio.com/docs/python/environments): creating a project environment and selecting its interpreter.
 
-These sources support the short setup guide. The PoC notebook, final dependencies, interactive controls, and save/resume behavior have not been implemented or tested. Windows-specific onboarding is outside the current focus.
+These sources support the short setup guide. The representative notebook now uses `ipykernel` and `ipywidgets` for local controls; see the [widget installation reference](https://ipywidgets.readthedocs.io/en/stable/user_install.html). The prototype covers topology selection, supplied OS identity, save/reopen, and HTML export. Its offline and local Jupyter checks do not establish VS Code rendering or live OLVM readiness. Windows-specific onboarding is outside the current focus.
 
 ### Networking and planned host maintenance
 

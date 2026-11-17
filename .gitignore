@@ -1,4 +1,4 @@
-# Default deny. These exceptions are documentation candidates, not publication approval.
+# Default deny. These reusable-file exceptions are not publication approval.
 *
 !/.gitignore
 !/README.md
@@ -7,3 +7,11 @@
 !/docs/PROJECT_BRIEF.md
 !/docs/SOURCES.md
 !/docs/GETTING_STARTED_JUPYTER.md
+!/notebooks/
+/notebooks/*
+!/notebooks/olvm_poc_representative.ipynb
+!/notebooks/poc_workbook.py
+!/notebooks/requirements.txt
+!/tests/
+/tests/*
+!/tests/test_poc_workbook.py

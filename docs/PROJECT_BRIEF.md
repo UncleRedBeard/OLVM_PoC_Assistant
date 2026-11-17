@@ -20,7 +20,7 @@ SCs remain attached to the PoCs, ideally acting as coaches and support facilitat
 
 The preferred presentation format is a Jupyter notebook that the customer opens and runs in VS Code using Microsoft's existing Jupyter extension. Customers launch the notebook themselves. This preference does not call for a custom VS Code extension or an SC-operated notebook service.
 
-Include a short [getting-started guide](GETTING_STARTED_JUPYTER.md) covering installation of the required tools, selection of the Python kernel, and access to the notebook. Keep it limited to installation and access; the PoC tutorial belongs in the notebook. The initial guide is available, while the notebook and its final runtime dependencies remain to be implemented and validated.
+Include a short [getting-started guide](GETTING_STARTED_JUPYTER.md) covering installation of the required tools, selection of the Python kernel, and access to the notebook. Keep it limited to installation and access; the PoC tutorial belongs in the notebook. The guide and a bounded [representative notebook](../notebooks/olvm_poc_representative.ipynb) are available; the complete workflow and final runtime requirements remain design and validation work.
 
 The notebook presentation does not change the administrator-run deployment model. Native OLVM actions remain with the administrator, and the final prerequisite-check and installation scripts must work independently of the notebook interface.
 
@@ -37,7 +37,7 @@ This preference belongs to this project's PoC design; it is not a claim that Ora
 
 Once selected, show the architecture for that deployment type, including Engine placement, both KVM hosts, relevant networks, shared storage, the test VM, and its migration path. Identify it as the planned architecture. Exact storage/network details still depend on later environment decisions.
 
-The experience must be interactive: the deployment choice determines the diagram and the applicable guidance. If the administrator changes the choice, the displayed architecture must reflect the new selection. These are recorded requirements; the preferred delivery format is Jupyter in VS Code, and an interface has not been implemented.
+The experience must be interactive: the deployment choice determines the diagram and the applicable guidance. If the administrator changes the choice, the displayed architecture must reflect the new selection. The representative notebook implements this opening and one OS-identity example. It uses a local Python kernel and ipywidgets. The complete runbook remains future work, and VS Code widget rendering still needs direct validation.
 
 ## Guided administrator workflow
 
@@ -92,7 +92,7 @@ Retain customer-specific deliverables in approved customer operational storage, 
 | User decision | Three-node standalone is the preferred/default PoC deployment; two-node SHE is the alternative. Ask the administrator to choose before showing the matching architecture diagram. |
 | User decision | The opening experience is interactive and presents an OLVM summary, PoC coverage, success criteria, and the selected planned architecture. |
 | User decision | Customers launch the notebook themselves. Include a short getting-started guide limited to installation and access. Windows-specific setup and Windows-administrator onboarding are outside the current focus. |
-| User preference | Use a Jupyter notebook through Microsoft's existing VS Code Jupyter extension as the presentation experience. Notebook implementation and runtime validation remain future work. |
+| User preference | Use a Jupyter notebook through Microsoft's existing VS Code Jupyter extension as the presentation experience. A small representative notebook is implemented for experience review; the full workflow remains future work. |
 | User decision | Guide the administrator through readiness checks and native actions. The administrator runs the checks and supplies results for interpretation; direct assistant execution on the hosts is not the selected interaction model. |
 | User decision | Completion includes a reusable prerequisite-check script, documentation of issues and troubleshooting addressed, and an installation script derived from the assistant session's inputs and outputs. |
 | User decision | This kickoff inventories existing material and creates starter documentation only. |
@@ -103,7 +103,7 @@ Retain customer-specific deliverables in approved customer operational storage, 
 
 ## Initial boundaries
 
-The current work captures requirements in the outline and source/gap map. The required script deliverables are part of the product scope; this requirements update does not implement them, copy or adapt the legacy codebase, deliver an executor/service/plugin, install packages, run host or target tests, or activate anything. Historical execution approvals do not transfer to a new architecture or target.
+The initial work captured requirements in the outline and source/gap map. A subsequently approved representative notebook adds topology selection, one supplied-output example, local save/reopen, and HTML export, with synthetic offline and local Jupyter validation. It does not execute target commands. The required script deliverables remain future work. The prototype does not copy or adapt the legacy codebase, provide an executor/service/plugin, or make package or configuration changes on OLVM targets. Historical execution approvals do not transfer to a new architecture or target.
 
 The inherited installer is a reference implementation, not the general-install path: its compute and self-hosted-engine roles retain mandatory SAN-root checks. Historical plugin and protected-executor designs are background, not the required architecture for this project.
 
@@ -143,7 +143,7 @@ Define the installation script's task coverage, whether it is tailored to the co
 
 ## Next reviewable step
 
-Continue defining what the end user/administrator should see, understand, and control. The opening experience, guided administrator-run checks, required handoff deliverables, and customer launch responsibility are settled. Jupyter through VS Code is the preferred presentation format, with an installation/access guide included. Detailed interaction flow, notebook runtime dependencies, and the script design choices above remain open. Complete this discussion before drafting installation procedures; the outline above is a starting point for review, not a complete user-experience design.
+Continue defining what the end user/administrator should see, understand, and control. The opening experience, guided administrator-run checks, required handoff deliverables, and customer launch responsibility are settled. Jupyter through VS Code is the preferred presentation format, with an installation/access guide included. Review the representative notebook before extending its interaction flow and runtime requirements. The script design choices above remain open. Complete this discussion before drafting installation procedures; the outline above is a starting point for review, not a complete user-experience design.
 
 After that review, resolve the remaining example choices and version/topology uncertainties against current Oracle documentation before adding executable commands. Script implementation and validation, and all live checks, remain subsequent, separately scoped work.
 
