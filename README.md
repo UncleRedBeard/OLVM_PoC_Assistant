@@ -31,4 +31,6 @@ The conservative `.gitignore` allows only explicitly listed reusable documentati
 
 ## Prototype checks
 
-From the project root, with the notebook environment activated, run `python -m unittest discover -s tests -v`. These offline checks use synthetic data and do not contact OLVM hosts. The helper and controls are in [poc_workbook.py](notebooks/poc_workbook.py); the notebook contains the tutorial and launches them. Runtime validation uses a local Jupyter kernel. VS Code widget rendering remains an explicit validation gap until exercised with the Microsoft extensions installed.
+From the project root, with the notebook environment activated, run `python -m unittest discover -s tests -v`. These offline checks use synthetic data and do not contact OLVM hosts. The helper and controls are in [poc_workbook.py](notebooks/poc_workbook.py); the notebook contains the tutorial and launches them.
+
+On 17 November 2026, a synthetic walkthrough in native VS Code verified both architecture choices, evidence interpretation and invalidation, save/reopen across a kernel restart, and HTML export. The exported record was visually reviewed in VS Code's integrated browser. The tested environment was macOS arm64, VS Code 1.146.0, Python 3.13.7 in a fresh `.venv`, Microsoft Python 2026.10.0 and Jupyter 2025.9.1, `ipykernel` 7.4.0, and `ipywidgets` 8.1.9. This verifies the local prototype experience only; it does not establish live OLVM readiness or compatibility across other environments.

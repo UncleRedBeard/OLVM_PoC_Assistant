@@ -37,7 +37,7 @@ This preference belongs to this project's PoC design; it is not a claim that Ora
 
 Once selected, show the architecture for that deployment type, including Engine placement, both KVM hosts, relevant networks, shared storage, the test VM, and its migration path. Identify it as the planned architecture. Exact storage/network details still depend on later environment decisions.
 
-The experience must be interactive: the deployment choice determines the diagram and the applicable guidance. If the administrator changes the choice, the displayed architecture must reflect the new selection. The representative notebook implements this opening and one OS-identity example. It uses a local Python kernel and ipywidgets. The complete runbook remains future work, and VS Code widget rendering still needs direct validation.
+The experience must be interactive: the deployment choice determines the diagram and the applicable guidance. If the administrator changes the choice, the displayed architecture must reflect the new selection. The representative notebook implements this opening and one OS-identity example. It uses a local Python kernel and ipywidgets. Both architecture choices and the synthetic evidence/session controls have been exercised in native VS Code; see the [tested environment](../README.md#prototype-checks). The complete runbook remains future work.
 
 ## Guided administrator workflow
 
@@ -103,7 +103,7 @@ Retain customer-specific deliverables in approved customer operational storage, 
 
 ## Initial boundaries
 
-The initial work captured requirements in the outline and source/gap map. A subsequently approved representative notebook adds topology selection, one supplied-output example, local save/reopen, and HTML export, with synthetic offline and local Jupyter validation. It does not execute target commands. The required script deliverables remain future work. The prototype does not copy or adapt the legacy codebase, provide an executor/service/plugin, or make package or configuration changes on OLVM targets. Historical execution approvals do not transfer to a new architecture or target.
+The initial work captured requirements in the outline and source/gap map. A subsequently approved representative notebook adds topology selection, one supplied-output example, local save/reopen, and HTML export, with synthetic offline, local Jupyter, and native VS Code interaction checks. It does not execute target commands. The required script deliverables remain future work. The prototype does not copy or adapt the legacy codebase, provide an executor/service/plugin, or make package or configuration changes on OLVM targets. Historical execution approvals do not transfer to a new architecture or target.
 
 The inherited installer is a reference implementation, not the general-install path: its compute and self-hosted-engine roles retain mandatory SAN-root checks. Historical plugin and protected-executor designs are background, not the required architecture for this project.
 
