@@ -43,6 +43,12 @@ The [SAN best-practices document](../../OLVM_BOOT_FROM_SAN/docs/OLVM_SAN_Boot_De
 
 ## Additional source material
 
+### Secondary-site recovery rehearsal from copied block storage
+
+Added 17 November 2026 as background for the separate DR runbook. A locally retained field report and screenshot sequence describe a two-instance experiment involving copied storage-domain LUNs, domain import/activation, destination network mapping, and VM import/start. The source author reports success; inspecting its screenshots is not independent execution or a complete recovery acceptance test. Customer identification, raw narrative, screenshots, inventory details, and local artifact locations remain outside this shareable source map.
+
+Proposed reuse is to separate storage-copy availability, domain recognition, activation, VM registration, and guest validation into explicit evidence checkpoints for an isolated rehearsal. Copy consistency, source/destination isolation, storage ownership, dependency completeness, cleanup, replication resumption, exact supported versions, and measured recovery outcomes require separate qualification. The source has unresolved replication-direction and copy-method wording; it must not be adopted as a validated procedure. This background does not expand the current installation PoC or establish production failover/failback readiness.
+
 ### Jupyter access through VS Code
 
 Reviewed 17 November 2026 for the customer-launched notebook preference and the [installation/access guide](GETTING_STARTED_JUPYTER.md):
