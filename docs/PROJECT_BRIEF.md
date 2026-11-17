@@ -1,6 +1,6 @@
 # OLVM PoC Assistant — project brief
 
-16 November 2026 · Scope and success criteria under review
+17 November 2026 · Scope and success criteria under review
 
 ## Purpose and success
 
@@ -12,9 +12,17 @@ A first runbook is ready for pilot review when it has a bounded, source-checked 
 
 ## Audience and SC involvement
 
-The intended administrator has extensive VMware experience and little or no OLVM knowledge. Linux familiarity varies from experienced but not seasoned to primarily Windows administration with little practical Linux experience. These are audience assumptions for this project, not claims about every administrator or industry.
+The intended administrator has extensive VMware experience and little or no OLVM knowledge. Linux familiarity can vary. The current focus does not include Windows-specific setup or Windows-administrator onboarding; this supersedes the earlier emphasis on that audience for delivery decisions. These are audience assumptions for this project, not claims about every administrator or industry.
 
 SCs remain attached to the PoCs, ideally acting as coaches and support facilitators. The experience should build on existing virtualization knowledge while explaining the Linux and OLVM details required for the work.
+
+## Presentation and customer access
+
+The preferred presentation format is a Jupyter notebook that the customer opens and runs in VS Code using Microsoft's existing Jupyter extension. Customers launch the notebook themselves. This preference does not call for a custom VS Code extension or an SC-operated notebook service.
+
+Include a short [getting-started guide](GETTING_STARTED_JUPYTER.md) covering installation of the required tools, selection of the Python kernel, and access to the notebook. Keep it limited to installation and access; the PoC tutorial belongs in the notebook. The initial guide is available, while the notebook and its final runtime dependencies remain to be implemented and validated.
+
+The notebook presentation does not change the administrator-run deployment model. Native OLVM actions remain with the administrator, and the final prerequisite-check and installation scripts must work independently of the notebook interface.
 
 ## Interactive opening experience
 
@@ -29,7 +37,7 @@ This preference belongs to this project's PoC design; it is not a claim that Ora
 
 Once selected, show the architecture for that deployment type, including Engine placement, both KVM hosts, relevant networks, shared storage, the test VM, and its migration path. Identify it as the planned architecture. Exact storage/network details still depend on later environment decisions.
 
-The experience must be interactive: the deployment choice determines the diagram and the applicable guidance. If the administrator changes the choice, the displayed architecture must reflect the new selection. These are recorded requirements; an interface has not been implemented, and its delivery format remains under discussion.
+The experience must be interactive: the deployment choice determines the diagram and the applicable guidance. If the administrator changes the choice, the displayed architecture must reflect the new selection. These are recorded requirements; the preferred delivery format is Jupyter in VS Code, and an interface has not been implemented.
 
 ## Guided administrator workflow
 
@@ -83,6 +91,8 @@ Retain customer-specific deliverables in approved customer operational storage, 
 | User preference / expected baseline | Shared storage is provisioned and presented to the intended hosts before the administrator begins. Readiness checks verify visibility and access to the intended resources; creating/configuring the OLVM storage domain remains part of the PoC. Missing storage preparation is an outstanding prerequisite for the administrator and SC to coordinate. |
 | User decision | Three-node standalone is the preferred/default PoC deployment; two-node SHE is the alternative. Ask the administrator to choose before showing the matching architecture diagram. |
 | User decision | The opening experience is interactive and presents an OLVM summary, PoC coverage, success criteria, and the selected planned architecture. |
+| User decision | Customers launch the notebook themselves. Include a short getting-started guide limited to installation and access. Windows-specific setup and Windows-administrator onboarding are outside the current focus. |
+| User preference | Use a Jupyter notebook through Microsoft's existing VS Code Jupyter extension as the presentation experience. Notebook implementation and runtime validation remain future work. |
 | User decision | Guide the administrator through readiness checks and native actions. The administrator runs the checks and supplies results for interpretation; direct assistant execution on the hosts is not the selected interaction model. |
 | User decision | Completion includes a reusable prerequisite-check script, documentation of issues and troubleshooting addressed, and an installation script derived from the assistant session's inputs and outputs. |
 | User decision | This kickoff inventories existing material and creates starter documentation only. |
@@ -133,7 +143,7 @@ Define the installation script's task coverage, whether it is tailored to the co
 
 ## Next reviewable step
 
-Continue defining what the end user/administrator should see, understand, and control. The opening experience, guided administrator-run checks, and required handoff deliverables are settled; delivery format, detailed interaction flow, and the script design choices above remain open. Complete this discussion before drafting installation procedures; the outline above is a starting point for review, not a complete user-experience design.
+Continue defining what the end user/administrator should see, understand, and control. The opening experience, guided administrator-run checks, required handoff deliverables, and customer launch responsibility are settled. Jupyter through VS Code is the preferred presentation format, with an installation/access guide included. Detailed interaction flow, notebook runtime dependencies, and the script design choices above remain open. Complete this discussion before drafting installation procedures; the outline above is a starting point for review, not a complete user-experience design.
 
 After that review, resolve the remaining example choices and version/topology uncertainties against current Oracle documentation before adding executable commands. Script implementation and validation, and all live checks, remain subsequent, separately scoped work.
 

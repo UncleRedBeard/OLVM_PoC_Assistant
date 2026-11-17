@@ -43,6 +43,16 @@ The [SAN best-practices document](../../OLVM_BOOT_FROM_SAN/docs/OLVM_SAN_Boot_De
 
 ## Additional source material
 
+### Jupyter access through VS Code
+
+Reviewed 17 November 2026 for the customer-launched notebook preference and the [installation/access guide](GETTING_STARTED_JUPYTER.md):
+
+- [Jupyter notebooks in VS Code](https://code.visualstudio.com/docs/datascience/jupyter-notebooks): the existing Microsoft Jupyter extension, opening notebooks, workspace trust, selecting a kernel, and running a cell.
+- [Manage Jupyter kernels](https://code.visualstudio.com/docs/datascience/jupyter-kernel-management): local Python kernels require `ipykernel`; the full `jupyter` package is not required for that local VS Code workflow.
+- [Python environments in VS Code](https://code.visualstudio.com/docs/python/environments): creating a project environment and selecting its interpreter.
+
+These sources support the short setup guide. The PoC notebook, final dependencies, interactive controls, and save/resume behavior have not been implemented or tested. Windows-specific onboarding is outside the current focus.
+
 ### Networking and planned host maintenance
 
 Reviewed 16 November 2026 to support the added PoC success criteria:
