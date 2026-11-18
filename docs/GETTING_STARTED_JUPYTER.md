@@ -2,7 +2,7 @@
 
 Install the tools and open a Jupyter notebook yourself in VS Code. This guide covers installation and access only.
 
-**Current availability:** the [representative notebook](../notebooks/olvm_poc_representative.ipynb) demonstrates the opening experience and one prerequisite example. It is not an installer.
+**Current availability:** the [representative notebook](../notebooks/olvm_poc_representative.ipynb) includes the opening experience and guided Checkpoint A readiness review. Both deployment choices were exercised with synthetic evidence in native VS Code; see the [tested environment and limits](../README.md#prototype-checks). It is not an installer.
 
 ## Install the tools
 

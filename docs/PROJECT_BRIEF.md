@@ -1,6 +1,6 @@
 # OLVM PoC Assistant — project brief
 
-18 November 2026 · Readiness design approved
+18 November 2026 · Checkpoint A implemented and locally exercised; ready for review
 
 ## Purpose and success
 
@@ -37,7 +37,7 @@ This preference belongs to this project's PoC design; it is not a claim that Ora
 
 Once selected, show the architecture for that deployment type, including Engine placement, both KVM hosts, relevant networks, shared storage, the test VM, and its migration path. Identify it as the planned architecture. Exact storage/network details still depend on later environment decisions.
 
-The experience must be interactive: the deployment choice determines the diagram and the applicable guidance. If the administrator changes the choice, the displayed architecture must reflect the new selection. The representative notebook implements this opening and one OS-identity example. It uses a local Python kernel and ipywidgets. Both architecture choices and the synthetic evidence/session controls have been exercised in native VS Code; see the [tested environment](../README.md#prototype-checks). The complete runbook remains future work.
+The experience must be interactive: the deployment choice determines the diagram and the applicable guidance. If the administrator changes the choice, the displayed architecture must reflect the new selection. The notebook implements this opening and Checkpoint A using a local Python kernel and ipywidgets. Both deployment paths of the expanded workflow were exercised in native VS Code with synthetic evidence on 18 November 2026. See the [tested environment and limits](../README.md#prototype-checks). The complete runbook remains future work.
 
 ## Guided administrator workflow
 
@@ -47,7 +47,7 @@ Each step identifies the target node or interface, the purpose of the action, re
 
 Carry confirmed inputs and decisions forward instead of asking for them again. Maintain a deployment record as work proceeds: selected topology and configuration, actions performed, relevant outputs, expected and observed results, issues encountered, corrective actions, and verification after correction. Distinguish administrator-supplied observations from anything independently verified. Keep credentials out of the conversation record and use approved customer storage for operational evidence. These records support the required completion deliverables.
 
-The approved [readiness design](READINESS_DESIGN.md) and [checklist](READINESS_CHECKLIST.md) specify checks for both topologies, separate readiness before and after native software preparation, and define evidence, invalidation and save/reopen behavior. Their role-specific findings use current Oracle sources and retain documentation conflicts. Approval establishes the design baseline; exact environment selections and unresolved technical qualifications remain open. The representative notebook still implements only its original single-check example.
+The approved [readiness design](READINESS_DESIGN.md) and [checklist](READINESS_CHECKLIST.md) specify checks for both topologies, separate readiness before and after native software preparation, and define evidence, invalidation and save/reopen behavior. Their role-specific findings use Oracle sources inspected on 18 November 2026 and retain documentation conflicts. Exact environment selections and unresolved technical qualifications remain open. The notebook implements applicable R01–R23 checks and derived R24 for Checkpoint A, with separate host/resource observations, explicit manual review, verification cycles, invalidation, and versioned local records. P01–P04 remain visible later steps; no native preparation is executed. Offline tests cover the model and widget transitions; the native walkthrough exercised both complete practice examples, failed/missing evidence, configuration invalidation, save/restart/reopen and static export. Synthetic observations do not establish live readiness.
 
 ## Approved PoC success criteria
 
@@ -105,7 +105,7 @@ Retain customer-specific deliverables in approved customer operational storage, 
 
 ## Initial boundaries
 
-The initial work captured requirements in the outline and source/gap map. A subsequently approved representative notebook adds topology selection, one supplied-output example, local save/reopen, and HTML export, with synthetic offline, local Jupyter, and native VS Code interaction checks. It does not execute target commands. The required script deliverables remain future work. The prototype does not copy or adapt the legacy codebase, provide an executor/service/plugin, or make package or configuration changes on OLVM targets. Historical execution approvals do not transfer to a new architecture or target.
+The initial work captured requirements in the outline and source/gap map. The subsequently approved notebook implements topology selection and Checkpoint A, local save/reopen, and static HTML export. Synthetic offline checks and the 18 November native VS Code walkthrough cover this expansion; earlier local Jupyter and VS Code walkthroughs cover the original single-check prototype. It does not execute target commands. The required script deliverables remain future work. The notebook does not copy or adapt the legacy codebase, provide an executor/service/plugin, or make package or configuration changes on OLVM targets. Historical execution approvals do not transfer to a new architecture or target.
 
 The inherited installer is a reference implementation, not the general-install path: its compute and self-hosted-engine roles retain mandatory SAN-root checks. Historical plugin and protected-executor designs are background, not the required architecture for this project.
 
@@ -145,7 +145,7 @@ Define the installation script's task coverage, whether it is tailored to the co
 
 ## Next reviewable step
 
-Continue defining what the end user/administrator should see, understand, and control. The opening experience, guided administrator-run checks, required handoff deliverables, and customer launch responsibility are settled. Jupyter through VS Code is the preferred presentation format, with an installation/access guide included. Review the representative notebook before extending its interaction flow and runtime requirements. The script design choices above remain open. Complete this discussion before drafting installation procedures; the outline above is a starting point for review, not a complete user-experience design.
+Review the implemented Checkpoint A experience and its synthetic native walkthrough against the approved readiness design before extending the workflow. The opening experience, administrator-run checks, handoff deliverables, customer launch responsibility, and VS Code/Jupyter presentation are settled; the script design choices above remain open.
 
 After that review, resolve the remaining example choices and version/topology uncertainties against current Oracle documentation before adding executable commands. Script implementation and validation, and all live checks, remain subsequent, separately scoped work.
 

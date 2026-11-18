@@ -13,7 +13,11 @@
 /notebooks/*
 !/notebooks/olvm_poc_representative.ipynb
 !/notebooks/poc_workbook.py
+!/notebooks/readiness_catalog.py
+!/notebooks/readiness_model.py
+!/notebooks/readiness_ui.py
 !/notebooks/requirements.txt
 !/tests/
 /tests/*
 !/tests/test_poc_workbook.py
+!/tests/test_readiness.py
