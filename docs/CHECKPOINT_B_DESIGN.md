@@ -1,8 +1,8 @@
 # Checkpoint B notebook design
 
-18 November 2026 · Approved design baseline · Implementation pending
+18 November 2026 · Approved design baseline · Local implementation available
 
-This specifies the customer-run notebook conversation around [native preparation](NATIVE_PREPARATION.md). Checkpoint A is implemented; Checkpoint B, the stage transitions and schema 3 below are approved design requirements awaiting implementation and validation. Approval retains the source and environment qualifications below. The administrator performs native actions outside the notebook and supplies observations. The SC coaches and helps qualify discrepancies. The notebook does not execute target connections, package operations, deployment, script generation or remediation.
+This specifies the customer-run notebook conversation around [native preparation](NATIVE_PREPARATION.md). Checkpoint A and the Checkpoint B stage transitions/schema 3 are implemented in the integrated notebook. See the README for observed local validation and its limits; live deployment remains unverified. Approval retains the source and environment qualifications below. The administrator performs native actions outside the notebook and supplies observations. The SC coaches and helps qualify discrepancies. The notebook does not execute target connections, package operations, deployment, script generation or remediation.
 
 Use the [readiness design](READINESS_DESIGN.md), [checklist](READINESS_CHECKLIST.md), and dated [sources](SOURCES.md#readiness-primary-sources) for the stable R01–R24/P01–P04 meanings. This approved design refines the earlier broad “all P04 before B” wording: some accounts/clients appear during enrollment, and managed connections/effective access appear during native storage attachment. It preserves those obligations while evaluating readiness for a named next action.
 
@@ -142,7 +142,7 @@ This record feeds the required troubleshooting handoff. Future scripts may reuse
 
 ## Schema 3 design and compatibility
 
-Implemented schema 2 stores `plan`, `revision`, `cycle`, `observations`, `history`, `invalidated_at` and `needs_new_cycle`; A observation keys are `check|target|resource` with captured plan/source bindings. It has no B stage engine. The existing UI reads schema 1 as historical single-check preview and rejects schema 3. Do not change schema 2's meaning or claim current helpers support this design.
+Implemented schema 2 stores `plan`, `revision`, `cycle`, `observations`, `history`, `invalidated_at` and `needs_new_cycle`; A observation keys are `check|target|resource` with captured plan/source bindings. It has no B stage engine. The preserved A helper reads schema 1 as historical preview and rejects schema 3. The integrated B UI handles schema 3 separately and offers explicit historical schema 2 draft creation; schema 2 retains its original meaning.
 
 | Schema 3 group | Design contract |
 | --- | --- |
@@ -173,7 +173,7 @@ Save new local records without overwriting the accepted baseline. Saving an inco
 
 Use approved local operational storage; the ignored session directory is a convenience, not a privacy boundary. No upload, publication, secret collection or automatic opening of operational references is part of this design.
 
-These scenarios are approved acceptance cases for a future implementation, not executed tests:
+These scenarios define the approved acceptance criteria. The implementation and its observed local validation are summarized in the README; this table does not itself claim that a scenario was executed:
 
 | Scenario | Required observable result |
 | --- | --- |
@@ -199,4 +199,4 @@ The native walkthrough owns exact commands and example manifests. Current S04's 
 
 [FIPS Mode Deployment](https://docs.oracle.com/en/virtualization/oracle-linux-virtualization-manager/getstart/getstarted-fips-mode-deploy.html) currently says OL9 Manager installation on FIPS-enabled OL9 awaits errata. [Bug 39766069](https://docs.oracle.com/en/virtualization/oracle-linux-virtualization-manager/relnotes/relnotes-issues-manager.html) supplies a workaround without resolving that availability statement. The affected Engine branch stays blocked pending exact-build confirmation; no automatic policy change or workaround is included.
 
-Stage partitioning, schema 3 and the numeric record bounds are approved design requirements. Exact platform/appliance builds, customer storage/protocol/path policy, observation methods where access is limited, and cycle expiry still require environment-specific qualification. Implementation and native synthetic walkthrough acceptance need separate authorization; this document establishes neither live readiness nor deployment success.
+Stage partitioning, schema 3 and the numeric record bounds are approved design requirements. Exact platform/appliance builds, customer storage/protocol/path policy, observation methods where access is limited, and cycle expiry still require environment-specific qualification. Local implementation and synthetic validation are separately scoped from this design; neither establishes live readiness or deployment success.

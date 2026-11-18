@@ -23,3 +23,11 @@
 !/tests/test_readiness.py
 !/docs/NATIVE_PREPARATION.md
 !/docs/CHECKPOINT_B_DESIGN.md
+
+!/notebooks/preparation_catalog.py
+!/notebooks/preparation_model.py
+!/notebooks/preparation_records.py
+!/notebooks/preparation_ui.py
+!/tests/test_preparation.py
+!/tests/test_preparation_records.py
+!/tests/test_preparation_ui.py
