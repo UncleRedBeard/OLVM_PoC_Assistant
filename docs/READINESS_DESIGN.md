@@ -1,8 +1,8 @@
 # Readiness design for the OLVM PoC notebook
 
-18 November 2026 · Approved design baseline · Documentation only
+18 November 2026 · Checkpoint A implemented · Checkpoint B design approved
 
-This design extends the [representative notebook](../notebooks/olvm_poc_representative.ipynb) from one supplied-output example to a complete, bounded readiness conversation. It is not implemented readiness logic, an installation procedure, or evidence of a working deployment. Use the accompanying [checklist](READINESS_CHECKLIST.md) and dated [primary-source catalog](SOURCES.md#readiness-primary-sources).
+The [representative notebook](../notebooks/olvm_poc_representative.ipynb) implements Checkpoint A with schema2 records and has passed local synthetic validation. Checkpoint B implementation remains pending; neither checkpoint establishes a working deployment. The [Checkpoint B specification](CHECKPOINT_B_DESIGN.md) defines approved stage refinements to this baseline, including enrollment/attachment-created storage dependencies, without changing runtime behavior. Use the accompanying [checklist](READINESS_CHECKLIST.md) and dated [primary-source catalog](SOURCES.md#readiness-primary-sources).
 
 Design approval was recorded on 18 November 2026. Exact environment selections and unresolved source/build qualifications remain open; approval does not establish product supportability or live readiness.
 
@@ -13,6 +13,8 @@ The administrator should understand whether the selected environment is ready fo
 Retain the approved opening: explain OLVM, PoC coverage and success, ask for the topology, then show its planned architecture. Preferred standalone has a dedicated Engine and two KVM hosts. Alternative SHE has two physical KVM hosts and a separately identified Engine VM. Prepared Oracle Linux Minimal systems, preconfigured identity/network/time, and preprovisioned shared storage are the starting expectation; readiness verifies those facts.
 
 The bounded design covers on-premises infrastructure, with locally booted KVM hosts proposed for the first examples. Storage branches are NFS, iSCSI and Fibre Channel; none is silently selected for the customer. SAN boot, HCI/Gluster and other variations need separate qualification. Nested KVM hosts are excluded: the inspected Oracle KVM requirements explicitly describes nested deployments as unsupported. [S17] This does not change the approved inclusion of both standalone and SHE.
+
+> **Approved stage refinement (18 November 2026):** the original B wording below assumes prepared clients before deployment/enrollment. S05 instead installs VDSM and required packages during enrollment; S11/S12 create some session/access evidence during native storage attachment. The [approved Checkpoint B design](CHECKPOINT_B_DESIGN.md) supersedes that earlier timing assumption with an explicit split between pre-action qualification and mandatory later per-host/resource storage verification after the necessary enrollment or attachment event. No required observation becomes PASS or NOT APPLICABLE merely because it is deferred. Runtime A remains unchanged. Refresh affected A facts after preparation while retaining original Minimal-install provenance; do not demand a prepared node become pristine again. For an additional SHE host, existing Engine storage must remain intact rather than satisfy first-deployment empty-storage rules.
 
 ## Two readiness checkpoints
 
@@ -91,7 +93,7 @@ The later preparation/deployment transitions are tutorial handoffs, not executab
 
 ## Evidence and result model
 
-The proposed record is versioned and contains inventory, profiles, checks and observation history. It is a future schema, not the prototype's existing JSON format.
+Schema2 implements the Checkpoint A plan, revision, verification cycle, observations, history and invalidation state. The requirements below describe evidence semantics, not a literal JSON schema. The approved schema3 B extension is specified in [Checkpoint B design](CHECKPOINT_B_DESIGN.md).
 
 | Field group | Required meaning |
 | --- | --- |
@@ -135,7 +137,7 @@ A future implementation must have an explicit dependency map and conservative fa
 
 ## Save, reopen and export
 
-Use a new schema version for multi-target readiness. Legacy prototype files may be opened only as clearly labeled historical single-check records; they cannot populate a complete readiness result. Validate type/size/schema and target bindings before replacing active work. Reject malformed or unknown-schema files with a visible explanation and retain the current session.
+Schema2 already implements multi-target Checkpoint A. Use a new schema version for staged Checkpoint B; do not append P checks to strict schema2 records. Legacy prototype files may be opened only as clearly labeled historical single-check records; they cannot populate a complete readiness result. Validate type/size/schema and target bindings before replacing active work. Reject malformed or unknown-schema files with a visible explanation and retain the current session.
 
 Saving preserves observations and their times, origins, source revisions and issues; it does not make stored PASS values authoritative. Reopen recomputes applicability and marks historical observations stale. Static HTML escapes supplied text, includes no target execution, and carries scope, origin, assessment/expiry times, evidence gaps and limitations. A report must remain understandable without active widgets.
 
@@ -143,13 +145,13 @@ Customer records and populated exports belong in approved operational storage ou
 
 ## Relationship to the prototype and final handoff
 
-| Existing behavior | Proposed extension |
+| Implemented Checkpoint A behavior | Approved preparation/B design |
 | --- | --- |
-| Topology selection and matching diagram | Keep the opening; connect the selection to inventory, applicability and invalidation. |
-| One supplied `/etc/os-release` example | Add role-specific eligibility and all checklist categories. The synthetic OL9.4 identity example can match the broad OL8/9 identity baseline while failing current OL9 role minimums. |
-| One record with interpretation time | Add independent observations for each check/target, actual collection time, profile/configuration revisions and history. |
-| Evidence edits invalidate interpretation | Extend invalidation to dependencies, topology/profile changes, expiry and reopen. |
-| Local JSON and static HTML | Add versioned multi-check records, explicit provenance, gaps and stale-state handling. |
+| Topology selection, matching diagram and role inventory | Preserve the opening and add explicit next-action stages. |
+| Role-specific R01–R23 observations and derived R24 | Add stage-bound P01–P04 and derived B decisions. |
+| Per-check/target evidence, actual times, revisions and history | Retain provenance and bind prepared state to each action/resource. |
+| Invalidation after edits, changes, expiry and reopen | Specify preparation dependencies and stage-aware rechecks. |
+| Schema2 JSON and static HTML with stale/provenance handling | Specify schema3 compatibility and stage-specific exports. |
 
 The future prerequisite-check script should emit observations with the **same check IDs**, target binding, time and origin. The administrator runs it and imports or supplies its results. Manual checks remain manual; successful script exit cannot establish them. No automatic repair or script implementation is included here.
 

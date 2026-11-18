@@ -2,7 +2,9 @@
 
 18 November 2026 · Approved design baseline · No target checks executed
 
-Use this checklist with the [readiness design](READINESS_DESIGN.md). It specifies what a future notebook and prerequisite-check script must explain and collect; it is not an executable installation runbook. Source IDs refer to the dated [Oracle primary-source catalog](SOURCES.md#readiness-primary-sources). Project rules are labeled separately from product requirements.
+Use this checklist with the [readiness design](READINESS_DESIGN.md). Checkpoint A is implemented; P01–P04 and the prerequisite-check script remain future work. This is not an executable installation runbook. The [Checkpoint B specification](CHECKPOINT_B_DESIGN.md) defines approved stage refinements for enrollment/attachment-created client, account and access dependencies; these are not runtime behavior. Source IDs refer to the dated [Oracle primary-source catalog](SOURCES.md#readiness-primary-sources). Project rules are labeled separately from product requirements.
+
+> **Approved stage refinement (18 November 2026):** the original B wording below assumes prepared clients before deployment/enrollment. S05 instead installs VDSM and required packages during enrollment; S11/S12 create some session/access evidence during native storage attachment. The [approved Checkpoint B design](CHECKPOINT_B_DESIGN.md) supersedes that earlier timing assumption with an explicit split between pre-action qualification and mandatory later per-host/resource storage verification after the necessary enrollment or attachment event. No required observation becomes PASS or NOT APPLICABLE merely because it is deferred. Runtime A remains unchanged. Refresh affected A facts after preparation while retaining original Minimal-install provenance; do not demand a prepared node become pristine again. For an additional SHE host, existing Engine storage must remain intact rather than satisfy first-deployment empty-storage rules.
 
 ## How to use the checks
 

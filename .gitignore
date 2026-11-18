@@ -21,3 +21,5 @@
 /tests/*
 !/tests/test_poc_workbook.py
 !/tests/test_readiness.py
+!/docs/NATIVE_PREPARATION.md
+!/docs/CHECKPOINT_B_DESIGN.md

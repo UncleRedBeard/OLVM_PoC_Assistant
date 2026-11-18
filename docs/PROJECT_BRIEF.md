@@ -1,6 +1,6 @@
 # OLVM PoC Assistant — project brief
 
-18 November 2026 · Checkpoint A implemented and locally exercised; ready for review
+18 November 2026 · Checkpoint A accepted; preparation and Checkpoint B design approved
 
 ## Purpose and success
 
@@ -145,8 +145,8 @@ Define the installation script's task coverage, whether it is tailored to the co
 
 ## Next reviewable step
 
-Review the implemented Checkpoint A experience and its synthetic native walkthrough against the approved readiness design before extending the workflow. The opening experience, administrator-run checks, handoff deliverables, customer launch responsibility, and VS Code/Jupyter presentation are settled; the script design choices above remain open.
+Checkpoint A and its synthetic native walkthrough are accepted. The [native preparation walkthrough](NATIVE_PREPARATION.md) and [Checkpoint B specification](CHECKPOINT_B_DESIGN.md), including the stage refinements, were approved on 18 November 2026. Next is a separately scoped Checkpoint B implementation and synthetic validation task. The opening experience, administrator-run checks, handoff deliverables, customer launch responsibility, and VS Code/Jupyter presentation are settled; the script design choices above remain open.
 
-After that review, resolve the remaining example choices and version/topology uncertainties against current Oracle documentation before adding executable commands. Script implementation and validation, and all live checks, remain subsequent, separately scoped work.
+Before using a documented command, resolve its affected-stage qualifications and exact environment/build selections against current Oracle evidence. Design approval does not qualify a deployment environment. Script implementation and validation, and all live checks, remain subsequent, separately scoped work.
 
 See [Sources and gaps](SOURCES.md) for the evidence supporting this outline.
