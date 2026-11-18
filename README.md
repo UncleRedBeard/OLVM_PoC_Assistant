@@ -2,12 +2,13 @@
 
 Guide customers through native Oracle Linux Virtualization Manager (OLVM) installation, verification, and troubleshooting, then provide reusable deployment aids and a record of what was learned. The administrator performs the guided actions. AI access and a Codex plugin are not required dependencies for using the resulting native procedures and scripts.
 
-**Status — 17 November 2026:** a small representative notebook is available for experience review. It demonstrates topology selection, one administrator-supplied OS-identity check, local save/reopen, and HTML export. The first full runbook is outlined; no installation or live-deployment validation is included.
+**Status — 18 November 2026:** a small representative notebook is available for experience review. It demonstrates topology selection, one administrator-supplied OS-identity check, local save/reopen, and HTML export. The source-checked readiness design and checklist are approved as the design baseline; the expanded readiness flow is not implemented. The first full runbook is outlined; no installation or live-deployment validation is included.
 
 ## Start here
 
 - [Project brief](docs/PROJECT_BRIEF.md): decisions, boundaries, proposed first runbook, and remaining scope choices.
 - [Sources and gaps](docs/SOURCES.md): reusable references, evidence limits, and work needed before writing an executable procedure.
+- [Readiness design](docs/READINESS_DESIGN.md) and [checklist](docs/READINESS_CHECKLIST.md): proposed per-role checks, notebook flow, evidence states and source qualifications for both topologies.
 - [Getting started with Jupyter in VS Code](docs/GETTING_STARTED_JUPYTER.md): short installation and access guide.
 - [Representative notebook](notebooks/olvm_poc_representative.ipynb): open locally and run the interactive example with synthetic data.
 

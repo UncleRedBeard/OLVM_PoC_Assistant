@@ -7,6 +7,8 @@
 !/docs/PROJECT_BRIEF.md
 !/docs/SOURCES.md
 !/docs/GETTING_STARTED_JUPYTER.md
+!/docs/READINESS_DESIGN.md
+!/docs/READINESS_CHECKLIST.md
 !/notebooks/
 /notebooks/*
 !/notebooks/olvm_poc_representative.ipynb

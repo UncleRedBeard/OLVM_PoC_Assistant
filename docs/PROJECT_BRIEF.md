@@ -1,6 +1,6 @@
 # OLVM PoC Assistant — project brief
 
-17 November 2026 · Scope and success criteria under review
+18 November 2026 · Readiness design approved
 
 ## Purpose and success
 
@@ -46,6 +46,8 @@ After the overview and deployment selection, guide the administrator through env
 Each step identifies the target node or interface, the purpose of the action, required access, whether it changes the system, the expected result, and the evidence to return. Explain unfamiliar Linux and OLVM details at the point of use. A missing or unclear result stays unverified; a discrepancy leads to guided investigation and correction, with the SC available as coach or support facilitator.
 
 Carry confirmed inputs and decisions forward instead of asking for them again. Maintain a deployment record as work proceeds: selected topology and configuration, actions performed, relevant outputs, expected and observed results, issues encountered, corrective actions, and verification after correction. Distinguish administrator-supplied observations from anything independently verified. Keep credentials out of the conversation record and use approved customer storage for operational evidence. These records support the required completion deliverables.
+
+The approved [readiness design](READINESS_DESIGN.md) and [checklist](READINESS_CHECKLIST.md) specify checks for both topologies, separate readiness before and after native software preparation, and define evidence, invalidation and save/reopen behavior. Their role-specific findings use current Oracle sources and retain documentation conflicts. Approval establishes the design baseline; exact environment selections and unresolved technical qualifications remain open. The representative notebook still implements only its original single-check example.
 
 ## Approved PoC success criteria
 
@@ -107,7 +109,7 @@ The initial work captured requirements in the outline and source/gap map. A subs
 
 The inherited installer is a reference implementation, not the general-install path: its compute and self-hosted-engine roles retain mandatory SAN-root checks. Historical plugin and protected-executor designs are background, not the required architecture for this project.
 
-No current OS/kernel/build/support matrix is asserted here. The existing documents contain version-specific assumptions that need fresh primary-source review for the selected topology. Package and repository access still needs an approved source or mirror even when AI is absent.
+The readiness design records role-specific OS/kernel/build findings from Oracle sources inspected on 18 November 2026, including unresolved conflicts; it is not a complete support certification. Exact example builds, appliance sizing and customer-specific combinations still need qualification. Package and repository access needs an approved source or qualified mirror even when AI is absent.
 
 ## Proposed first runbook outline
 
