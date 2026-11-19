@@ -2,7 +2,7 @@
 
 Install the tools and open a Jupyter notebook yourself in VS Code. This guide covers installation and access only.
 
-**Current availability:** the [representative notebook](../notebooks/olvm_poc_representative.ipynb) includes the opening experience and guided Checkpoint A readiness review. Both deployment choices were exercised with synthetic evidence in native VS Code; see the [tested environment and limits](../README.md#prototype-checks). It is not an installer.
+**Current availability:** the [representative notebook](../notebooks/olvm_poc_representative.ipynb) includes the opening experience, Checkpoint A, Checkpoint B and a Deploy and verify tab tested locally with synthetic evidence. Both deployment choices were exercised with synthetic evidence in native VS Code; see the [tested environment and limits](../README.md#prototype-checks). It is not an installer.
 
 ## Install the tools
 
@@ -16,6 +16,6 @@ Install the tools and open a Jupyter notebook yourself in VS Code. This guide co
 
 1. Open `notebooks/olvm_poc_representative.ipynb` from VS Code's Explorer.
 2. Choose **Select Kernel** at the top right, then your `.venv` Python environment. If it is not shown initially, choose **Select Another Kernel** and **Python Environments**. [Kernel selection](https://code.visualstudio.com/docs/datascience/jupyter-kernel-management)
-3. Read the introduction, then click **Run** on the code cell below “Start the interactive example.” A deployment dropdown should appear below it. [Opening and running a notebook](https://code.visualstudio.com/docs/datascience/jupyter-notebooks)
+3. Read the introduction, then click **Run** on the code cell below “Start the interactive readiness workflow.” A deployment dropdown should appear below it. [Opening and running a notebook](https://code.visualstudio.com/docs/datascience/jupyter-notebooks)
 
 Access is ready when the notebook opens and the deployment dropdown appears. If Python reports a missing module, confirm the selected kernel is the same environment where you installed the requirements. If only widget text appears, confirm Microsoft's Jupyter extension is enabled and reopen the notebook. OLVM guidance and session controls are explained inside the notebook.

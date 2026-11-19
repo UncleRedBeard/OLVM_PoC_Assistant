@@ -33,3 +33,11 @@
 !/tests/test_preparation_ui.py
 !/docs/NATIVE_DEPLOYMENT.md
 !/docs/DEPLOYMENT_WORKFLOW_DESIGN.md
+!/notebooks/deployment_catalog.py
+!/notebooks/deployment_model.py
+!/notebooks/deployment_practice.py
+!/notebooks/deployment_records.py
+!/notebooks/deployment_ui.py
+!/tests/test_deployment.py
+!/tests/test_deployment_records.py
+!/tests/test_deployment_ui.py

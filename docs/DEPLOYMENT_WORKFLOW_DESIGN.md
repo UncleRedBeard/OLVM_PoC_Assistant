@@ -1,6 +1,6 @@
 # Deployment workflow and evidence design
 
-19 November 2026 · Approved design baseline · Not implemented
+19 November 2026 · Approved design baseline · Implemented; local synthetic validation recorded
 
 This designs the notebook conversation around the [native deployment walkthrough](NATIVE_DEPLOYMENT.md). It extends the supplied-evidence experience without adding host connections or execution. The administrator performs native actions and records observations; the SC qualifies variations and facilitates support. Existing A/B behavior remains the accepted baseline. This design does not itself change runtime behavior or claim live deployment validation.
 
@@ -8,7 +8,7 @@ This designs the notebook conversation around the [native deployment walkthrough
 
 The bounded outcome is the intended Manager and cluster verified, with host01 and host02 enrolled and operational. For SHE, verify the Engine VM, both participants and each host's effective Engine-storage access. VM-data, VM networks, templates, test workloads, migration, maintenance and scripts remain visible later requirements.
 
-The current [B implementation](../notebooks/preparation_model.py) already records native action outcomes and lifecycle effects. Its [strict schema 3 reader](../notebooks/preparation_records.py) accepts fixed fields and known stage/check/source bindings. P02 contains some Engine/cluster/host facts, but there is no complete deployment verification set, typed object-identity record or deployment-specific issue binding. Implementing this approved design requires scoped runtime/UI/schema work; writing these fields into schema 3 would make an invalid record.
+The current [B implementation](../notebooks/preparation_model.py) already records native action outcomes and lifecycle effects. Its [strict schema 3 reader](../notebooks/preparation_records.py) accepts fixed fields and known stage/check/source bindings. P02 contains some Engine/cluster/host facts; the linked [deployment model](../notebooks/deployment_model.py) now adds the independent verification set, typed object identities and deployment issue bindings. The [schema 4 reader](../notebooks/deployment_records.py) handles these additions separately; writing them into schema 3 would still make an invalid record.
 
 Three approaches were assessed as editorial design choices:
 
@@ -16,7 +16,7 @@ Three approaches were assessed as editorial design choices:
 | --- | --- |
 | Put all deployment facts in B action `details` | Preserves current schema, but cannot reliably validate independent postconditions, stale identities or per-host completion. Suitable only for current manual notes. |
 | Redefine B as the complete deployment checkpoint | Conflates readiness with post-action verification and risks requiring created objects before their creation. Rejected. |
-| Add a linked deployment-verification layer | Retains B gates and receipts while adding explicit outcomes and postconditions. Approved approach; requires a new record schema and compatibility work. |
+| Add a linked deployment-verification layer | Retains B gates and receipts while adding explicit outcomes and postconditions. Approved and implemented with schema 4 and explicit historical compatibility. |
 
 No new topology interview is needed. Reuse the plan, original A/precheck receipts, current A dependencies, source qualifications and existing B stages. Refer to the later layer as **Deploy and verify** in the customer UI; internal schema/step IDs belong in record details.
 
@@ -39,9 +39,9 @@ No new topology interview is needed. Reuse the plan, original A/precheck receipt
 | D05 `she-participation` | Both SHE host records and their Engine-storage evidence; read-only native status observations. | Coherent current view of one Engine VM, both intended participants and matching Engine storage. Not failover acceptance. |
 | D06 `deployment-review` | All applicable current verification rows; no unresolved deployment issue. | Bounded deployment segment complete, with later PoC obligations explicitly pending. |
 
-These D IDs are approved design identifiers, not new B stages or implemented checks. Standalone has no D02/D05; its two hosts have independent D04 records. For SHE, D03/E01 bind to the existing stable plan target `engine-vm` and its `fqdn`, plus the host01 deployment attempt; no new node or invented plan field is needed. The B `engine_fqdn` observation field is separate from that planned target. Standalone uses target `engine`.
+These D IDs identify the approved workflow; E01–E05 are implemented independent checks and E06 is their derived review. They are not new B stages. Standalone has no D02/D05; its two hosts have independent D04 records. For SHE, D03/E01 bind to the existing stable plan target `engine-vm` and its `fqdn`, plus the host01 deployment attempt; no new node or invented plan field is needed. The B `engine_fqdn` observation field is separate from that planned target. Standalone uses target `engine`.
 
-D03 first verifies the Engine, then observes existing placement. If a new object is required, branch to D03P and return to D03/E02 for postchecks before D04. The D03P pre-action review preserves current E01, planned object choices, applicable current A/B dependencies and the qualified CPU/network/security/compatibility profile. Missing or conflicting prerequisites block creation. Record actual times, operator, effects and resulting IDs; failed/partial/uncertain creation blocks enrollment. Do not map this write to `engine-deploy` or fabricate a B action. Until implemented, retain it in the operational deployment record. No rename, move or compatibility upgrade is implied.
+D03 first verifies the Engine, then observes existing placement. If a new object is required, branch to D03P and return to D03/E02 for postchecks before D04. The D03P pre-action review preserves current E01, planned object choices, applicable current A/B dependencies and the qualified CPU/network/security/compatibility profile. Missing or conflicting prerequisites block creation. Record actual times, operator, effects and resulting IDs; failed/partial/uncertain creation blocks enrollment. Do not map this write to `engine-deploy` or fabricate a B action. The deployment journal retains its receipt and actual outcome separately from B actions. No rename, move or compatibility upgrade is implied.
 
 ## Minimal typed evidence
 
@@ -64,7 +64,7 @@ Preserve immutable A and precheck receipts; current dependencies remain separate
 
 A reported completed action is historical fact, not current readiness. If its prerequisite receipt was missing, expired before start or bound to another plan, retain the report as **unqualified action** and block handoff pending investigation. If completion was valid but later observations expired, preserve completion and mark verification stale. Do not falsify a failed/partial outcome just to fit a current UI guard.
 
-This needs an explicit future change: current `PreparationSession.record_action` checks the current summary when recording a completed action and invalidates B afterward. It does not provide a separately persisted pre-action review with this delayed-return behavior. The new design must validate readiness at the actual action boundary and use current evidence for the next handoff. It must not silently redefine historical schema 3 events or replay an external action. Until implemented, preserve delayed/unrecordable outcomes in the operational record and use the SC to reconcile them; do not edit session JSON.
+The preserved `PreparationSession.record_action` API checks the current summary when recording a completed action and invalidates B afterward. The new deployment layer separately persists pre-action reviews and qualifies them at the actual action start. Qualified completed outcomes retain original prerequisite references when reflected into B lifecycle history; they do not pass through B's present-time action guard. Current evidence still governs the next handoff. Historical schema 3 meanings remain unchanged, and no external action is replayed. Record actual outcomes through Deploy and verify; do not edit session JSON.
 
 | Change | Current interpretations to invalidate; immutable history retained |
 | --- | --- |
@@ -76,6 +76,8 @@ This needs an explicit future change: current `PreparationSession.record_action`
 | Save/reopen, expiry or clock ambiguity | Require a new current cycle and fresh affected observations. Reopening, rereading or editing expiry cannot refresh collection time or lower an invalidation boundary. |
 
 Actual change time, observation time and record-entry time are distinct. Required postconditions must postdate their action/change. Evidence entry alone must not invent a physical change after the just-collected observation. Future/reversed/missing-timezone timestamps block. Preserved history is never rewritten to satisfy a newer cycle.
+
+Receipt qualification uses effective change times, including changes reconciled after the action started. A change at or before the start disqualifies the earlier receipt; a later change preserves the valid-at-start outcome while requiring fresh current verification. Unchanged reconciliation or recollection does not invent a change. If a batch contains revisions whose earlier timing cannot be established, preserve the actual outcome as unqualified instead of assuming the last recorded change was the only one. Repeated invalidations propagate even at equal timestamps, as do relevant B and current A cycle/revision changes; original observations remain historical evidence.
 
 SHE first deployment makes host01 Engine-storage obligations due; additional-SHE enrollment makes host02's due. VM-data remains pending until its own attachment. Evaluate the applicable Engine-storage rows independently without calling B's all-resource `host-storage-complete` stage passed. A known failure is not “not due yet.”
 
@@ -91,7 +93,7 @@ The final review shows the selected architecture, actual Engine/cluster/host bin
 
 ## Persistence and compatibility
 
-Use a new schema 4 envelope in the implementation, rather than adding unknown keys to schema 3. This is an approved design requirement that still needs implementation and tests. It contains the preserved valid B record plus a `deployment` group for the D/E observations, immutable pre-action reviews, typed identity/choice snapshots, action reports, issue links/history and current cycle/invalidation metadata. Historical B records and their original source/rule meanings remain intact.
+The implementation uses a new schema 4 envelope, preserving schema 3's fixed contract. It contains the preserved valid B record plus a `deployment` group for the D/E observations, immutable pre-action reviews, typed identity/choice snapshots, action reports, issue links/history and current cycle/invalidation metadata. Historical B records and their original source/rule meanings remain intact.
 
 Import rules:
 
@@ -101,11 +103,13 @@ Import rules:
 - The current B reader must continue rejecting schema 4. Do not export a misleading “downgraded” schema 3 with deployment proof removed. A separately labeled historical B-only export may be offered later; it cannot claim deployment completeness.
 - Saving creates a new local record. Export static escaped HTML with readable tables and wrapping long IDs/references; no scripts, remote assets or automatic opening of evidence references. Mark observation/assessment times and historical status prominently. Operational files remain outside the shareable repository.
 
-Exact schema field definitions, validators, source snapshots and UI integration require a separate implementation plan. The limits and behavior above are acceptance requirements for that work, not claims that the existing importer already supports them.
+The schema 4 implementation stores the initial valid B record and an append-only deployment journal. Validated replay derives current B, reviews, outcomes, observations, issues and cycle state; saved aggregate results are never trusted. The implementation and its offline/native validation are summarized in the [README](../README.md#deploy-and-verify). The schema 3 importer retains its original contract.
+
+Within schema 4, embedded preparation and evidence timestamps cannot postdate their containing initial record or reconciliation event. Referenced snapshots must already exist when an observation, action or issue transition relies on them. Future verification-cycle expiry is permitted. These additional chronology checks apply to schema 4 construction and replay; they do not change historical schema 3 validation.
 
 ## Synthetic acceptance scenarios
 
-These are future tests, not results executed for this documentation task.
+These are the approved design acceptance scenarios. The [validation record](../README.md#deploy-and-verify) distinguishes offline tests, direct native entries, fixture-assisted native exercises and human report review; none establishes live OLVM readiness.
 
 | Scenario | Required result |
 | --- | --- |
@@ -125,4 +129,4 @@ These are future tests, not results executed for this documentation task.
 
 ## Open qualifications and next boundary
 
-The walkthrough's version/security/storage conflicts remain explicit stops. The simple setup choices, new verification layer and schema 4 were approved on 19 November 2026. The scoped implementation must reconcile pre-action receipt timing, deployment issue bindings and current B lifecycle behavior before coding, then validate the resulting notebook locally with synthetic evidence. Live pilot execution, script design/implementation and later PoC administration remain separate work.
+The walkthrough's version/security/storage conflicts remain explicit stops. The simple setup choices, new verification layer and schema 4 were approved on 19 November 2026. The implementation reconciles pre-action receipt timing, deployment issue bindings and preserved B lifecycle behavior; local synthetic validation is recorded in the README. The corrected notebook experience was accepted on 19 November 2026 for this bounded local synthetic scope. Live pilot execution, script design/implementation and later PoC administration remain separate work.
