@@ -10,6 +10,7 @@ Guide customers through native Oracle Linux Virtualization Manager (OLVM) instal
 - [Sources and gaps](docs/SOURCES.md): reusable references, evidence limits, and work needed before writing an executable procedure.
 - [Readiness design](docs/READINESS_DESIGN.md) and [checklist](docs/READINESS_CHECKLIST.md): approved per-role checks, notebook flow, evidence states and source qualifications for both topologies.
 - [Native preparation walkthrough](docs/NATIVE_PREPARATION.md) and [Checkpoint B design](docs/CHECKPOINT_B_DESIGN.md): approved preparation guidance and stage/evidence design; target validation remains future work.
+- [Native deployment walkthrough](docs/NATIVE_DEPLOYMENT.md) and [deployment workflow design](docs/DEPLOYMENT_WORKFLOW_DESIGN.md): approved guidance and design for standalone/SHE setup, Engine verification and two-host enrollment. The verification layer and schema 4 are not yet implemented.
 - [Getting started with Jupyter in VS Code](docs/GETTING_STARTED_JUPYTER.md): short installation and access guide.
 - [Representative notebook](notebooks/olvm_poc_representative.ipynb): open locally and run the interactive example with synthetic data.
 

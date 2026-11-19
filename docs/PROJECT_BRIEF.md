@@ -1,6 +1,6 @@
 # OLVM PoC Assistant — project brief
 
-18 November 2026 · Checkpoint A accepted; approved preparation design implemented for local validation
+19 November 2026 · Checkpoints A/B implemented; native deployment walkthrough and evidence design approved
 
 ## Purpose and success
 
@@ -148,5 +148,7 @@ Define the installation script's task coverage, whether it is tailored to the co
 Checkpoint A and its synthetic native walkthrough are accepted. The [native preparation walkthrough](NATIVE_PREPARATION.md) and [Checkpoint B specification](CHECKPOINT_B_DESIGN.md), including the stage refinements, were approved on 18 November 2026. The approved Checkpoint B implementation adds local supplied-evidence controls and synthetic validation; live target validation and subsequent PoC administration work remain separate. The opening experience, administrator-run checks, handoff deliverables, customer launch responsibility, and VS Code/Jupyter presentation are settled; the script design choices above remain open.
 
 Before using a documented command, resolve its affected-stage qualifications and exact environment/build selections against current Oracle evidence. Design approval does not qualify a deployment environment. Script implementation and validation, and all live checks, remain subsequent, separately scoped work.
+
+The [native deployment walkthrough](NATIVE_DEPLOYMENT.md) covers the next bounded segment: standalone Engine setup or first-SHE deployment, trusted Manager verification, intended cluster selection, and enrollment/verification of both KVM hosts. It retains the separate Engine-storage duties for SHE and the pending VM-data obligations. The [deployment workflow design](DEPLOYMENT_WORKFLOW_DESIGN.md) specifies typed post-action evidence, preserved pre-action reviews, and schema 4 compatibility. The walkthrough, simple-PoC setup choices and record design were approved on 19 November 2026. Their notebook implementation and local synthetic validation are the next scoped work; no deployment result or environment qualification is implied by design approval. Later storage/network/workload administration, scripts and live pilot tests remain separate work.
 
 See [Sources and gaps](SOURCES.md) for the evidence supporting this outline.

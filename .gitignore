@@ -31,3 +31,5 @@
 !/tests/test_preparation.py
 !/tests/test_preparation_records.py
 !/tests/test_preparation_ui.py
+!/docs/NATIVE_DEPLOYMENT.md
+!/docs/DEPLOYMENT_WORKFLOW_DESIGN.md
