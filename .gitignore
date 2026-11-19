@@ -41,3 +41,5 @@
 !/tests/test_deployment.py
 !/tests/test_deployment_records.py
 !/tests/test_deployment_ui.py
+!/docs/NATIVE_STORAGE_NETWORKING.md
+!/docs/STORAGE_NETWORKING_WORKFLOW_DESIGN.md
