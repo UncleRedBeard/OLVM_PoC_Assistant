@@ -1,6 +1,6 @@
 # OLVM PoC Assistant — project brief
 
-19 November 2026 · Checkpoints A/B and Deploy and verify implemented; local synthetic validation recorded
+20 November 2026 · Through Storage and networks implemented; template/test-VM design approved; implementation pending
 
 ## Purpose and success
 
@@ -154,3 +154,5 @@ The [native deployment walkthrough](NATIVE_DEPLOYMENT.md) covers the next bounde
 See [Sources and gaps](SOURCES.md) for the evidence supporting this outline.
 
 The approved design comprises the [native VM-data and VM-network walkthrough](NATIVE_STORAGE_NETWORKING.md) and [storage/networking notebook specification](STORAGE_NETWORKING_WORKFLOW_DESIGN.md). It preserves one shared domain operation with independent host evidence, protects management connectivity and specifies a separate schema 5 continuation of the accepted deployment record. The walkthrough and evidence design were approved on 19 November 2026. The notebook now includes the Storage and networks controls, independent SN01–SN10/P04 interpretation, actual native outcome and issue history, and strict schema 5 continuation. Local synthetic model/widget tests and focused independent reviews are complete; both synthetic paths, direct-entry checks, the main opening/diagrams and explicit continuation passed native VS Code checks. Initial export readability was manually confirmed. Six review corrections now pass a fresh 175-test suite, targeted independent review and focused native revalidation. Retained-evidence/history readability, independent drafts, delayed-action timing, rejected imports, final artifact replay and notebook save are verified. The corrected storage/network experience was accepted on 20 November 2026 for bounded local synthetic use. No live result or full PoC acceptance is claimed.
+
+The approved next-segment design comprises the [native Oracle Linux template/test-VM walkthrough](NATIVE_TEMPLATE_VM.md) and [notebook evidence specification](TEMPLATE_VM_WORKFLOW_DESIGN.md). It defines a qualified OVA-to-registered-template route, creation of one new test VM, boot/identity verification and small guest filesystem, DNS and connectivity checks for both topologies. An imported appliance or a portal Up status alone cannot satisfy those outcomes. Partial effects, actual object identities and fresh rechecks remain visible. The walkthrough, bounded simple path and schema 6 design were approved on 20 November 2026. Schema 6 preserves schema 5 history with explicit depth/size budgets; it is not implemented. Exact artifact selection and source/environment qualifications remain open. Notebook implementation and its local validation are a separate next assignment; migration, planned maintenance, scripts and live acceptance remain later work.

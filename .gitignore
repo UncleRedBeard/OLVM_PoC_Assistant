@@ -51,3 +51,5 @@
 !/tests/test_storage_network.py
 !/tests/test_storage_network_records.py
 !/tests/test_storage_network_ui.py
+!/docs/NATIVE_TEMPLATE_VM.md
+!/docs/TEMPLATE_VM_WORKFLOW_DESIGN.md
