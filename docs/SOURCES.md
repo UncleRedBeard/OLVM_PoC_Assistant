@@ -34,12 +34,18 @@ The [SAN best-practices document](../../OLVM_BOOT_FROM_SAN/docs/OLVM_SAN_Boot_De
 
 ## Prioritized documentation gaps
 
+Current priority, 20 November 2026: source-check the live-migration and planned
+host-maintenance workflows for both topologies, using the approved template/VM
+contract as their dependency. Customer handoff/script delivery and real deployment
+validation are deferred, with scope and timing TBD. Preserve issue capture, exact
+build/environment qualification stops and local notebook verification.
+
 1. **Bound the examples for both approved paths.** SHE plus standalone Manager coverage and the PoC success criteria are settled in the brief, including VM networking and planned host maintenance. Starting nodes have Oracle Linux 9 or 8 Minimal Install with hostnames, IP addresses, DNS, and time synchronization preconfigured. Shared storage is expected to be provisioned and presented beforehand; OLVM storage-domain creation remains in the PoC. Define exact role-specific platform versions, host boot and shared-storage examples, remaining software preparation, and detailed acceptance measurements for each path. Validate the preconfigured prerequisites during readiness checks.
 2. **Refresh primary evidence.** Reconcile role-specific OS/kernel/Manager/cluster/appliance requirements, repositories, security constraints, and sizing for that exact example. Preserve source section, access date, and unresolved conflicts. Do not inherit wrapper thresholds as product requirements.
 3. **Write a complete native path.** Guide the administrator to perform preparation and each native prompt/action, then supply results for interpretation. Explain target role, required access, purpose, expected observations, and verification. The resulting procedure must stand alone without requiring the wrapper, AI, or a plugin. Include approved-mirror preparation or explicitly bound that variation.
 4. **Write failure and recovery branches.** Cover precheck failure, update/reboot failure, partial engine setup, lost management access, enrollment mismatch, and storage identity uncertainty. Bind recovery advice to current native procedures and observed state; do not assume rerunning is safe.
 5. **Define acceptance and evidence.** Map the guided session's decisions, actions, supplied outputs, issues, corrections, and verification results to the deployment/troubleshooting documentation and script deliverables required in the brief. Separate installation checks from workload, HA/failover, and restore testing. Use the existing workbook concepts and retain unresolved outcomes. Keep customer operational records outside the shareable repository. Plan any disruptive pilot separately.
-6. **Specify the required script deliverables.** Plan a reusable prerequisite-check script and an installation script derived from the assistant session's inputs and outputs. Delivery is required; execution remains optional and customer-controlled. Once the native path is reviewable, define script coverage, environment inputs, secret handling, manual steps, and validation before implementing. A completed native installation is not proof that a generated script works. Decide source reuse then; no service/module is approved for import now.
+6. **Deferred/TBD: specify the script deliverables.** Plan a reusable prerequisite-check script and an installation script derived from the assistant session's inputs and outputs. Delivery is required; execution remains optional and customer-controlled. Once the native path is reviewable, define script coverage, environment inputs, secret handling, manual steps, and validation before implementing. A completed native installation is not proof that a generated script works. Decide source reuse then; no service/module is approved for import now.
 
 ## Additional source material
 
@@ -147,7 +153,7 @@ The readiness review above supersedes the original unopened-link queue for those
 
 Additional SHE host preparation was inspected on 18 November 2026 (S20) for the [native preparation walkthrough](NATIVE_PREPARATION.md). The [Checkpoint B design](CHECKPOINT_B_DESIGN.md) defines approved stage-specific evidence obligations; neither document implements or validates deployment.
 
-The deployment walkthrough cites bounded logging/status/recovery references above; no complete destructive recovery sequence is qualified. The storage/network refresh below covers its bounded new-domain and host-network routes with retained qualification stops. The template/test-VM refresh now supplies a bounded proposed procedure with unresolved exact-build and environment qualifications. Migration and planned maintenance still need procedure-level refresh, followed by script coverage and live pilot acceptance. The [project brief](PROJECT_BRIEF.md) retains those remaining outcomes.
+The deployment walkthrough cites bounded logging/status/recovery references above; no complete destructive recovery sequence is qualified. The storage/network refresh below covers its bounded new-domain and host-network routes with retained qualification stops. The template/test-VM refresh now supplies a bounded proposed procedure with unresolved exact-build and environment qualifications. Live migration and planned maintenance are the active procedure-level refresh priorities. Script coverage/customer handoff and live pilot acceptance are deferred, with scope and timing TBD. The [project brief](PROJECT_BRIEF.md) retains those remaining outcomes.
 
 ## Storage and networking primary sources
 
@@ -164,7 +170,7 @@ Inspected 19 November 2026 for the approved [native storage/network walkthrough]
 
 Schema 5, SN01–SN10 checks, receipt/projection rules and one-host-at-a-time sequencing are approved project design choices. Oracle does not prescribe this notebook schema. S11 supports new-domain NFS/iSCSI/FC routes; it does not supply a universal separate activation-click sequence. Inactive/detached/failed state needs a specifically qualified next action. S07 prohibits sharing the SHE Engine iSCSI target with another domain; different LUNs alone do not meet that condition.
 
-The source refresh supports host-side storage/network guidance, with explicit limits: exact storage policy/build, existing-domain recovery, actual cluster/profile/persistence controls, new VLAN-over-bond configuration and any required maintenance/return procedure must be qualified before the affected mutation. A saved/synchronized host mapping cannot establish guest connectivity or live migration. The next section covers template/test-VM source review; migration, the planned maintenance demonstration, script coverage and live pilot acceptance remain in the refresh queue.
+The source refresh supports host-side storage/network guidance, with explicit limits: exact storage policy/build, existing-domain recovery, actual cluster/profile/persistence controls, new VLAN-over-bond configuration and any required maintenance/return procedure must be qualified before the affected mutation. A saved/synchronized host mapping cannot establish guest connectivity or live migration. The next section covers template/test-VM source review; migration and the planned maintenance demonstration are the active refresh priorities. Script coverage/customer handoff and live pilot acceptance are deferred/TBD.
 
 ## Template and test VM primary sources
 

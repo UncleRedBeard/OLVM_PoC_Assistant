@@ -4,6 +4,23 @@ Guide customers through native Oracle Linux Virtualization Manager (OLVM) instal
 
 **Status — 20 November 2026:** the notebook implements Checkpoint A baseline readiness, Checkpoint B preparation, Deploy and verify, and Storage and networks for both deployment choices. The corrected storage/network extension was accepted on 20 November 2026 for bounded local synthetic use after 175 offline tests and native VS Code validation. B covers standalone Engine setup, initial SHE deployment, host enrollment, storage attachment preparation and each host's attached-storage verification. Administrators supply evidence and record native outcomes; no target commands run from the notebook. Exact environment qualifications and live deployment remain unverified.
 
+## Current development priorities
+
+As of 20 November 2026, focus remaining development on **live migration** and
+**planned host maintenance** for both standalone Manager and SHE. The approved
+template/test-VM workflow still needs notebook implementation as the prerequisite
+for an end-to-end migration exercise. Migration and maintenance design can proceed
+from its approved contract; the integrated notebook sequence is template/VM,
+live migration, then planned maintenance.
+
+Customer handoff, including script delivery and final documentation packaging, and
+real deployment validation are **deferred; scope and timing TBD**. They do not block
+this notebook development phase. Keep issue/troubleshooting evidence capture,
+source qualification and local synthetic/native VS Code validation in active work.
+Deferred live testing remains unverified; notebook completion is not a claim of
+successful deployment or full PoC acceptance. See the
+[current priorities](docs/PROJECT_BRIEF.md#current-priorities-and-deferred-work).
+
 ## Start here
 
 - [Project brief](docs/PROJECT_BRIEF.md): decisions, boundaries, proposed first runbook, and remaining scope choices.
@@ -15,7 +32,7 @@ Guide customers through native Oracle Linux Virtualization Manager (OLVM) instal
 - [Getting started with Jupyter in VS Code](docs/GETTING_STARTED_JUPYTER.md): short installation and access guide.
 - [OLVM PoC notebook](notebooks/olvm_poc_assistant.ipynb): open locally for guided readiness, preparation, deployment and host-side storage/network verification, with synthetic practice scenarios.
 
-The approved general-installation scope covers **self-hosted engine (SHE) plus standalone Manager**, with distinct installation paths. PoC success includes an Engine and two KVM hosts, shared data storage, VM networking, Oracle Linux template import, VM creation, live migration, and a planned host-maintenance cycle; see the [success criteria](docs/PROJECT_BRIEF.md#approved-poc-success-criteria). Completion also requires a customer prerequisite-check script for future deployments, documentation of issues and troubleshooting addressed, and an installation script derived from the assistant session's inputs and outputs. See the [required handoff deliverables](docs/PROJECT_BRIEF.md#required-completion-deliverables). Script delivery is required; subsequent execution is customer-controlled.
+The approved general-installation scope covers **self-hosted engine (SHE) plus standalone Manager**, with distinct installation paths. PoC success includes an Engine and two KVM hosts, shared data storage, VM networking, Oracle Linux template import, VM creation, live migration, and a planned host-maintenance cycle; see the [success criteria](docs/PROJECT_BRIEF.md#approved-poc-success-criteria). The deferred customer handoff backlog retains a prerequisite-check script for future deployments, documentation of issues and troubleshooting addressed, and an installation script derived from the assistant session's inputs and outputs; scope and timing are TBD. See the [required handoff deliverables](docs/PROJECT_BRIEF.md#required-completion-deliverables). Script delivery is required; subsequent execution is customer-controlled.
 
 The experience is interactive. It introduces OLVM, PoC coverage, and success criteria, then asks the administrator to choose **three-node standalone Manager (preferred/default)** or **two-node SHE** before showing the matching architecture diagram. See the [opening experience](docs/PROJECT_BRIEF.md#interactive-opening-experience). The notebook implements this opening, Checkpoints A and B, Deploy and verify, and Storage and networks; the complete installation runbook remains future work.
 

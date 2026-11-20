@@ -6,9 +6,28 @@
 
 Guide an administrator to a functioning OLVM PoC and leave the customer with the knowledge, deployment aids, and troubleshooting record needed for subsequent deployments. The administrator should be able to explain what an installation step changes, perform it using native procedures, compare the result with an expected observation, and know when to stop and how to investigate or recover. The manual path must stand on its own.
 
-Completion requires both the demonstrated deployment outcomes and the three handoff deliverables below. Delivering the prerequisite-check and installation scripts is required; using them remains optional and customer-controlled. The scripts must map to the same understandable native steps and evidence.
+The original end-to-end goal includes the demonstrated deployment outcomes and the three handoff deliverables below. Customer handoff and real deployment validation are now deferred, with scope and timing TBD; neither blocks the current notebook development phase. The previously requested scripts remain in the deferred backlog, with execution optional and customer-controlled. When developed, they must map to the same understandable native steps and evidence.
 
 A first runbook is ready for pilot review when it has a bounded, source-checked platform/topology, complete native steps, verification and failure handling, and an explicit acceptance checklist. Pilot review is not live validation. Successful deployment, resilience, and recovery claims require retained observations from separately authorized tests.
+
+## Current priorities and deferred work
+
+On 20 November 2026, the development priority shifted to **live migration** and
+**planned host maintenance**, retaining both standalone Manager and SHE coverage.
+
+| Work | Current priority and boundary |
+| --- | --- |
+| Template/test-VM notebook implementation | Remaining prerequisite for an integrated migration exercise. The walkthrough and evidence contract are approved; implementation is still pending. Migration/maintenance design may use that contract without waiting for a real deployment. |
+| Live migration | Active development priority: guide a running test VM from one host to the other, record actual placement, and verify guest storage/network behavior and any observed interruption. Source-checked native guidance, notebook evidence design and implementation remain to be completed. |
+| Planned host maintenance | Active development priority after migration: move workloads off the selected host, guide entry/return, and verify host readiness, Manager access and VM availability, including SHE Engine placement. Retain the existing exclusions for patching, reboot, forced failure and HA/failover testing. |
+| Customer handoff | Deferred; scope and timing TBD. Retain the prerequisite-check script, session-derived installation script and final deployment/troubleshooting package in the backlog. Continue recording issues and evidence during notebook work. |
+| Real deployment validation | Deferred; environment, schedule and acceptance arrangements TBD. It is not a gate for local notebook development and remains unverified until separately performed. |
+
+The integrated notebook sequence is template/VM verification, live migration, then
+planned maintenance. This ordering is a development dependency, not evidence of
+native execution. Keep source/build qualifications, local synthetic model/widget
+tests, appropriate native VS Code checks and truthful validation labels. Completing
+this phase does not establish a successful real deployment or full PoC acceptance.
 
 ## Audience and SC involvement
 
@@ -69,7 +88,7 @@ For each criterion, retain expected and actual observations with Pass/Fail/Block
 
 ## Required completion deliverables
 
-A functioning deployment alone does not complete the PoC. The customer must also receive:
+Deferred backlog — scope and timing TBD. These previously requested customer handoff outputs remain recorded for later planning; they are not acceptance gates for the current migration/maintenance notebook phase:
 
 | Deliverable | Required purpose and content |
 | --- | --- |
@@ -86,7 +105,7 @@ Retain customer-specific deliverables in approved customer operational storage, 
 | Status | Direction |
 | --- | --- |
 | User decision | Pivot to a local OLVM PoC Assistant project focused on customer understanding of native installation, verification, and recovery. |
-| User decision | Script delivery is required at PoC completion; script execution remains optional and customer-controlled. The native procedures and resulting scripts must not require a plugin or AI service. |
+| User decision, delivery deferred | Script delivery remains a later handoff requirement; scope and timing are TBD. Script execution remains optional and customer-controlled. Native procedures and resulting scripts must not require a plugin or AI service. |
 | User decision | General-installation coverage includes both self-hosted engine (SHE) and standalone Manager, with distinct installation paths. |
 | User decision | The starting nodes already have Oracle Linux 9 or Oracle Linux 8 installed using the **Minimal Install** software selection. OS installation is a prerequisite to the guided deployment. Exact supported releases and kernels remain subject to role-specific verification. |
 | User decision | Hostnames, IP addresses, DNS, and time synchronization are all preconfigured. Readiness checks verify their effective behavior and identify discrepancies for correction before proceeding. This prerequisite does not remove the OLVM VM-network configuration exercise from the success criteria. |
@@ -96,7 +115,7 @@ Retain customer-specific deliverables in approved customer operational storage, 
 | User decision | Customers launch the notebook themselves. Include a short getting-started guide limited to installation and access. Windows-specific setup and Windows-administrator onboarding are outside the current focus. |
 | User preference | Use a Jupyter notebook through Microsoft's existing VS Code Jupyter extension as the presentation experience. The notebook implements readiness, preparation, deployment verification, and host-side storage/network verification; the full workflow remains future work. |
 | User decision | Guide the administrator through readiness checks and native actions. The administrator runs the checks and supplies results for interpretation; direct assistant execution on the hosts is not the selected interaction model. |
-| User decision | Completion includes a reusable prerequisite-check script, documentation of issues and troubleshooting addressed, and an installation script derived from the assistant session's inputs and outputs. |
+| User decision, handoff deferred | Retain a reusable prerequisite-check script, documentation of issues and troubleshooting addressed, and a session-derived installation script for later handoff planning; scope and timing are TBD. Continue issue/evidence capture now. |
 | User decision | This kickoff inventories existing material and creates starter documentation only. |
 | Working baseline retained from prior direction | General OLVM installation first; host boot from SAN as the first extension. |
 | User decision | PoC acceptance includes storage, VM networking, template import, VM creation, live migration, and planned host maintenance as detailed above. |
@@ -123,7 +142,7 @@ Working title: **General OLVM installation — native procedures and verificatio
 | 4. Install the Manager | Provide distinct native SHE deployment and standalone Manager installation branches. Explain each branch's prerequisites and native prompts, distinguishing credentials from recordable choices. | Manager access/identity and role-specific setup evidence; stop after partial native setup and preserve logs/checkpoints before any supported recovery attempt. |
 | 5. Verify the engine and enroll hosts | Cover verification for both Manager paths. For SHE, distinguish engine-VM checks from bootstrap-host checks; for standalone, verify the separate Manager. Explain trusted access, cluster selection, native host enrollment, and SHE participation where applicable. | Actual host/engine state, platform compatibility, network changes, and expected identity; stop on mismatches rather than silently moving or reinstalling hosts. |
 | 6. Establish the PoC baseline | Configure data storage and VM networking on both hosts, import the Oracle Linux template, and create the test VM. Identify fencing and backup prerequisites for any later resilience test. | Expected versus observed connectivity/storage/workload results; failed checks remain unresolved, not accepted through a healthy host status. |
-| 7. PoC acceptance and handoff | Demonstrate live migration and a planned host-maintenance cycle against the approved criteria above. Deliver the prerequisite-check script, deployment/troubleshooting documentation, and session-derived installation script. Record usage instructions, validation status, remaining work, and evidence references. Keep resilience/restore testing separately scoped. | Named checks and owners with Pass/Fail/Blocked/Not tested outcomes, plus all three handoff deliverables; no HA, failover, restore, performance, or script-repeatability claim without the corresponding test evidence. |
+| 7. Migration and planned maintenance | Prioritize the guided live-migration and planned host-maintenance workflows against the approved criteria above. Retain issue history, verification results and remaining work. Customer handoff, scripts and real deployment validation are deferred/TBD. | Named checks and owners with Pass/Fail/Blocked/Not tested outcomes. Local synthetic validation does not establish real deployment, HA, failover, restore, performance or script repeatability. |
 | 8. Failure reference and continuation | Map common failures to native logs, known checkpoints, diagnosis, supported recovery sources, and conditions for resuming. | State what is safe to inspect and what requires a new change decision; do not clear records or rerun partial deployment merely to bypass a stop. |
 
 For each actionable step, use: **purpose → prerequisites and decisions → native action → expected result → verification/evidence → stop condition → recovery or escalation → resume condition**. Record the target role, applicable versions, source section/check date, and whether the step changes the system. Keep secrets out of examples and evidence templates.
@@ -155,4 +174,4 @@ See [Sources and gaps](SOURCES.md) for the evidence supporting this outline.
 
 The approved design comprises the [native VM-data and VM-network walkthrough](NATIVE_STORAGE_NETWORKING.md) and [storage/networking notebook specification](STORAGE_NETWORKING_WORKFLOW_DESIGN.md). It preserves one shared domain operation with independent host evidence, protects management connectivity and specifies a separate schema 5 continuation of the accepted deployment record. The walkthrough and evidence design were approved on 19 November 2026. The notebook now includes the Storage and networks controls, independent SN01–SN10/P04 interpretation, actual native outcome and issue history, and strict schema 5 continuation. Local synthetic model/widget tests and focused independent reviews are complete; both synthetic paths, direct-entry checks, the main opening/diagrams and explicit continuation passed native VS Code checks. Initial export readability was manually confirmed. Six review corrections now pass a fresh 175-test suite, targeted independent review and focused native revalidation. Retained-evidence/history readability, independent drafts, delayed-action timing, rejected imports, final artifact replay and notebook save are verified. The corrected storage/network experience was accepted on 20 November 2026 for bounded local synthetic use. No live result or full PoC acceptance is claimed.
 
-The approved next-segment design comprises the [native Oracle Linux template/test-VM walkthrough](NATIVE_TEMPLATE_VM.md) and [notebook evidence specification](TEMPLATE_VM_WORKFLOW_DESIGN.md). It defines a qualified OVA-to-registered-template route, creation of one new test VM, boot/identity verification and small guest filesystem, DNS and connectivity checks for both topologies. An imported appliance or a portal Up status alone cannot satisfy those outcomes. Partial effects, actual object identities and fresh rechecks remain visible. The walkthrough, bounded simple path and schema 6 design were approved on 20 November 2026. Schema 6 preserves schema 5 history with explicit depth/size budgets; it is not implemented. Exact artifact selection and source/environment qualifications remain open. Notebook implementation and its local validation are a separate next assignment; migration, planned maintenance, scripts and live acceptance remain later work.
+The approved next-segment design comprises the [native Oracle Linux template/test-VM walkthrough](NATIVE_TEMPLATE_VM.md) and [notebook evidence specification](TEMPLATE_VM_WORKFLOW_DESIGN.md). It defines a qualified OVA-to-registered-template route, creation of one new test VM, boot/identity verification and small guest filesystem, DNS and connectivity checks for both topologies. An imported appliance or a portal Up status alone cannot satisfy those outcomes. Partial effects, actual object identities and fresh rechecks remain visible. The walkthrough, bounded simple path and schema 6 design were approved on 20 November 2026. Schema 6 preserves schema 5 history with explicit depth/size budgets; it is not implemented. Exact artifact selection and source/environment qualifications remain open. Notebook implementation and local validation remain pending as the dependency for the prioritized live-migration and planned-maintenance experience. Customer handoff/scripts and real deployment validation are deferred, with scope and timing TBD.
