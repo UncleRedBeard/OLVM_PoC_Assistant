@@ -151,7 +151,7 @@ The deployment walkthrough cites bounded logging/status/recovery references abov
 
 ## Storage and networking primary sources
 
-Inspected 19 November 2026 for the approved [native storage/network walkthrough](NATIVE_STORAGE_NETWORKING.md) and [notebook evidence design](STORAGE_NETWORKING_WORKFLOW_DESIGN.md). The walkthrough and evidence design were approved on 19 November 2026; they do not constitute implemented notebook support or target validation. S07, S08, S10, S11 and S26 were refreshed in the relevant Engine-storage separation, logical-network, domain creation/state and data-center sections. Their prior dates and unresolved qualifications remain applicable.
+Inspected 19 November 2026 for the approved [native storage/network walkthrough](NATIVE_STORAGE_NETWORKING.md) and [notebook evidence design](STORAGE_NETWORKING_WORKFLOW_DESIGN.md). The walkthrough and evidence design were approved on 19 November 2026; their notebook support was implemented and accepted on 20 November 2026 for bounded local synthetic use; neither the source review nor local synthetic tests establish target validation. S07, S08, S10, S11 and S26 were refreshed in the relevant Engine-storage separation, logical-network, domain creation/state and data-center sections. Their prior dates and unresolved qualifications remain applicable.
 
 | ID | Primary source and inspected sections | Supported use and qualification limit |
 | --- | --- | --- |

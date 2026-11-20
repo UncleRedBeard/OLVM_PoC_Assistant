@@ -152,9 +152,9 @@ def observe_practice(s, key, at):
     )
 
 
-def complete_practice(topology, now=None):
+def complete_practice(topology, now=None, protocol="NFS"):
     at = now or utcnow()
-    s = DeploymentSession.from_b(synthetic_preparation(topology, at), at)
+    s = DeploymentSession.from_b(synthetic_preparation(topology, at, protocol), at)
     s.configure_choices(practice_choices(), "synthetic", at)
 
     def action(name, target):

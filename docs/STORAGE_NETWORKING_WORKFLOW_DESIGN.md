@@ -1,6 +1,6 @@
 # Storage and VM networking notebook design
 
-19 November 2026 · Approved design baseline · Not implemented
+19 November 2026 design approval · 20 November 2026 implementation and bounded local synthetic acceptance
 
 This design extends the accepted [deployment experience](DEPLOYMENT_WORKFLOW_DESIGN.md) with the [native storage and networking walkthrough](NATIVE_STORAGE_NETWORKING.md). It covers a dedicated standalone Engine with two hosts and two-host SHE. The administrator performs native actions and supplies observations; the notebook neither connects to targets nor executes commands. The existing schema 4 implementation remains unchanged.
 
@@ -92,7 +92,7 @@ The adapter must evaluate existing P04 preparation/access requirements and host-
 
 ## Schema 5 persistence and replay
 
-New envelope keys are exactly `schema`, `record_id`, `created_at`, `base`, and `storage_networking`. `schema` is integer 5. `base` is a complete strict schema 4 record. `storage_networking` contains exactly `ruleset`, `sources`, and `events`; use a new pinned ruleset/source revision, with no inference that the current code supports them.
+New envelope keys are exactly `schema`, `record_id`, `created_at`, `base`, and `storage_networking`. `schema` is integer 5. `base` is a complete strict schema 4 record. `storage_networking` contains exactly `ruleset`, `sources`, and `events`. The implementation pins its extension ruleset and source revision in `storage_network_catalog.py`; unknown revisions are rejected.
 
 Every extension event has exactly `id`, `sequence`, `kind`, `at`, `origin`, and `payload`. For every kind, including issue/correction/resolve and administrative lifecycle events, `origin` is required and must be exactly `synthetic` or `administrator-supplied`, matching the accepted schema 4 vocabulary. Missing or unsupported origin is rejected; it is never inferred from the seed or current UI mode. IDs are globally unique; sequence is a strictly increasing integer starting at 1 and determines equal-time order. `at` is ingestion time, nondecreasing and no later than import time. Payloads are discriminated by kind and reject unknown fields. Origin mentioned in the action, observation, cycle or existing-state descriptions denotes this common event field, not a second payload field. Payload-level `origin`, `provenance` or aggregate labels are forbidden redundant fields and rejected even if matching; no conflict-precedence rule exists. Nested schema 4 snapshots retain their own validated origins unchanged. Approved payload contracts:
 
@@ -130,9 +130,9 @@ Preserve original observations and receipt history. Track both effective change 
 - Freshness requires the current cycle and generation, observation after the latest affecting effect, and the same explicit review horizon used by the upstream qualified session. An absent horizon blocks review. Do not invent a universal operational TTL; receipt expiry may be no later than the earliest dependency expiry.
 - Issue resolution requires current checks bound to the corrected identities and observed after the actual correction. Reopening, a new cycle or a comment alone cannot clear failure.
 
-## Future implementation acceptance scenarios
+## Implementation acceptance scenarios
 
-These are requirements for a later authorized implementation, not tests run in this documentation task. Validate observable UI, state and exported results, with direct entry distinguished from fixture-assisted repetition.
+These are the implementation acceptance requirements. Local model, import and widget tests cover the bounded supplied-evidence behavior. Both topology paths, direct product entries, fixture-assisted lifecycle checks, main-notebook diagrams, restart/reopen and explicit historical continuation passed native VS Code validation on 20 November 2026. Four initial static reports were manually confirmed readable. The corrected implementation passed 175 tests and focused native revalidation and was accepted on 20 November 2026 for bounded local synthetic use. The [validation record](../README.md#storage-and-vm-networking) distinguishes direct entry from fixture-assisted repetition and retains the supplied-evidence limits.
 
 | Scenario | Required observable result |
 | --- | --- |
@@ -155,4 +155,4 @@ These are requirements for a later authorized implementation, not tests run in t
 | HTML and provenance | Escape markup in every user field; wrap long IDs; show timing, qualifiers, issues and per-host status; synthetic/mixed data never real-ready |
 | No guest exists | Host-side segment may complete; guest connectivity, VM I/O, migration and maintenance demonstration remain unverified |
 
-Approval of this design would authorize no native execution by itself. Notebook implementation, native synthetic validation, script design and live pilot acceptance remain separate work.
+Design approval does not authorize target execution. The local notebook implementation retains all source/build/state qualifications. Native synthetic acceptance, script design and live pilot acceptance remain separately reported work.

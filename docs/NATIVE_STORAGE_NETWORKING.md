@@ -2,7 +2,7 @@
 
 19 November 2026 · Approved procedure design · Primary sources checked on this date · Not executed on targets
 
-Continue from the [deployment walkthrough](NATIVE_DEPLOYMENT.md) with the intended Engine, data center, cluster and both enrolled KVM hosts identified. This segment prepares shared VM-data storage and host-side VM networking. It does not import a template, create a VM, prove guest connectivity, migrate a workload or perform the later maintenance demonstration. The administrator carries out native changes; the SC coaches and qualifies discrepancies. The [companion design](STORAGE_NETWORKING_WORKFLOW_DESIGN.md) specifies approved notebook support; that support is not implemented.
+Continue from the [deployment walkthrough](NATIVE_DEPLOYMENT.md) with the intended Engine, data center, cluster and both enrolled KVM hosts identified. This segment prepares shared VM-data storage and host-side VM networking. It does not import a template, create a VM, prove guest connectivity, migrate a workload or perform the later maintenance demonstration. The administrator carries out native changes; the SC coaches and qualifies discrepancies. The [companion design](STORAGE_NETWORKING_WORKFLOW_DESIGN.md) specifies approved notebook support; that support was implemented and accepted on 20 November 2026 for bounded local synthetic use.
 
 For a VMware administrator, a storage domain is the managed storage location for VM images, while a logical VM network describes the connectivity hosts must provide to VM interfaces. Similar roles do not imply identical configuration procedures. Keep actual operational records in approved customer storage; use object identifiers and evidence references without secrets in the session record.
 

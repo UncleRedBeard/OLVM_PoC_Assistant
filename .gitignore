@@ -43,3 +43,11 @@
 !/tests/test_deployment_ui.py
 !/docs/NATIVE_STORAGE_NETWORKING.md
 !/docs/STORAGE_NETWORKING_WORKFLOW_DESIGN.md
+!/notebooks/storage_network_catalog.py
+!/notebooks/storage_network_model.py
+!/notebooks/storage_network_records.py
+!/notebooks/storage_network_practice.py
+!/notebooks/storage_network_ui.py
+!/tests/test_storage_network.py
+!/tests/test_storage_network_records.py
+!/tests/test_storage_network_ui.py
