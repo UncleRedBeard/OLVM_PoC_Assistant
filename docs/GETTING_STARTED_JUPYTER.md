@@ -2,7 +2,7 @@
 
 Install the tools and open a Jupyter notebook yourself in VS Code. This guide covers installation and access only.
 
-**Current availability:** the [representative notebook](../notebooks/olvm_poc_representative.ipynb) includes the opening experience, Checkpoint A, Checkpoint B and a Deploy and verify tab tested locally with synthetic evidence. Both deployment choices were exercised with synthetic evidence in native VS Code; see the [tested environment and limits](../README.md#prototype-checks). It is not an installer.
+**Current availability:** the [OLVM PoC notebook](../notebooks/olvm_poc_assistant.ipynb) includes the opening experience, Checkpoint A, Checkpoint B and a Deploy and verify tab tested locally with synthetic evidence. Both deployment choices were exercised with synthetic evidence in native VS Code; see the [tested environment and limits](../README.md#notebook-checks-and-validation). It is not an installer.
 
 ## Install the tools
 
@@ -14,7 +14,7 @@ Install the tools and open a Jupyter notebook yourself in VS Code. This guide co
 
 ## Open the notebook
 
-1. Open `notebooks/olvm_poc_representative.ipynb` from VS Code's Explorer.
+1. Open `notebooks/olvm_poc_assistant.ipynb` from VS Code's Explorer.
 2. Choose **Select Kernel** at the top right, then your `.venv` Python environment. If it is not shown initially, choose **Select Another Kernel** and **Python Environments**. [Kernel selection](https://code.visualstudio.com/docs/datascience/jupyter-kernel-management)
 3. Read the introduction, then click **Run** on the code cell below “Start the interactive readiness workflow.” A deployment dropdown should appear below it. [Opening and running a notebook](https://code.visualstudio.com/docs/datascience/jupyter-notebooks)
 

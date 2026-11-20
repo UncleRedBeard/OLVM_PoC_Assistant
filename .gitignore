@@ -11,7 +11,7 @@
 !/docs/READINESS_CHECKLIST.md
 !/notebooks/
 /notebooks/*
-!/notebooks/olvm_poc_representative.ipynb
+!/notebooks/olvm_poc_assistant.ipynb
 !/notebooks/poc_workbook.py
 !/notebooks/readiness_catalog.py
 !/notebooks/readiness_model.py

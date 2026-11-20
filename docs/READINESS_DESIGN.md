@@ -2,7 +2,7 @@
 
 18 November 2026 · Checkpoint A implemented · Checkpoint B design approved
 
-The [representative notebook](../notebooks/olvm_poc_representative.ipynb) implements Checkpoint A with schema2 records and has passed local synthetic validation. Checkpoint B implementation remains pending; neither checkpoint establishes a working deployment. The [Checkpoint B specification](CHECKPOINT_B_DESIGN.md) defines approved stage refinements to this baseline, including enrollment/attachment-created storage dependencies, without changing runtime behavior. Use the accompanying [checklist](READINESS_CHECKLIST.md) and dated [primary-source catalog](SOURCES.md#readiness-primary-sources).
+The [OLVM PoC notebook](../notebooks/olvm_poc_assistant.ipynb) implements Checkpoint A with schema2 records and has passed local synthetic validation. Checkpoint B implementation remains pending; neither checkpoint establishes a working deployment. The [Checkpoint B specification](CHECKPOINT_B_DESIGN.md) defines approved stage refinements to this baseline, including enrollment/attachment-created storage dependencies, without changing runtime behavior. Use the accompanying [checklist](READINESS_CHECKLIST.md) and dated [primary-source catalog](SOURCES.md#readiness-primary-sources).
 
 Design approval was recorded on 18 November 2026. Exact environment selections and unresolved source/build qualifications remain open; approval does not establish product supportability or live readiness.
 
