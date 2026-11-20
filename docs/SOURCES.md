@@ -193,3 +193,35 @@ Inspected 20 November 2026 for the [native walkthrough](NATIVE_TEMPLATE_VM.md) a
 S36 was refreshed for its direct template import, template OK state, new VM and console/guest-network teaching steps. Its older image examples and OCI defaults are not current project inputs; its dedicated-Manager evaluation topology does not independently qualify SHE. The Luna page could not be refreshed through the available web tool; its earlier inspected teaching scope remains as recorded above, with no new access or execution claimed.
 
 Unresolved affected-stage qualifications include exact OVA/build compatibility with the installed Templates importer, the README's distinct VM-import route, guest/firmware and clone/disk settings, capacity/access, console trust/path, initialization and installed guest-tool semantics. If direct template import is unsuitable, a separately sourced intermediate-VM/sealing/template procedure is required; none is adopted here. Interrupted operations require current residual-state investigation, not assumed rollback/retry. The approved design for a depth29 schema6 reader, immutable schema5 continuation and evidence rules are project choices derived from current runtime constraints, not Oracle requirements or implemented behavior.
+
+## Live migration primary sources
+
+Inspected 20 November 2026 for the approved [native live-migration walkthrough](NATIVE_LIVE_MIGRATION.md)
+and [notebook evidence design](LIVE_MIGRATION_WORKFLOW_DESIGN.md). This is documentation
+review only. Schema7 and its required schema6 integration are unimplemented. No
+migration, host/guest probe, source qualification of an installed environment or
+real deployment validation was performed.
+
+| ID | Primary source and inspected sections | Supported use and qualification limit |
+| --- | --- | --- |
+| S49 | [Virtual Machines administration](https://docs.oracle.com/en/virtualization/oracle-linux-virtualization-manager/admin/admin-vm-tasks.html): Migrating Virtual Machines, prerequisites, manual migration and restrictions; guide F52197-31 November2026. | Same-cluster host move, current host/storage/network/capacity and policy checks; Compute → Virtual Machines → Migrate with selected destination. Does not prove observed continuity or qualify every installed combination. |
+| S50 | [Networks architecture](https://docs.oracle.com/en/virtualization/oracle-linux-virtualization-manager/arch/architecture-ap-networks.html): management, VM and migration roles, required networks. | Migration role may be assigned separately; default management network can carry multiple traffic classes. Resolve actual installed path rather than treating S49 management wording as universal dedicated-network guidance. |
+| S51 | [Clusters architecture](https://docs.oracle.com/en/virtualization/oracle-linux-virtualization-manager/arch/architecture-ap-clusters.html) and [Clusters administration](https://docs.oracle.com/en/virtualization/oracle-linux-virtualization-manager/admin/admin-cluster-tasks.html): CPU family/type, compatibility and scheduling. | Actual CPU baseline/build/cluster and placement policies require qualification; same vendor alone is insufficient. No policy relaxation or CPU change adopted. |
+| S52 | [Firewall requirements](https://docs.oracle.com/en/virtualization/oracle-linux-virtualization-manager/arch/architecture-firewall-reqs.html): KVM-host table. | Lists TCP16514 for libvirt migration, TCP49152–49216 for automated/manual migration and fencing using VDSM, and TCP54321 for VDSM communication. Current documented rules do not establish effective connectivity or authorize firewall changes. |
+| S53 | [Virtual Machine Issues](https://docs.oracle.com/en/virtualization/oracle-linux-virtualization-manager/relnotes/relnotes-issues-vms.html): 29190112 affinity, 29261746 Legacy policy hooks, 29374044 pinned-host mode, 29491251 VNC/noVNC migration closure. | Qualify applicability against installed build; console closure is not proof of guest reboot or measured application interruption. No workaround or policy change adopted automatically. |
+| S54 | [Updating KVM hosts](https://docs.oracle.com/en/virtualization/oracle-linux-virtualization-manager/admin/admin-update-kvm.html): VM migration limitations/capacity. | Lists vGPU migration constraint; reinforces separately qualified device/capacity checks. Its host update, shutdown and maintenance workflow is not adopted for this test-VM move. |
+
+S19/S27 cluster sections, S28 event/log correlation, S40 manual VM migration,
+S42 firewall, S43 migration issues and S44 VM states were refreshed for this segment.
+S45–S47 remain the qualified guest-method references with their installed-option
+limits. S18 host-maintenance cancellation guidance is context-specific, not a
+universal migration rollback. The hosted-Engine deployment source S07 retains the
+separate Engine/host duties; this segment does not instruct Engine migration.
+
+The monitor protocol, one-attempt limit, LM01–LM12, depth30 schema7 and retained
+aggregate budgets are approved project design choices, not product guarantees.
+No new generic ping or workload script is adopted. Exact guest collection method,
+clock alignment and tool behavior must be qualified before native use. Unknown
+CPU/build/device/policy/path suitability stops the move. Interrupted operations
+need authoritative state reconciliation, not guessed rollback. The next planned
+maintenance design is separate; handoff/scripts and live pilot remain deferred/TBD.

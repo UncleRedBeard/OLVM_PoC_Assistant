@@ -53,3 +53,5 @@
 !/tests/test_storage_network_ui.py
 !/docs/NATIVE_TEMPLATE_VM.md
 !/docs/TEMPLATE_VM_WORKFLOW_DESIGN.md
+!/docs/NATIVE_LIVE_MIGRATION.md
+!/docs/LIVE_MIGRATION_WORKFLOW_DESIGN.md

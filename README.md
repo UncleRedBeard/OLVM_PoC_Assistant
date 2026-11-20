@@ -29,6 +29,7 @@ successful deployment or full PoC acceptance. See the
 - [Native preparation walkthrough](docs/NATIVE_PREPARATION.md) and [Checkpoint B design](docs/CHECKPOINT_B_DESIGN.md): approved preparation guidance and stage/evidence design; target validation remains future work.
 - [Native deployment walkthrough](docs/NATIVE_DEPLOYMENT.md) and [deployment workflow design](docs/DEPLOYMENT_WORKFLOW_DESIGN.md): approved guidance and design for standalone/SHE setup, Engine verification and two-host enrollment. The linked verification layer and schema 4 are implemented and locally tested with synthetic evidence.
 - [Native template/test-VM walkthrough](docs/NATIVE_TEMPLATE_VM.md) and [notebook evidence design](docs/TEMPLATE_VM_WORKFLOW_DESIGN.md): approved, source-checked continuation from host-side storage/networking through template import, new VM creation and guest checks; notebook implementation remains pending.
+- [Native live-migration walkthrough](docs/NATIVE_LIVE_MIGRATION.md) and [evidence design](docs/LIVE_MIGRATION_WORKFLOW_DESIGN.md): approved one-test-VM migration segment for both topologies, with destination guest checks and honest interruption evidence; schema7 and its schema6 integration remain unimplemented.
 - [Getting started with Jupyter in VS Code](docs/GETTING_STARTED_JUPYTER.md): short installation and access guide.
 - [OLVM PoC notebook](notebooks/olvm_poc_assistant.ipynb): open locally for guided readiness, preparation, deployment and host-side storage/network verification, with synthetic practice scenarios.
 
