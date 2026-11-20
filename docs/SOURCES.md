@@ -225,3 +225,26 @@ clock alignment and tool behavior must be qualified before native use. Unknown
 CPU/build/device/policy/path suitability stops the move. Interrupted operations
 need authoritative state reconciliation, not guessed rollback. The next planned
 maintenance design is separate; handoff/scripts and live pilot remain deferred/TBD.
+
+## Planned host maintenance primary sources
+
+Inspected 20 November 2026 for the approved [native maintenance walkthrough](NATIVE_HOST_MAINTENANCE.md)
+and [notebook evidence design](HOST_MAINTENANCE_WORKFLOW_DESIGN.md). This is a bounded
+source/design review, not execution or qualification of an installed environment.
+
+| ID | Source and inspected sections | Supported use and limits |
+| --- | --- | --- |
+| S55 | [Oracle Hosts administration](https://docs.oracle.com/en/virtualization/oracle-linux-virtualization-manager/admin/admin-host-tasks.html): Moving a Host to Maintenance Mode; Activating a Host from Maintenance Mode. | Portal entry/return, evacuation and SPM/state observations. Pinned VM shutdown and failure Activate/Cancel sequence are not adopted; they stop this no-shutdown exercise. Normal activation does not imply automatic VM/SPM return. |
+| S56 | [Oracle Virtual Machines administration](https://docs.oracle.com/en/virtualization/oracle-linux-virtualization-manager/admin/admin-vm-tasks.html): Configuring/Automatically/Manually Migrating Virtual Machines; migration modes. | Manual and automatic policy eligibility differ; current shared resources, cluster, host/CPU/capacity and actual destination need evidence. No policy/device modification or zero-downtime guarantee is adopted. |
+| S57 | [Oracle Self-Hosted Engine Deployment](https://docs.oracle.com/en/virtualization/oracle-linux-virtualization-manager/getstart/getstarted-hosted-engine-deploy.html): architecture and HA prerequisites; linked oVirt documentation. | Two eligible hosts and same host OS release; Engine relocation during maintenance. The page links the general [oVirt documentation index](https://www.ovirt.org/documentation/), not an installed-build certification. |
+| S58 | [oVirt Administration Guide](https://www.ovirt.org/documentation/administration_guide/), section 3.1.1 Maintaining the Self-Hosted Engine, reached via Oracle-linked index. | Upstream describes local HA exclusion, Engine relocation when needed, portal maintenance applying local mode and Activate removing it. Global mode has different cluster-wide effects. Require installed Oracle build applicability and observed HA/Engine results; no extra CLI mode sequence or global shortcut adopted. |
+| S59 | [Oracle event/log administration](https://docs.oracle.com/en/virtualization/oracle-linux-virtualization-manager/arch/architecture-ap-event-logs.html) and [VM release issues](https://docs.oracle.com/en/virtualization/oracle-linux-virtualization-manager/relnotes/relnotes-issues-vms.html). | Read-only correlation and current device/policy/console issue qualification. Preserve uncertainty; diagnostics are not recovery authority or proof of rollback. |
+
+S49–S54, S07, S18 and the earlier host/guest methods remain relevant. Engine upgrade
+or KVM update workflows are different from this no-patch/no-reboot exercise. No
+new global-mode, shutdown, fencing, service restart or recovery script is supplied.
+The one-host limit, already-clear interpretation, approved schema8/transition adapters,
+observation budgets and parent/child operation model are approved project design choices,
+not Oracle guarantees. Exact builds, inventory, peer capability and monitoring
+method/clock qualification remain affected-step stops. Schema6/7/8 implementation,
+customer handoff/scripts and live deployment validation remain separate.

@@ -1,6 +1,6 @@
 # OLVM PoC Assistant — project brief
 
-20 November 2026 · Through Storage and networks implemented; template/test-VM design approved; implementation pending
+20 November 2026 · Through Storage and networks implemented; template/test-VM, live-migration and maintenance designs approved; implementation pending
 
 ## Purpose and success
 
@@ -19,7 +19,7 @@ On 20 November 2026, the development priority shifted to **live migration** and
 | --- | --- |
 | Template/test-VM notebook implementation | Remaining prerequisite for an integrated migration exercise. The walkthrough and evidence contract are approved; implementation is still pending. Migration/maintenance design may use that contract without waiting for a real deployment. |
 | Live migration | Active development priority: guide a running test VM from one host to the other, record actual placement, and verify guest storage/network behavior and any observed interruption. The [native walkthrough](NATIVE_LIVE_MIGRATION.md) and [evidence design](LIVE_MIGRATION_WORKFLOW_DESIGN.md) were approved on 20 November 2026; schema7 and template/VM integration remain unimplemented. |
-| Planned host maintenance | Active development priority after migration: move workloads off the selected host, guide entry/return, and verify host readiness, Manager access and VM availability, including SHE Engine placement. Retain the existing exclusions for patching, reboot, forced failure and HA/failover testing. |
+| Planned host maintenance | The approved [native walkthrough](NATIVE_HOST_MAINTENANCE.md) and [evidence design](HOST_MAINTENANCE_WORKFLOW_DESIGN.md) cover one selected-host evacuation/maintenance/return cycle, with host readiness, Manager access, test-VM availability and SHE Engine/HA verification. Schema8 and its schema6/7 integration remain unimplemented. Retain the existing exclusions for patching, reboot, forced failure and HA/failover testing. |
 | Customer handoff | Deferred; scope and timing TBD. Retain the prerequisite-check script, session-derived installation script and final deployment/troubleshooting package in the backlog. Continue recording issues and evidence during notebook work. |
 | Real deployment validation | Deferred; environment, schedule and acceptance arrangements TBD. It is not a gate for local notebook development and remains unverified until separately performed. |
 
@@ -182,3 +182,11 @@ checks plus bounded interruption observations. One migration attempt is covered;
 retry/reverse moves need a separate reviewed continuation. A changed boot cannot
 pass continuity. This design is documentation only and does not advance the main
 notebook beyond its accepted schema5 runtime. Planned maintenance remains separate.
+
+The planned-maintenance segment approved on 20 November 2026 distinguishes automatic evacuation,
+separate manual test-VM evacuation and an already-clear host. It requires complete
+inventory, a protected peer, observed maintenance and return, restored SHE duties
+where applicable, and fresh host/guest evidence. The portal SHE local-mode behavior
+requires installed-build qualification against the Oracle-linked upstream guidance.
+An already-clear cycle does not claim another migration. These are approved design
+choices; no notebook implementation, maintenance action or live validation occurred.
