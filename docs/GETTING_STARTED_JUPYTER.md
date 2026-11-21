@@ -2,7 +2,7 @@
 
 Install the tools and open a Jupyter notebook yourself in VS Code. This guide covers installation and access only.
 
-**Current availability:** the [OLVM PoC notebook](../notebooks/olvm_poc_assistant.ipynb) includes the opening experience, Checkpoint A, Checkpoint B and a Deploy and verify tab tested locally with synthetic evidence. Both deployment choices were exercised with synthetic evidence in native VS Code; see the [tested environment and limits](../README.md#notebook-checks-and-validation). The Storage and networks tab was accepted on 20 November 2026 for bounded local synthetic use. It is not an installer.
+**Current availability:** the [OLVM PoC notebook](../notebooks/olvm_poc_assistant.ipynb) includes the opening experience, Checkpoint A, Checkpoint B and a Deploy and verify tab tested locally with synthetic evidence. Both deployment choices were exercised with synthetic evidence in native VS Code; see the [tested environment and limits](../README.md#notebook-checks-and-validation). The Storage and networks tab was accepted on 20 November 2026 for bounded local synthetic use. The new **Template and test VM** tab adds five stages and schema 6 save/reopen, validated locally with synthetic evidence in native VS Code on 21 November 2026 after 265 offline tests passed. The administrator still performs every native action; it is not an installer.
 
 ## Install the tools
 

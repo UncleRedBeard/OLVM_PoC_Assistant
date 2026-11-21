@@ -1,13 +1,13 @@
 # Template and test VM notebook design
 
-20 November 2026 · Approved design; unimplemented · Continues accepted schema 5
+21 November 2026 · Approved design; implemented and locally validated with synthetic evidence · Continues accepted schema 5
 
 This design accompanies the [native walkthrough](NATIVE_TEMPLATE_VM.md). It defines
 a **Template and test VM** segment after Storage and networks for both standalone
-Manager and SHE. It does not change the notebook, schemas 1–5 or accepted runtime.
+Manager and SHE. Its implementation extends the notebook while preserving schemas 1–5 and their accepted runtime.
 The administrator performs native actions; the SC coaches. This design was approved
-on 20 November 2026. Implementation, local synthetic testing and live acceptance
-remain distinct subsequent steps.
+on 20 November 2026. Implementation, local synthetic testing, native notebook acceptance and live acceptance
+remain distinct steps.
 
 ## Outcome and interaction
 
@@ -526,9 +526,9 @@ Escape all text, wrap long identifiers/paths, avoid secret-bearing embedded outp
 and retain Practice only labeling in every view/export. No live claim can follow
 solely from a passing saved record.
 
-## Future implementation acceptance matrix
+## Implementation acceptance matrix
 
-These are requirements to test later, **not tests run for this design task**.
+These remain the implementation acceptance requirements. Their original approval was a design review; subsequent test results and native acceptance must be reported separately.
 Exercise both standalone and SHE, preserving all earlier notebook controls.
 
 | Scenario | Required observation |

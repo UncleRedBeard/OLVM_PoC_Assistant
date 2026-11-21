@@ -57,3 +57,17 @@
 !/docs/LIVE_MIGRATION_WORKFLOW_DESIGN.md
 !/docs/NATIVE_HOST_MAINTENANCE.md
 !/docs/HOST_MAINTENANCE_WORKFLOW_DESIGN.md
+
+!/notebooks/template_vm_catalog.py
+!/notebooks/template_vm_model.py
+!/notebooks/template_vm_operations.py
+!/notebooks/template_vm_assessment.py
+!/notebooks/template_vm_records.py
+!/notebooks/template_vm_practice.py
+!/notebooks/template_vm_ui.py
+!/tests/test_template_vm.py
+!/tests/test_template_vm_records.py
+!/tests/test_template_vm_operations.py
+!/tests/test_template_vm_bounds.py
+!/tests/test_template_vm_ui.py
+!/tests/test_template_vm_contracts.py

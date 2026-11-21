@@ -26,7 +26,7 @@ imported through **Compute → Templates → Import**, then a distinct test VM c
 from that registered template. Prefer one boot disk and one VM NIC for this bounded
 exercise; additional devices require explicit checks for each. These PoC simplifications were approved on 20 November 2026; exact artifact and
 sizing decisions still require qualification. The
-planned notebook revision is bounded to one boot disk, one tested filesystem on
+notebook revision is bounded to one boot disk, one tested filesystem on
 that disk and one NIC. Extra disks/NICs or a filesystem spanning multiple virtual
 disks stop for a separately designed per-object variation.
 
@@ -87,7 +87,7 @@ servers, credentials, `eth0` interface names or a public Internet requirement.
 Before each mutating action, record the current prerequisite review, intended
 objects and actual start time. Afterwards retain completion/report times, task IDs,
 returned objects, errors and observed effects even for partial or failed actions.
-The [notebook design](TEMPLATE_VM_WORKFLOW_DESIGN.md) defines those approved record contracts; implementation remains pending.
+The [notebook design](TEMPLATE_VM_WORKFLOW_DESIGN.md) defines those approved record contracts. The schema 6 implementation passed offline tests and bounded synthetic native VS Code validation for both topologies on 21 November 2026.
 An observed creation consumes its request; incomplete reporting is not permission
 to repeat it. The following steps are instructions for a qualified future native
 session, not actions executed during this documentation task.
@@ -327,5 +327,4 @@ This bounded result is **template and test-guest evidence complete** only when t
 design's TV11 conditions are satisfied. It is not full PoC acceptance. Live
 migration and post-move guest checks, the planned host-maintenance demonstration,
 customer prerequisite and installation scripts, troubleshooting handoff and live
-pilot acceptance remain pending. Notebook implementation of this segment is also
-pending; the current entry point still ends at host-side Storage and networks.
+pilot acceptance remain pending. The notebook now includes this locally validated segment; synthetic notebook validation and live environment qualification remain distinct.
