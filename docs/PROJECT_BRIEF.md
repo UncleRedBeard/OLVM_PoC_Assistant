@@ -1,6 +1,6 @@
 # OLVM PoC Assistant — project brief
 
-21 November 2026 · Template/test-VM implemented and locally validated; migration/maintenance implementation pending
+21 November 2026 · Template/test-VM locally validated; live migration locally validated; maintenance implementation pending
 
 ## Purpose and success
 
@@ -18,7 +18,7 @@ On 20 November 2026, the development priority shifted to **live migration** and
 | Work | Current priority and boundary |
 | --- | --- |
 | Template/test-VM notebook implementation | Implemented prerequisite for an integrated migration exercise, with offline tests and bounded synthetic native VS Code validation complete on 21 November 2026. The walkthrough and evidence contract remain authoritative. Migration/maintenance design may use that contract without waiting for a real deployment. |
-| Live migration | Active development priority: guide a running test VM from one host to the other, record actual placement, and verify guest storage/network behavior and any observed interruption. The [native walkthrough](NATIVE_LIVE_MIGRATION.md) and [evidence design](LIVE_MIGRATION_WORKFLOW_DESIGN.md) were approved on 20 November 2026; schema7 and template/VM integration remain unimplemented. |
+| Live migration | Implemented and locally validated: guide a running test VM from one host to the other, record actual placement, and verify guest storage/network behavior and any observed interruption. The [native walkthrough](NATIVE_LIVE_MIGRATION.md) and [evidence design](LIVE_MIGRATION_WORKFLOW_DESIGN.md) were approved on 20 November 2026; schema7 and template/VM integration are implemented and locally validated with synthetic evidence. The six-stage segment preserves historical creation/start evidence and distinguishes sampled interruptions from missing coverage. |
 | Planned host maintenance | The approved [native walkthrough](NATIVE_HOST_MAINTENANCE.md) and [evidence design](HOST_MAINTENANCE_WORKFLOW_DESIGN.md) cover one selected-host evacuation/maintenance/return cycle, with host readiness, Manager access, test-VM availability and SHE Engine/HA verification. Schema8 and its schema6/7 integration remain unimplemented. Retain the existing exclusions for patching, reboot, forced failure and HA/failover testing. |
 | Customer handoff | Deferred; scope and timing TBD. Retain the prerequisite-check script, session-derived installation script and final deployment/troubleshooting package in the backlog. Continue recording issues and evidence during notebook work. |
 | Real deployment validation | Deferred; environment, schedule and acceptance arrangements TBD. It is not a gate for local notebook development and remains unverified until separately performed. |
@@ -180,8 +180,12 @@ The live-migration segment approved on 20 November 2026 retains the original VM 
 checks the actual source and peer destination, and requires fresh destination guest
 checks plus bounded interruption observations. One migration attempt is covered;
 retry/reverse moves need a separate reviewed continuation. A changed boot cannot
-pass continuity. This design is documentation only and does not advance the main
-notebook beyond its accepted schema5 runtime. Planned maintenance remains separate.
+pass continuity. The six-stage Live migration notebook segment and schema 7 are
+implemented on the accepted schema 6 template/VM runtime. Its corrected combined
+offline suite passed 325 tests in 1271.279 seconds. Independent review and bounded
+synthetic native VS Code checks for both topologies are complete, including actual
+kernel restart/reopen, fresh destination recovery and main-notebook integration.
+See the [local validation details](../README.md#live-migration-continuation). Planned maintenance awaits notebook implementation.
 
 The planned-maintenance segment approved on 20 November 2026 distinguishes automatic evacuation,
 separate manual test-VM evacuation and an already-clear host. It requires complete

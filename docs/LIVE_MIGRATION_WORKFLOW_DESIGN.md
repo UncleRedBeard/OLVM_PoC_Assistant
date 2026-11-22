@@ -1,12 +1,13 @@
 # Live migration notebook design
 
-20 November 2026 · Approved design · Schema7 unimplemented
+21 November 2026 · Approved design · Schema7 implemented and locally validated with synthetic evidence
 
 This companion to the [native walkthrough](NATIVE_LIVE_MIGRATION.md) defines an approved
-**Live migration** continuation after the approved but unimplemented
-[template/VM contract](TEMPLATE_VM_WORKFLOW_DESIGN.md). Accepted runtime ends at
-schema5. Nothing here changes schemas1–5 or adopts changes to schema6. All schema7
-rules below are approved project design choices, not Oracle requirements or implemented behavior.
+**Live migration** continuation after the implemented and locally validated
+[template/VM contract](TEMPLATE_VM_WORKFLOW_DESIGN.md). The new schema7 modules and
+six-stage notebook segment implement this contract and are accepted for bounded local synthetic use.
+Schemas1–6 retain their existing semantics. The rules below are approved project
+design choices, not Oracle requirements or evidence of live operation.
 
 ## Interaction and bounded outcome
 
@@ -353,8 +354,8 @@ changes against the exact historical schema6 creation/start prerequisite refs an
 schema7 receipts. Preserve original historical judgments plus newly derived
 qualification. Effective<=start or unknown changes disqualify affected starts even
 when reported later; unrelated later changes do not invent a new creation/start
-requirement. This pure read-only adapter is **required future implementation**,
-not an existing interface or an adopted schema6 change.
+requirement. This read-only adapter is implemented in the new migration modules;
+it is not a change to schema6.
 
 Plan revisions before migration invalidate affected receipts/checks and require new
 review; changing VM, seed ancestry or topology needs a separate qualified lineage.
@@ -363,8 +364,8 @@ unexpected facts are changes/results, not plan edits that redefine success.
 
 ## Persistence and transactional behavior
 
-Actual schema5 readers impose depth24 before dispatch. Approved schema6 defines
-depth29/4MiB, but is unimplemented. Use a separate schema7 reader with root-depth30:
+Actual schema5 readers impose depth24 before dispatch. Implemented schema6 defines
+depth29/4MiB. Use a separate schema7 reader with root-depth30:
 immutable seed6 starts at depth1 (1+29=30); direct schema5 refresh at
 `live_migration.events[n].payload.record` starts at depth5 (5+24=29). No recursive7,
 full6 refresh or repeated wrapping. Validate extracted6 and every extracted5 with
@@ -404,11 +405,13 @@ Escape all text in UI/HTML; wrap long IDs; show intended/actual placement, origi
 start history, qualified-versus-actual actions, all reports, gaps/failures/uncertainty,
 origins, issues and stale rows. No populated customer data in reusable artifacts.
 
-## Future acceptance scenarios
+## Required acceptance scenarios
 
-These are required future implementation checks for **both standalone and SHE**;
-none were executed in this documentation task. Include native VS Code interaction
-and readable JSON/HTML exports alongside proportionate offline tests.
+These are required implementation checks for **both standalone and SHE**.
+The original design task performed no execution. The implementation passed local
+synthetic and native VS Code acceptance on 21 November 2026. Native interaction,
+readable HTML reports and independently replayed JSON/HTML exports complement
+the offline tests; no live OLVM operation is established by these results.
 
 | Scenario | Expected result |
 | --- | --- |
@@ -432,6 +435,6 @@ and readable JSON/HTML exports alongside proportionate offline tests.
 | Independent drafts and long escaped text | Unrelated draft survives submission/import failure; history and new forms distinct; export readable. |
 | Fresh envelope after prior attempt | Does not reset lineage attempt limit; disclose external-history verification limits. |
 
-Implementation must integrate approved template/VM work first, then this approved
-migration segment. Planned host maintenance remains the next separate design.
+The notebook integrates this migration segment after the accepted template/VM work.
+Planned host maintenance remains a separately approved design awaiting implementation.
 Customer handoff/scripts and real deployment validation remain deferred/TBD.

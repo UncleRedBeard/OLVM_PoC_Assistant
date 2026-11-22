@@ -1,13 +1,14 @@
 # Native live migration walkthrough
 
-20 November 2026 · Approved design · No target execution or notebook implementation
+21 November 2026 · Approved native walkthrough · Notebook implemented and locally validated with synthetic evidence
 
 Move the intended running Oracle Linux test VM from its **observed current host**
 to the other intended KVM host, then verify its identity, storage and connectivity.
 This is a teaching continuation of the [template/VM walkthrough](NATIVE_TEMPLATE_VM.md),
 for standalone Manager and two-host SHE. The administrator performs each native
 step; the SC coaches and facilitates support. The [record design](LIVE_MIGRATION_WORKFLOW_DESIGN.md)
-is approved; schema7 and its approved schema6 dependency remain unimplemented.
+is approved; schema7 is implemented after the accepted schema6 dependency.
+The notebook is accepted for bounded local synthetic use. No target execution has been performed.
 
 ## Qualification and boundaries
 

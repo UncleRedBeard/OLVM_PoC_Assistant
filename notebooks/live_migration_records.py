@@ -1,0 +1,346 @@
+"""Strict transactional schema7 persistence with independent embedded budgets."""
+
+from copy import deepcopy
+from html import escape
+import json
+import math
+import os
+import stat
+from preparation_model import require
+from preparation_records import MAX_BYTES, safe_path
+from readiness_model import stamp, utcnow
+from poc_workbook import write_new
+from template_vm_catalog import exact, identifier, text
+from template_vm_records import (
+    counts as old_counts,
+    CAPS,
+    owner_inventory as old_owners,
+    unique_object,
+    validate_payload as validate_seed,
+    historical_record as old_preview,
+)
+from storage_network_model import retained_ids
+from live_migration_catalog import RULESET, SOURCES
+
+
+def limits(value, depth=0):
+    require(depth <= 30, "Record nesting exceeds 30.")
+    if isinstance(value, dict):
+        for k, v in value.items():
+            text(k)
+            limits(v, depth + 1)
+    elif isinstance(value, list):
+        for v in value:
+            limits(v, depth + 1)
+    elif isinstance(value, str):
+        text(value, empty=True)
+    elif isinstance(value, float):
+        require(math.isfinite(value), "Nonfinite number.")
+    else:
+        require(value is None or type(value) in (int, bool), "Unsupported primitive.")
+
+
+def counts(data):
+    result = old_counts(data)
+
+    def visit(value):
+        if isinstance(value, dict):
+            if value.get("kind") == "upstream-refresh":
+                result["snapshots"] += 1
+            for k, v in value.items():
+                if k == "samples" and isinstance(v, list):
+                    result["observations"] += len(v)
+                if k == "first_sample" and isinstance(v, dict):
+                    result["observations"] += 1
+                visit(v)
+        elif isinstance(value, list):
+            for v in value:
+                visit(v)
+
+    visit(data)
+    return result
+
+
+def check_bounds(data):
+    limits(data)
+    require(
+        len(json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False).encode())
+        <= MAX_BYTES,
+        "Canonical record exceeds 4 MiB.",
+    )
+    result = counts(data)
+    for name, cap in CAPS.items():
+        require(
+            result[name] <= cap,
+            "Aggregate " + name + " limit exceeded; preserve original history.",
+        )
+    return result
+
+
+def owner_inventory(data):
+    owners = old_owners(data)
+    owner = data["record_id"]
+    require(
+        owner not in owners and owner not in retained_ids(data["base"]),
+        "Outer owner collides with retained identity.",
+    )
+    snapshots = {}
+
+    def visit(v):
+        if isinstance(v, dict):
+            if v.get("schema") in (4, 5, 6) and "record_id" in v:
+                extension = {
+                    4: "deployment",
+                    5: "storage_networking",
+                    6: "template_vm",
+                }[v["schema"]]
+                prior = snapshots.get(v["record_id"])
+                events = v[extension]["events"]
+                if prior is not None:
+                    shorter, longer = sorted((prior, events), key=len)
+                    require(
+                        longer[: len(shorter)] == shorter,
+                        "Same owner snapshots are not append-only prefixes.",
+                    )
+                snapshots[v["record_id"]] = events
+            for item in v.values():
+                visit(item)
+        elif isinstance(v, list):
+            for item in v:
+                visit(item)
+
+    visit(data)
+    for event in data["live_migration"]["events"]:
+        require(
+            event["id"] not in owners and event["id"] != owner,
+            "Event ID collides with record owner.",
+        )
+        if event["kind"] == "upstream-refresh":
+            require(
+                owner not in retained_ids(event["payload"]["record"]),
+                "Outer owner collides with refresh.",
+            )
+    return owners
+
+
+def validate_payload(data, now=None):
+    from live_migration_model import LiveMigrationSession
+
+    now = now or utcnow()
+    try:
+        check_bounds(data)
+        exact(data, ("schema", "record_id", "created_at", "base", "live_migration"))
+        require(
+            type(data["schema"]) is int and data["schema"] == 7,
+            "Unsupported schema7 envelope.",
+        )
+        identifier(data["record_id"])
+        created = stamp(data["created_at"])
+        require(created <= now, "Future envelope creation.")
+        ext = data["live_migration"]
+        exact(ext, ("ruleset", "sources", "events"))
+        require(
+            ext["ruleset"] == RULESET
+            and isinstance(ext["sources"], list)
+            and 1 <= len(ext["sources"]) <= 60
+            and len(set(ext["sources"])) == len(ext["sources"])
+            and all(x in SOURCES for x in ext["sources"]),
+            "Unknown or duplicate source/ruleset.",
+        )
+        require(isinstance(ext["events"], list), "Invalid events.")
+        owner_inventory(data)
+        seed = validate_seed(data["base"], created)
+        s = LiveMigrationSession._empty(seed, created, data["record_id"])
+        s._data["base"] = deepcopy(data["base"])
+        s._data["live_migration"]["sources"] = list(ext["sources"])
+        for event in ext["events"]:
+            require(stamp(event["at"]) <= now, "Future event.")
+            s._apply(deepcopy(event))
+            s._data["live_migration"]["events"].append(deepcopy(event))
+        s.projection_bounds()
+        return s
+    except (KeyError, TypeError, AttributeError, OverflowError, RecursionError) as exc:
+        raise ValueError("Malformed migration structure or reference.") from exc
+
+
+def read_payload(path):
+    path = safe_path(path)
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        info = os.fstat(fd)
+        require(
+            stat.S_ISREG(info.st_mode) and info.st_size <= MAX_BYTES,
+            "Select a bounded regular file.",
+        )
+        with os.fdopen(fd, "rb", closefd=False) as stream:
+            raw = stream.read(MAX_BYTES + 1)
+        require(len(raw) <= MAX_BYTES, "Input exceeds 4 MiB.")
+        data = json.loads(
+            raw.decode("utf-8"),
+            object_pairs_hook=unique_object,
+            parse_constant=lambda v: (_ for _ in ()).throw(
+                ValueError("Nonfinite number.")
+            ),
+        )
+        limits(data)
+        return data
+    except (UnicodeError, RecursionError, OverflowError) as exc:
+        raise ValueError("Malformed UTF-8 or excessive nesting.") from exc
+    finally:
+        os.close(fd)
+
+
+def historical_record(data, now=None):
+    if type(data.get("schema")) is int and data["schema"] == 6:
+        validate_seed(data, now)
+        return dict(
+            label="Historical Template and test VM — explicit Continue qualified schema6 required",
+            data=deepcopy(data),
+        )
+    return old_preview(data, now)
+
+
+def from_dict(data, now=None, origin="administrator"):
+    now = now or utcnow()
+    s = validate_payload(data, now)
+    try:
+        s.reopen(origin, now)
+    except ValueError as exc:
+        if not any(word in str(exc) for word in ("limit", "MiB")):
+            raise
+        return dict(
+            label="Immutable schema7 preview — no room for reopen", data=deepcopy(data)
+        )
+    return s
+
+
+def load_record(path, now=None, origin="administrator"):
+    data = read_payload(path)
+    require(isinstance(data, dict), "Record root must be an object.")
+    return (
+        from_dict(data, now, origin)
+        if type(data.get("schema")) is int and data["schema"] == 7
+        else historical_record(data, now)
+    )
+
+
+def save_record(session, directory, now=None):
+    require(
+        not session.pending,
+        "Record or explicitly discard unfinished drafts before saving.",
+    )
+    data = session.to_dict()
+    validate_payload(data, now)
+    return write_new(
+        safe_path(directory),
+        "json",
+        json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False),
+    )
+
+
+def architecture_html(session):
+    """Draw retained topology and label intention separately from observed facts."""
+    plan = session.plan
+    if not plan:
+        return "<p>Select the observed source and intended peer before the move diagram appears.</p>"
+    ctx = plan["context"]
+    hosts = ctx["host_ids"]
+    she = ctx["she_engine_vm_id"] is not None
+    observed = session.placement
+    owner = "unknown"
+    if she:
+        owners = {
+            row["values"]["owner"]
+            for key, row in session.upstream.base.observations.items()
+            if key.startswith("E05|")
+        }
+        if len(owners) == 1:
+            owner = next(iter(owners))
+    engine_label = "Separate SHE Engine VM" if she else "Dedicated Engine node"
+    engine_x = 80 if owner == "host01" else 460 if owner == "host02" else 270
+    engine_y = 135 if she and owner in ("host01", "host02") else 15
+    direction = (
+        "host01 → host02" if plan["source_host_id"] == hosts[0] else "host02 → host01"
+    )
+    boxes = ""
+    for index, x in enumerate((40, 420)):
+        label = "host0" + str(index + 1)
+        vm = "Observed test VM" if observed == hosts[index] else "KVM host"
+        boxes += f'<rect x="{x}" y="100" width="340" height="160" rx="12" fill="#eef4f8" stroke="#42677e"/><text x="{x+170}" y="127" text-anchor="middle">{label}</text><text x="{x+170}" y="232" text-anchor="middle">{vm}</text>'
+    svg = f'<svg viewBox="0 0 800 340" role="img" aria-label="Retained deployment and intended migration" style="width:100%;max-width:850px;font:16px system-ui;fill:#17374a" xmlns="http://www.w3.org/2000/svg">{boxes}<rect x="{engine_x}" y="{engine_y}" width="260" height="50" rx="8" fill="#d8e8ec" stroke="#326cac"/><text x="{engine_x+130}" y="{engine_y+30}" text-anchor="middle">{engine_label}</text><text x="400" y="85" text-anchor="middle">Intended move: {direction}</text><path d="M210 260V280H590V260" fill="none" stroke="#42677e"/><rect x="200" y="285" width="400" height="40" rx="8" fill="#e8eeea" stroke="#42677e"/><text x="400" y="311" text-anchor="middle">Shared VM data — same disk and network</text></svg>'
+    details = (
+        "<p>Topology: "
+        + ("two-host SHE" if she else "three-node standalone Manager")
+        + ". Intended source: "
+        + escape(plan["source_host_id"])
+        + "; destination: "
+        + escape(plan["destination_host_id"])
+        + ". Observed test VM: "
+        + escape(observed or "unknown / in transit")
+        + ".</p>"
+    )
+    if she:
+        details += (
+            "<p>Separate Engine VM: "
+            + escape(ctx["she_engine_vm_id"])
+            + "; retained observed Engine owner: "
+            + escape(owner)
+            + "; separate Engine domain: "
+            + escape(ctx["she_domain_id"])
+            + ". These are supplied observations, not a new live poll.</p>"
+        )
+    return svg + details
+
+
+def report_html(session, now=None):
+    summary = session.summary(now)
+    esc = lambda v: escape(str(v))
+    rows = "".join(
+        "<tr><td>" + esc(k) + "</td><td>" + esc(s) + "</td><td>" + esc(r) + "</td></tr>"
+        for k, s, r in summary["results"]
+    )
+    plan = session.plan or {}
+    placement = f"Intended {plan.get('source_host_id','unselected')} → {plan.get('destination_host_id','unselected')}; observed {session.placement or 'unknown/in transit'}; generation {session.generation}"
+    history = "".join(
+        "<details><summary>"
+        + esc(e["seq"])
+        + " · "
+        + esc(e["kind"])
+        + " · "
+        + esc(e["at"])
+        + " · "
+        + esc(e["origin"])
+        + "</summary><pre>"
+        + esc(json.dumps(e, indent=2, ensure_ascii=False))
+        + "</pre></details>"
+        for e in session.to_dict()["live_migration"]["events"]
+    )
+    return (
+        '<!doctype html><html><head><meta charset="utf-8"><title>OLVM live migration record</title><style>body{font:16px system-ui;max-width:1200px;margin:2rem auto;padding:1rem}td,th{border:1px solid #ccc;padding:.5rem;vertical-align:top}table{border-collapse:collapse;width:100%}pre,td,p,summary{white-space:pre-wrap;overflow-wrap:anywhere}details{margin:1rem 0}</style></head><body><h1>Live migration</h1><h2>'
+        + esc(summary["state"])
+        + "</h2><p>"
+        + esc(summary["provenance"])
+        + "</p>"
+        + architecture_html(session)
+        + "<p>"
+        + esc(placement)
+        + "</p><p>"
+        + esc(summary["limits"])
+        + "</p><table><tr><th>Check</th><th>Result</th><th>Reason</th></tr>"
+        + rows
+        + "</table><h2>Unresolved obligations</h2><ul>"
+        + "".join("<li>" + esc(g) + "</li>" for g in summary["blockers"])
+        + "</ul><h2>Native actions, observations and issue history</h2>"
+        + history
+        + "<h2>Remaining work</h2><p>"
+        + esc("; ".join(summary["pending"]))
+        + "</p><details><summary>Immutable template/VM seed</summary><pre>"
+        + esc(json.dumps(session.to_dict()["base"], indent=2, ensure_ascii=False))
+        + "</pre></details></body></html>"
+    )
+
+
+def export_html(session, directory, now=None):
+    require(not session.pending, "Record or discard pending edits before export.")
+    validate_payload(session.to_dict(), now)
+    return write_new(safe_path(directory), "html", report_html(session, now))

@@ -19,3 +19,6 @@ Install the tools and open a Jupyter notebook yourself in VS Code. This guide co
 3. Read the introduction, then click **Run** on the code cell below “Start the interactive readiness workflow.” A deployment dropdown should appear below it. [Opening and running a notebook](https://code.visualstudio.com/docs/datascience/jupyter-notebooks)
 
 Access is ready when the notebook opens and the deployment dropdown appears. If Python reports a missing module, confirm the selected kernel is the same environment where you installed the requirements. If only widget text appears, confirm Microsoft's Jupyter extension is enabled and reopen the notebook. OLVM guidance and session controls are explained inside the notebook.
+
+The running notebook has six tabs, ending with **Template and test VM** and
+**Live migration**. Follow the guidance and practice controls inside the notebook.

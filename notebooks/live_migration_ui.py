@@ -1,0 +1,682 @@
+"""Six-stage local migration workbook with independent transactional drafts."""
+
+from copy import deepcopy
+from datetime import timedelta
+from html import escape
+from pathlib import Path
+import json
+import ipywidgets as w
+from preparation_model import require
+from readiness_model import utcnow
+from template_vm_ui import (
+    PoCWorkbook as TemplateWorkbook,
+    TypedForm,
+    initial,
+    full_layout,
+)
+from template_vm_catalog import COMPARISON
+from storage_network_model import digest
+from live_migration_forms import MigrationForm
+from live_migration_catalog import PAYLOADS, VALUES, CHECKS, LABELS, PROTOCOL
+from live_migration_model import LiveMigrationSession
+from live_migration_records import (
+    load_record,
+    save_record,
+    export_html,
+    report_html,
+    architecture_html,
+)
+
+STAGES = (
+    (
+        "Identify move",
+        "Continue from qualified Template and test VM evidence. Identify the running test VM and its observed source host, then choose the peer. The standalone Manager or separate SHE Engine keeps its existing duties.",
+    ),
+    (
+        "Check both hosts",
+        "Verify both hosts independently: Up state, cluster/CPU compatibility, current capacity and policy, shared storage, exact VM networks and the actual migration path. Stop if any source qualification or peer evidence is missing.",
+    ),
+    (
+        "Establish guest baseline",
+        "Refresh exact VM/boot, guest filesystem, NIC, resolver and every required endpoint. Agree bounded sampling, clock uncertainty and installed-tool semantics. Start observation outside the notebook and retain its first positive sample before migration review.",
+    ),
+    (
+        "Review and migrate",
+        "Review one exact VM/source/peer move with current facts and active observation. The administrator performs the qualified portal action outside this notebook. Record actual outcomes even if unreviewed. Progress belongs to the same native execution; no retry or reverse move is offered.",
+    ),
+    (
+        "Verify destination",
+        "After completion and an observed destination effect, start a fresh destination cycle. Independently collect Up/host/boot/mappings, then new storage and endpoint probes. Retain every monitoring slot through stop. A reboot or missing coverage is not repaired by later connectivity.",
+    ),
+    (
+        "Review evidence",
+        "Read current results beside original creation/start, actual actions, corrections and sampling limits. Save or export after recording or explicitly discarding drafts. Practice evidence is never live OLVM acceptance.",
+    ),
+)
+
+
+def form_initial(schema):
+    value = initial(schema)
+    if isinstance(schema, dict):
+        return {k: form_initial(v) for k, v in schema.items()}
+    if hasattr(schema, "item_schema"):
+        return [form_initial(schema.item_schema) for _ in range(schema.minimum)]
+    if hasattr(schema, "nullable") or hasattr(schema, "choices"):
+        return value
+    # Anonymous bounded numeric validators are identified by their declared field
+    # via a value template below; all other observations begin as blank text.
+    return value
+
+
+class LiveMigrationWorkbook:
+    def __init__(self, directory, template, clock=utcnow):
+        self.directory = Path(directory)
+        self.tv = template
+        self.clock = clock
+        self.session = None
+        self.preview = None
+        self.retained = []
+        self.dirty = set()
+        self.forms = {}
+        self.linked_digest = None
+        self.updating = False
+        self.message = w.HTML()
+        self.status = w.HTML()
+        self.history = w.HTML()
+        self.placement = w.HTML()
+        self.origin = w.Dropdown(
+            options=("administrator", "synthetic"), description="Evidence origin"
+        )
+        self.import_path = w.Text(description="Record path", layout=full_layout())
+        self.import_path.observe(lambda c: self.mark("import"), names="value")
+        self.controls = w.VBox()
+        self.stages = w.Tab(
+            children=[
+                w.VBox(
+                    [
+                        w.HTML(
+                            "<h3>" + escape(title) + "</h3><p>" + escape(body) + "</p>"
+                        )
+                    ]
+                )
+                for title, body in STAGES
+            ]
+        )
+        for i, (title, _) in enumerate(STAGES):
+            self.stages.set_title(i, str(i + 1) + " · " + title)
+        self.stage_controls = [w.VBox() for _ in STAGES]
+        for i, box in enumerate(self.stage_controls):
+            self.stages.children[i].children = (*self.stages.children[i].children, box)
+        self.selector = w.Dropdown(
+            options=tuple((c + " · " + LABELS[c], c) for c in CHECKS),
+            description="Observation",
+        )
+        self.selector.observe(lambda c: self.show_observation(), names="value")
+        self.observation_box = w.VBox()
+        self.action_selector = w.Dropdown(
+            options=("monitor", "migrate", "file-probe", "endpoint-probe"),
+            description="Action",
+        )
+        self.event_selector = w.Dropdown(
+            options=(
+                "action",
+                "action-progress",
+                "change",
+                "issue",
+                "correction",
+                "resolve",
+                "upstream-refresh",
+            ),
+            description="Record event",
+        )
+        self.event_selector.observe(lambda c: self.show_event(), names="value")
+        self.event_box = w.VBox()
+        self.report_source = w.Dropdown(
+            options=(), description="Existing review / action", layout=full_layout()
+        )
+        self.discard_group = w.Dropdown(
+            options=(
+                "plan",
+                "cycle",
+                "review",
+                "action",
+                "action-progress",
+                "observe",
+                "issue",
+                "correction",
+                "resolve",
+                "change",
+                "upstream-refresh",
+                "import",
+            ),
+            description="Draft group",
+        )
+        self.view = w.VBox(
+            [
+                w.HTML(
+                    "<h2>Live migration</h2><p>One test VM, one observed move, fresh destination checks. Native actions remain administrator-run.</p>"
+                ),
+                w.HBox(
+                    [
+                        self.button("Continue qualified template/VM", self.start),
+                        self.button(
+                            "Standalone practice", lambda: self.practice("standalone")
+                        ),
+                        self.button("SHE practice", lambda: self.practice("she")),
+                    ]
+                ),
+                self.origin,
+                self.message,
+                self.status,
+                self.placement,
+                self.stages,
+                w.HBox(
+                    [
+                        self.button("Save JSON", self.save_current),
+                        self.button("Export HTML", self.export_current),
+                    ]
+                ),
+                self.import_path,
+                w.HBox(
+                    [
+                        self.button("Open record", self.load_current),
+                        self.button(
+                            "Continue qualified schema6 preview", self.continue_history
+                        ),
+                    ]
+                ),
+                w.HBox(
+                    [
+                        self.discard_group,
+                        self.button(
+                            "Discard selected draft",
+                            lambda: self.discard(self.discard_group.value),
+                        ),
+                    ]
+                ),
+            ]
+        )
+        self.render()
+
+    def button(self, label, callback):
+        button = w.Button(
+            description=label, layout=w.Layout(width="auto", min_width="180px")
+        )
+
+        def click(_):
+            try:
+                callback()
+            except (ValueError, OSError, KeyError, TypeError) as exc:
+                self.message.value = "<p>" + escape(str(exc)) + "</p>"
+
+        button.on_click(click)
+        return button
+
+    def mark(self, group):
+        if not self.updating:
+            self.dirty.add(group)
+            if self.session:
+                self.session.pending = True
+
+    def linked_pending(self):
+        return bool(
+            self.tv
+            and (
+                self.tv.dirty
+                or self.tv.linked_pending()
+                or self.tv.session
+                and self.tv.session.pending
+            )
+        )
+
+    def settled(self, exclude=None):
+        pending = self.dirty - ({exclude} if exclude else set())
+        require(
+            not pending,
+            "Record or explicitly discard pending drafts: "
+            + ", ".join(sorted(pending)),
+        )
+        require(not self.linked_pending(), "Settle linked upstream drafts first.")
+
+    def check_link(self):
+        require(not self.linked_pending(), "Settle linked upstream drafts first.")
+        if self.linked_digest and self.tv and self.tv.session:
+            require(
+                digest(self.tv.session.to_dict()) == self.linked_digest,
+                "Linked immutable template/VM record changed. Review that lineage; do not substitute its current facts.",
+            )
+
+    def install(self, session, linked=False):
+        known = self.retained + ([self.session.to_dict()] if self.session else [])
+        session.retain_attempt_history(known)
+        require(
+            not session.retained_attempts,
+            "This record omits a retained migration attempt. Reopen the record containing the original attempt.",
+        )
+        if self.session:
+            self.retained.append(self.session.to_dict())
+        self.session = session
+        self.preview = None
+        self.forms = {}
+        self.dirty.clear()
+        session.pending = False
+        self.linked_digest = digest(self.tv.session.to_dict()) if linked else None
+        self.origin.value = (
+            "synthetic" if "synthetic" in session.origins() else "administrator"
+        )
+        self.render()
+        self.refresh()
+
+    def start(self):
+        self.settled()
+        require(
+            self.tv is not None and self.tv.session is not None,
+            "Finish Template and test VM first.",
+        )
+        candidate = LiveMigrationSession.from_template(
+            self.tv.session,
+            self.clock(),
+            retained=self.retained + ([self.session] if self.session else []),
+        )
+        self.install(candidate, linked=True)
+
+    def practice(self, topology):
+        from live_migration_practice import complete_practice
+        from preparation_model import identifier
+
+        self.settled()
+        session, _ = complete_practice(
+            topology, self.clock() - timedelta(seconds=30), lineage_id=identifier()
+        )
+        self.install(session)
+        self.message.value = "<p>Practice only. This exercise uses a distinct synthetic VM lineage. No native operation was performed.</p>"
+
+    def group_form(self, group, schema, value):
+        if group not in self.forms:
+            self.forms[group] = MigrationForm(schema, value, lambda: self.mark(group))
+        return self.forms[group]
+
+    def draft_panel(self, group, schema, value, submit):
+        form = self.group_form(group, schema, value)
+        return w.VBox(
+            [
+                form.view,
+                w.HBox(
+                    [
+                        self.button("Record " + group, submit),
+                        self.button(
+                            "Discard " + group + " draft", lambda: self.discard(group)
+                        ),
+                    ]
+                ),
+            ]
+        )
+
+    def plan_value(self):
+        from live_migration_practice import practice_plan
+
+        p = practice_plan(self.session)
+        # Copy only intended identities; qualification is an independent new judgment.
+        p["qualification_refs"] = [""]
+        p["reviewer"] = ""
+        p["rationale"] = ""
+        p["observation_protocol"] = dict(
+            endpoint_id=self.session.seed.plan["guest"]["endpoints"][0]["id"],
+            interface="",
+            method="icmp",
+            tool_version="",
+            qualification=initial(COMPARISON),
+            interval_ms=1000,
+            max_samples=600,
+            max_duration_ms=600000,
+            clock="",
+            uncertainty_ms=0,
+        )
+        return p
+
+    def render(self):
+        if not self.session:
+            self.status.value = "<p>Continue a qualified template/VM record, or explore a labeled practice example.</p>"
+            return
+        s = self.session
+        self.stage_controls[0].children = (
+            self.draft_panel(
+                "plan", PAYLOADS["plan"], self.plan_value(), lambda: self.submit("plan")
+            ),
+        )
+        cycle = dict(
+            plan_ref=s.plan_ref or s.ref(s.owner),
+            started_at="",
+            expires_at="",
+            upstream_ref=s.upstream_ref,
+            phase="destination" if s.migration() else "baseline",
+            placement_generation=s.generation,
+        )
+        self.cycle_panel = self.draft_panel(
+            "cycle", PAYLOADS["cycle"], cycle, lambda: self.submit("cycle")
+        )
+        self.stage_controls[1].children = (self.cycle_panel,)
+        self.stage_controls[2].children = (
+            w.HTML(
+                "<p>New observation editors have blank collection times and unverified comparisons. Original facts remain in Review evidence.</p>"
+            ),
+            self.selector,
+            self.observation_box,
+        )
+        review = dict(
+            action="monitor",
+            plan_ref=s.plan_ref or s.ref(s.owner),
+            cycle_ref=s.cycle_ref or s.ref(s.owner),
+            scope=(
+                s.scope_for("monitor")
+                if s.plan
+                else initial(PAYLOADS["review"]["scope"])
+            ),
+            prerequisite_refs=[],
+            recovery_of=None,
+            reviewed_at="",
+            expires_at="",
+            reviewer="",
+            rationale="",
+        )
+        self.stage_controls[3].children = (
+            w.HTML(
+                "<p>Use Prepare review to capture the exact currently passing references, then review the scope and expiry. This records a review; it does not execute anything.</p>"
+            ),
+            self.action_selector,
+            self.button("Prepare review draft", self.prepare_review),
+            self.draft_panel(
+                "review", PAYLOADS["review"], review, lambda: self.submit("review")
+            ),
+            self.event_selector,
+            self.report_source,
+            self.button("Prepare actual report draft", self.prepare_report),
+            self.event_box,
+        )
+        self.stage_controls[4].children = (
+            w.HTML(
+                "<p>Use Check both hosts to record a destination cycle, then Establish guest baseline to collect destination LM01–03/06–10. LM11 uses the original baseline cycle and source Binding. Retain every scheduled sample through stop.</p>"
+            ),
+        )
+        self.stage_controls[5].children = (self.history,)
+        self.show_observation()
+        self.show_event()
+
+    def show_observation(self):
+        if not self.session:
+            return
+        s = self.session
+        check = self.selector.value
+        group = "observe/" + check
+        v = initial(VALUES[check])
+        if check == "LM01":
+            v.update(
+                upstream_ref=s.upstream_ref, seed_certificate=deepcopy(s.certificate)
+            )
+        if check in ("LM07", "LM08", "LM09", "LM10"):
+            v["phase"] = s.cycle["phase"] if s.cycle else "baseline"
+        b = deepcopy(s.seed.binding)
+        if s.cycle and s.cycle["phase"] == "destination":
+            b["host_id"] = s.plan["destination_host_id"]
+        payload = dict(
+            check=check,
+            subject=s.ref(s.owner),
+            plan_ref=s.plan_ref or s.ref(s.owner),
+            cycle_ref=s.cycle_ref or s.ref(s.owner),
+            binding=b,
+            dependency_refs=[],
+            observed_at="",
+            method="portal",
+            reviewer="",
+            rationale="",
+            outcome="observed",
+            values=v,
+            evidence_refs=[""],
+        )
+        schema = deepcopy(PAYLOADS["observe"])
+        from template_vm_catalog import nullable
+
+        value_schema = deepcopy(VALUES[check])
+        if check == "LM01":
+            value_schema.pop("seed_certificate")
+            value_schema.pop("upstream_ref")
+        schema["values"] = nullable(value_schema)
+        self.observation_box.children = (
+            self.draft_panel(
+                group, schema, payload, lambda: self.submit("observe", group)
+            ),
+        )
+
+    def show_event(self):
+        if not self.session:
+            return
+        kind = self.event_selector.value
+        source_kind = "review" if kind == "action" else "action"
+        self.report_source.options = [
+            (e["action"] + " · " + e["id"], e["id"])
+            for e in self.session.events.values()
+            if e["kind"] == source_kind
+        ]
+        if kind == "upstream-refresh":
+            if not hasattr(self, "refresh_path"):
+                self.refresh_path = w.Text(
+                    description="Schema5 record path", layout=full_layout()
+                )
+                self.refresh_path.observe(
+                    lambda c: self.mark("upstream-refresh"), names="value"
+                )
+            self.event_box.children = (
+                self.refresh_path,
+                self.button("Record exact schema5 refresh", self.submit_refresh),
+            )
+            return
+        self.event_box.children = (
+            self.draft_panel(
+                kind, PAYLOADS[kind], initial(PAYLOADS[kind]), lambda: self.submit(kind)
+            ),
+        )
+
+    def prepare_report(self):
+        kind = self.event_selector.value
+        require(
+            kind in ("action", "action-progress"),
+            "Select action or action-progress first.",
+        )
+        require(kind not in self.dirty, "Record or discard this report draft first.")
+        require(
+            self.report_source.value is not None,
+            "Select the original review or operation.",
+        )
+        s = self.session
+        source = s.events[self.report_source.value]
+        payload = initial(PAYLOADS[kind])
+        payload["outcome"] = "unknown"
+        if kind == "action":
+            payload.update(
+                action=source["action"],
+                receipt_ref=s.ref(source["id"]),
+                scope=deepcopy(source["scope"]),
+            )
+        else:
+            state = s.operation_state(s.ref(source["id"]))
+            payload.update(
+                action_ref=s.ref(source["id"]),
+                previous_report_ref=s.ref(state["latest"]["id"]),
+                returned=deepcopy(state["report"]["returned"]),
+                effects=deepcopy(state["report"]["effects"]),
+                ended_at=state["report"]["ended_at"],
+                outcome=state["report"]["outcome"],
+            )
+        self.forms.pop(kind, None)
+        self.group_form(kind, PAYLOADS[kind], payload)
+        self.mark(kind)
+        self.show_event()
+
+    def submit_refresh(self):
+        from live_migration_records import read_payload
+
+        self.check_link()
+        payload = dict(record=read_payload(Path(self.refresh_path.value)))
+        candidate = deepcopy(self.session)
+        candidate.pending = False
+        candidate.append("upstream-refresh", payload, self.origin.value, self.clock())
+        self.session = candidate
+        self.dirty.discard("upstream-refresh")
+        candidate.pending = bool(self.dirty)
+        self.render()
+        self.refresh()
+
+    def prepare_review(self):
+        require(
+            "review" not in self.dirty,
+            "Record or discard the existing review draft first.",
+        )
+        s = self.session
+        action = self.action_selector.value
+        now = self.clock()
+        scope = s.scope_for(action)
+        payload = dict(
+            action=action,
+            plan_ref=s.plan_ref,
+            cycle_ref=s.cycle_ref,
+            scope=scope,
+            prerequisite_refs=[s.ref(r["id"]) for r in s.required_rows(action) if r],
+            recovery_of=None,
+            reviewed_at=now.isoformat(),
+            expires_at=s.review_horizon(action),
+            reviewer="",
+            rationale="",
+        )
+        self.forms.pop("review", None)
+        self.group_form("review", PAYLOADS["review"], payload)
+        self.mark("review")
+        self.render()
+
+    def submit(self, kind, group=None):
+        group = group or kind
+        require(self.session is not None, "Open a migration record first.")
+        self.check_link()
+        if kind == "review":
+            self.settled(exclude=group)
+        # Unrelated drafts survive a submission; their pending status is restored.
+        candidate = deepcopy(self.session)
+        candidate.pending = False
+        payload = self.forms[group].value()
+        if (
+            kind == "observe"
+            and payload["values"] is not None
+            and payload["check"] == "LM01"
+        ):
+            payload["values"].update(
+                seed_certificate=deepcopy(candidate.certificate),
+                upstream_ref=candidate.upstream_ref,
+            )
+        ref = candidate.append(kind, payload, self.origin.value, self.clock())
+        self.session = candidate
+        self.dirty.discard(group)
+        self.forms.pop(group, None)
+        candidate.pending = bool(self.dirty)
+        self.render()
+        self.refresh()
+        self.message.value = (
+            "<p>Recorded "
+            + escape(ref["id"])
+            + ". Native action execution remains external.</p>"
+        )
+
+    def discard(self, group):
+        groups = (
+            [g for g in self.forms if g.startswith("observe/")]
+            if group == "observe"
+            else [group]
+        )
+        self.updating = True
+        try:
+            for g in groups:
+                self.forms.pop(g, None)
+                self.dirty.discard(g)
+            if group == "import":
+                self.import_path.value = ""
+        finally:
+            self.updating = False
+        if self.session:
+            self.session.pending = bool(self.dirty)
+            self.render()
+            self.refresh()
+
+    def refresh(self):
+        if not self.session:
+            return
+        s = self.session
+        summary = s.summary(self.clock())
+        self.status.value = (
+            "<h3>"
+            + escape(summary["state"])
+            + "</h3><p>"
+            + escape(summary["limits"])
+            + "</p>"
+        )
+        self.placement.value = architecture_html(s)
+        self.history.value = (
+            '<div style="overflow-wrap:anywhere">'
+            + report_html(s, self.clock()).split("<body>", 1)[1].rsplit("</body>", 1)[0]
+            + "</div>"
+        )
+
+    def save_current(self):
+        self.settled()
+        self.check_link()
+        require(self.session is not None, "No active migration record.")
+        path = save_record(self.session, self.directory, self.clock())
+        self.message.value = "<p>Saved " + escape(str(path)) + "</p>"
+        return path
+
+    def export_current(self):
+        self.settled()
+        self.check_link()
+        require(self.session is not None, "No active migration record.")
+        path = export_html(self.session, self.directory, self.clock())
+        self.message.value = "<p>Exported " + escape(str(path)) + "</p>"
+        return path
+
+    def load_current(self):
+        self.settled(exclude="import")
+        result = load_record(
+            Path(self.import_path.value), self.clock(), self.origin.value
+        )
+        if isinstance(result, dict):
+            self.preview = result
+            self.dirty.discard("import")
+            if self.session:
+                self.session.pending = bool(self.dirty)
+            self.message.value = (
+                "<p>"
+                + escape(result["label"])
+                + ". This is a read-only historical preview.</p><details><summary>Historical record contents</summary><pre style='white-space:pre-wrap;overflow-wrap:anywhere'>"
+                + escape(json.dumps(result["data"], indent=2))
+                + "</pre></details>"
+            )
+        else:
+            self.install(result)
+
+    def continue_history(self):
+        from template_vm_records import validate_payload
+
+        self.settled()
+        require(
+            self.preview and self.preview["data"].get("schema") == 6,
+            "Select a schema6 historical preview.",
+        )
+        seed = validate_payload(self.preview["data"], self.clock())
+        session = LiveMigrationSession.from_template(
+            seed, self.clock(), self.retained + ([self.session] if self.session else [])
+        )
+        self.install(session)
+
+
+class PoCWorkbook(TemplateWorkbook):
+    def __init__(self, session_dir):
+        super().__init__(session_dir)
+        self.lm = LiveMigrationWorkbook(session_dir, self.tv)
+        self.tabs.children = (*self.tabs.children, self.lm.view)
+        self.tabs.set_title(5, "Live migration")
