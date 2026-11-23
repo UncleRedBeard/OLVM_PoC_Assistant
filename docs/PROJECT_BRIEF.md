@@ -1,6 +1,6 @@
 # OLVM PoC Assistant — project brief
 
-21 November 2026 · Template/test-VM locally validated; live migration locally validated; maintenance implementation pending
+22 November 2026 · Template/test-VM, live migration and planned host maintenance locally validated
 
 ## Purpose and success
 
@@ -19,7 +19,7 @@ On 20 November 2026, the development priority shifted to **live migration** and
 | --- | --- |
 | Template/test-VM notebook implementation | Implemented prerequisite for an integrated migration exercise, with offline tests and bounded synthetic native VS Code validation complete on 21 November 2026. The walkthrough and evidence contract remain authoritative. Migration/maintenance design may use that contract without waiting for a real deployment. |
 | Live migration | Implemented and locally validated: guide a running test VM from one host to the other, record actual placement, and verify guest storage/network behavior and any observed interruption. The [native walkthrough](NATIVE_LIVE_MIGRATION.md) and [evidence design](LIVE_MIGRATION_WORKFLOW_DESIGN.md) were approved on 20 November 2026; schema7 and template/VM integration are implemented and locally validated with synthetic evidence. The six-stage segment preserves historical creation/start evidence and distinguishes sampled interruptions from missing coverage. |
-| Planned host maintenance | The approved [native walkthrough](NATIVE_HOST_MAINTENANCE.md) and [evidence design](HOST_MAINTENANCE_WORKFLOW_DESIGN.md) cover one selected-host evacuation/maintenance/return cycle, with host readiness, Manager access, test-VM availability and SHE Engine/HA verification. Schema8 and its schema6/7 integration remain unimplemented. Retain the existing exclusions for patching, reboot, forced failure and HA/failover testing. |
+| Planned host maintenance | The approved [native walkthrough](NATIVE_HOST_MAINTENANCE.md) and [evidence design](HOST_MAINTENANCE_WORKFLOW_DESIGN.md) cover one selected-host evacuation/maintenance/return cycle, with host readiness, Manager access, test-VM availability and SHE Engine/HA verification. Schema8 and its seventh-tab integration are implemented and accepted for bounded local synthetic use. Retain the existing exclusions for patching, reboot, forced failure and HA/failover testing. |
 | Customer handoff | Deferred; scope and timing TBD. Retain the prerequisite-check script, session-derived installation script and final deployment/troubleshooting package in the backlog. Continue recording issues and evidence during notebook work. |
 | Real deployment validation | Deferred; environment, schedule and acceptance arrangements TBD. It is not a gate for local notebook development and remains unverified until separately performed. |
 
@@ -56,7 +56,7 @@ This preference belongs to this project's PoC design; it is not a claim that Ora
 
 Once selected, show the architecture for that deployment type, including Engine placement, both KVM hosts, relevant networks, shared storage, the test VM, and its migration path. Identify it as the planned architecture. Exact storage/network details still depend on later environment decisions.
 
-The experience must be interactive: the deployment choice determines the diagram and the applicable guidance. If the administrator changes the choice, the displayed architecture must reflect the new selection. The notebook implements this opening, Checkpoints A/B, Deploy and verify, Storage and networks, and Template and test VM using a local Python kernel and ipywidgets. Both topology paths were exercised with synthetic evidence in native VS Code: Checkpoints A/B on 18 November, Deploy and verify on 19 November, Storage and networks on 20 November, and Template and test VM on 21 November 2026. See the [tested environment and limits](../README.md#notebook-checks-and-validation). The complete runbook remains future work.
+The experience must be interactive: the deployment choice determines the diagram and the applicable guidance. If the administrator changes the choice, the displayed architecture must reflect the new selection. The notebook implements this opening, Checkpoints A/B, Deploy and verify, Storage and networks, Template and test VM, Live migration, and Host maintenance using a local Python kernel and ipywidgets. Both topology paths were exercised with synthetic evidence in native VS Code: Checkpoints A/B on 18 November, Deploy and verify on 19 November, Storage and networks on 20 November, Template and test VM and Live migration on 21 November, and Host maintenance on 22 November 2026. See the [tested environment and limits](../README.md#notebook-checks-and-validation). Final customer handoff, scripts and real deployment validation remain deferred.
 
 ## Guided administrator workflow
 
@@ -113,7 +113,7 @@ Retain customer-specific deliverables in approved customer operational storage, 
 | User decision | Three-node standalone is the preferred/default PoC deployment; two-node SHE is the alternative. Ask the administrator to choose before showing the matching architecture diagram. |
 | User decision | The opening experience is interactive and presents an OLVM summary, PoC coverage, success criteria, and the selected planned architecture. |
 | User decision | Customers launch the notebook themselves. Include a short getting-started guide limited to installation and access. Windows-specific setup and Windows-administrator onboarding are outside the current focus. |
-| User preference | Use a Jupyter notebook through Microsoft's existing VS Code Jupyter extension as the presentation experience. The notebook implements readiness, preparation, deployment verification, and host-side storage/network verification; the full workflow remains future work. |
+| User preference | Use a Jupyter notebook through Microsoft's existing VS Code Jupyter extension as the presentation experience. The notebook implements readiness, preparation, deployment verification, host-side storage/network verification, template/test-VM checks, live migration and planned host maintenance for bounded local synthetic use; scripts, final customer handoff and real deployment validation remain deferred. |
 | User decision | Guide the administrator through readiness checks and native actions. The administrator runs the checks and supplies results for interpretation; direct assistant execution on the hosts is not the selected interaction model. |
 | User decision, handoff deferred | Retain a reusable prerequisite-check script, documentation of issues and troubleshooting addressed, and a session-derived installation script for later handoff planning; scope and timing are TBD. Continue issue/evidence capture now. |
 | User decision | This kickoff inventories existing material and creates starter documentation only. |
@@ -124,7 +124,7 @@ Retain customer-specific deliverables in approved customer operational storage, 
 
 ## Initial boundaries
 
-The initial work captured requirements in the outline and source/gap map. The subsequently approved notebook implements topology selection, Checkpoints A/B, Deploy and verify, Storage and networks, local save/reopen, and static HTML export. Synthetic offline checks and the 18–20 November native VS Code walkthroughs cover this expansion; earlier local Jupyter and VS Code walkthroughs cover the original single-check prototype. It does not execute target commands. The required script deliverables remain future work. The notebook does not copy or adapt the legacy codebase, provide an executor/service/plugin, or make package or configuration changes on OLVM targets. Historical execution approvals do not transfer to a new architecture or target.
+The initial work captured requirements in the outline and source/gap map. The subsequently approved notebook implements topology selection, Checkpoints A/B, Deploy and verify, Storage and networks, Template and test VM, Live migration, Host maintenance, local save/reopen, and static HTML export. Synthetic offline checks and the 18–22 November native VS Code walkthroughs cover this expansion; earlier local Jupyter and VS Code walkthroughs cover the original single-check prototype. It does not execute target commands. The required script deliverables remain future work. The notebook does not copy or adapt the legacy codebase, provide an executor/service/plugin, or make package or configuration changes on OLVM targets. Historical execution approvals do not transfer to a new architecture or target.
 
 The inherited installer is a reference implementation, not the general-install path: its compute and self-hosted-engine roles retain mandatory SAN-root checks. Historical plugin and protected-executor designs are background, not the required architecture for this project.
 
@@ -185,7 +185,7 @@ implemented on the accepted schema 6 template/VM runtime. Its corrected combined
 offline suite passed 325 tests in 1271.279 seconds. Independent review and bounded
 synthetic native VS Code checks for both topologies are complete, including actual
 kernel restart/reopen, fresh destination recovery and main-notebook integration.
-See the [local validation details](../README.md#live-migration-continuation). Planned maintenance awaits notebook implementation.
+See the [local validation details](../README.md#live-migration-continuation). Planned maintenance notebook implementation is accepted for bounded local synthetic use.
 
 The planned-maintenance segment approved on 20 November 2026 distinguishes automatic evacuation,
 separate manual test-VM evacuation and an already-clear host. It requires complete
@@ -193,4 +193,4 @@ inventory, a protected peer, observed maintenance and return, restored SHE dutie
 where applicable, and fresh host/guest evidence. The portal SHE local-mode behavior
 requires installed-build qualification against the Oracle-linked upstream guidance.
 An already-clear cycle does not claim another migration. These are approved design
-choices; no notebook implementation, maintenance action or live validation occurred.
+choices. Task16 implements the seventh notebook tab against this contract and is accepted for bounded local synthetic use. See the [maintenance validation details](../README.md#planned-host-maintenance-continuation). No maintenance target action or live validation is implied.

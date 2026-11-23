@@ -1,6 +1,6 @@
 # Native planned host maintenance walkthrough
 
-20 November 2026 · Approved design · No implementation or target execution
+22 November 2026 · Approved walkthrough · Notebook accepted for bounded local synthetic use
 
 Complete one selected-host maintenance cycle after the [live-migration exercise](NATIVE_LIVE_MIGRATION.md).
 The administrator performs native actions and supplies observations; the SC coaches.
@@ -8,7 +8,8 @@ This is the same bounded outcome for standalone Manager and two-host SHE: accoun
 for workloads, withdraw one host, return it, then verify host and guest operation.
 Patching, reboot, forced failure, fencing, HA/failover testing, host removal, policy
 changes and destructive cleanup are excluded. Scripts/handoff and live validation
-remain deferred. The [evidence design](HOST_MAINTENANCE_WORKFLOW_DESIGN.md) is unimplemented.
+remain deferred. The seventh notebook tab implements the [evidence contract](HOST_MAINTENANCE_WORKFLOW_DESIGN.md);
+local synthetic validation and hub acceptance are complete. No target execution is implied.
 
 ## Sources and qualification
 

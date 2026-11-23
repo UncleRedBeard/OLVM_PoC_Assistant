@@ -2,7 +2,7 @@
 
 Install the tools and open a Jupyter notebook yourself in VS Code. This guide covers installation and access only.
 
-**Current availability:** the [OLVM PoC notebook](../notebooks/olvm_poc_assistant.ipynb) includes the opening experience, Checkpoint A, Checkpoint B and a Deploy and verify tab tested locally with synthetic evidence. Both deployment choices were exercised with synthetic evidence in native VS Code; see the [tested environment and limits](../README.md#notebook-checks-and-validation). The Storage and networks tab was accepted on 20 November 2026 for bounded local synthetic use. The new **Template and test VM** tab adds five stages and schema 6 save/reopen, validated locally with synthetic evidence in native VS Code on 21 November 2026 after 265 offline tests passed. The administrator still performs every native action; it is not an installer.
+**Current availability:** the [OLVM PoC notebook](../notebooks/olvm_poc_assistant.ipynb) includes the opening experience, Checkpoint A, Checkpoint B and a Deploy and verify tab tested locally with synthetic evidence. Both deployment choices were exercised with synthetic evidence in native VS Code; see the [tested environment and limits](../README.md#notebook-checks-and-validation). The Storage and networks tab was accepted on 20 November 2026 for bounded local synthetic use. The new **Template and test VM** tab adds five stages and schema 6 save/reopen, validated locally with synthetic evidence in native VS Code on 21 November 2026 after 265 offline tests passed. Live migration and Host maintenance are also implemented and accepted for bounded local synthetic use. The administrator still performs every native action; it is not an installer.
 
 ## Install the tools
 
@@ -20,5 +20,6 @@ Install the tools and open a Jupyter notebook yourself in VS Code. This guide co
 
 Access is ready when the notebook opens and the deployment dropdown appears. If Python reports a missing module, confirm the selected kernel is the same environment where you installed the requirements. If only widget text appears, confirm Microsoft's Jupyter extension is enabled and reopen the notebook. OLVM guidance and session controls are explained inside the notebook.
 
-The running notebook has six tabs, ending with **Template and test VM** and
-**Live migration**. Follow the guidance and practice controls inside the notebook.
+The running notebook has seven tabs, ending with **Template and test VM**,
+**Live migration**, and **Host maintenance**. Follow the guidance and practice controls inside the notebook.
+Its local validation status is recorded in the [project README](../README.md#planned-host-maintenance-continuation).

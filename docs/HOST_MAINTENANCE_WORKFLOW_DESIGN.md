@@ -1,11 +1,12 @@
 # Planned host maintenance notebook design
 
-20 November 2026 · Approved schema8 design · Unimplemented
+22 November 2026 · Approved schema8 contract · Notebook accepted for bounded local synthetic use
 
 This companion to the [native walkthrough](NATIVE_HOST_MAINTENANCE.md) defines one
-selected-host evacuation/maintenance/return cycle. Actual notebook runtime ends
-at schema5; approved template/VM schema6 and migration schema7 are unimplemented.
-This approved design changes none of them. Implement their dependencies before this UI.
+selected-host evacuation/maintenance/return cycle. Template/VM schema6 and migration
+schema7 are implemented and locally accepted. The seventh notebook tab implements
+this schema8 contract through new modules and composition, preserving all earlier
+readers and models. Task16 local synthetic validation and hub acceptance are complete.
 
 ## User flow and bounded interpretation
 
@@ -289,7 +290,7 @@ a new adapter must evaluate its constituent facts without treating the whole row
 passing. No arbitrary user-selected exemption list. Full normal checks are required
 again for HM08/15. Expected local HA withdrawal is similarly allowed only selected,
 only in the qualified maintenance interval; both participants restore for completion.
-This is a future adapter dependency, never an existing interface or schema5 rewrite.
+The schema8 adapter evaluates these facts without rewriting schema5 or creating a passing old summary.
 
 Source state unknown/NonResponsive is not expected Maintenance. Ongoing or failed
 entry cannot obtain a normal activation receipt through the exemption. Retain
@@ -369,8 +370,9 @@ Separate approved schema8 reader, root depth31: immutable7 begins at depth1, so
 1+30=31; nested6 reaches depth2+29=31. Direct5 refresh in extension event record
 starts depth5,5+24=29. No recursive8, full7/full6 refresh or in-place old-reader
 relaxation. Extract and validate every5/6/7 against its original limits and enclosing
-creation/supply instant. Runtime read_payload/limits still impose depth24; never
-send8 to them or claim this reader exists.
+creation/supply instant. Earlier readers retain their own limits: schema6 depth29 and schema7 depth30, with
+the older subtrees independently validated. The schema8 reader alone permits depth31;
+never route8 through an earlier reader or increase its limit.
 
 Retain regular-file/no-symlink/UTF-8/duplicate-key/finite-number checks and both raw
 and canonical indented serialized size<=4MiB. Outer creation bounded independently,
@@ -400,10 +402,11 @@ Show intended/actual placement, parent/child operations, host/HA phases, origina
 start/boot history, stale observations, actual versus qualified outcomes, gaps and
 issues. Neither a stored report nor current healthy portal state proves continuity.
 
-## Future acceptance matrix
+## Implementation acceptance matrix
 
-All scenarios below are required future implementation checks for **both topologies**;
-none were executed here. Include native VS Code interaction and readable JSON/HTML.
+All scenarios below are required implementation checks for **both topologies**.
+Task16 records automated evidence separately from native VS Code interaction and
+human report-readability observations; this contract alone does not establish a test result.
 
 | Scenario | Required outcome |
 | --- | --- |
