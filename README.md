@@ -2,6 +2,8 @@
 
 Guide customers through native Oracle Linux Virtualization Manager (OLVM) installation, verification, and troubleshooting, with a record of what was learned. Customers launch the notebook themselves; the administrator performs the guided actions and the SC acts as a coach. The notebook does not require AI access or a Codex plugin.
 
+**Team overview:** the [four-page quick guide (PDF)](output/pdf/OLVM_PoC_Assistant_Team_Guide.pdf) summarizes the project, both deployment architectures, current notebook screenshots, and getting started in VS Code.
+
 ## Quick start — open the notebook in VS Code
 
 **New to Jupyter? Follow the [short installation and access guide](docs/GETTING_STARTED_JUPYTER.md).** You do not need a separate Jupyter server.

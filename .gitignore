@@ -109,3 +109,10 @@
 !/tests/test_host_maintenance_review.py
 !/tests/test_host_maintenance_return.py
 !/tests/test_host_maintenance_transitions.py
+
+# Reviewed team guide only; raw captures and authoring files stay local.
+!/output/
+/output/*
+!/output/pdf/
+/output/pdf/*
+!/output/pdf/OLVM_PoC_Assistant_Team_Guide.pdf
