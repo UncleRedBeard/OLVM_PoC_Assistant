@@ -6,6 +6,7 @@ from html import escape
 from pathlib import Path
 import json
 import ipywidgets as w
+import standalone_guide
 from readiness_ui import ReadinessWorkbook, paragraph, FULL, STYLE_DESC
 from readiness_model import utcnow, stamp
 from preparation_catalog import (
@@ -56,11 +57,20 @@ class Entry:
             )
             for row in value or []:
                 self.add_row(row, False)
-        elif kind == "bool":
+        elif kind in ("bool", "install_state"):
             self.control = w.Dropdown(
                 description=field.label,
-                options=[("Unknown", None), ("Yes", True), ("No", False)],
-                value=value,
+                options=(
+                    [("Unknown", None), ("Yes", True), ("No", False)]
+                    if kind == "bool"
+                    else [
+                        ("Unknown", ""),
+                        ("Confirmed not started", "not started"),
+                        ("Installed", "installed"),
+                        ("Failed or uncertain", "failed or uncertain"),
+                    ]
+                ),
+                value=value if kind == "bool" else value or "",
                 style=STYLE_DESC,
                 layout=FULL,
             )
@@ -433,6 +443,11 @@ class PreparationWorkbook:
             self._a_changed = True
         if self._a_changed:
             self.session.pending = True
+            if self.session.plan["topology"] == "standalone" and self.session.stage in (
+                "engine-deploy",
+                "host-enroll",
+            ):
+                self.guidance.value = "<p>Checkpoint A changed. Apply or discard its edits, then refresh current A dependencies before using preparation instructions.</p>"
 
     def link_a(self):
         self._linked_a = self.a_fingerprint()
@@ -462,12 +477,34 @@ class PreparationWorkbook:
             and section not in self._dirty
         ):
             if section == "evidence":
-                self.session._data["revision"] += 1
+                # Drafts already block the entire review. Filling a previously
+                # empty row has no accepted interpretation to invalidate.
+                first_walkthrough_entry = (
+                    self.session.plan["topology"] == "standalone"
+                    and self.session.stage in ("engine-deploy", "host-enroll")
+                    and self.check.value not in self.session.observations
+                )
+                if not first_walkthrough_entry:
+                    self.session._data["revision"] += 1
             else:
                 self.session.invalidate()
         self._dirty.add(section)
         if self.session:
             self.session.pending = True
+            if (
+                section in ("profile", "cycle")
+                and self.session.plan["topology"] == "standalone"
+            ):
+                self.guidance.value = "<p>Record or discard the pending draft before using preparation instructions.</p>"
+            elif section == "evidence" and self.session.stage == "engine-deploy":
+                before, marker, after = self.guidance.value.partition("<details open>")
+                if marker:
+                    _, _, readback = after.partition("</details>")
+                    self.guidance.value = (
+                        before
+                        + "<p>Record or discard the current evidence draft before using package-change instructions.</p>"
+                        + readback
+                    )
 
     def settled(self, section=None, allow_a=False):
         self.sync_a()
@@ -761,6 +798,7 @@ class PreparationWorkbook:
                 + escape(card["walkthrough"], quote=True)
                 + '">Native preparation walkthrough</a></p></div>'
             )
+            self.guidance.value += standalone_guide.preparation(s, key)
         finally:
             self._updating = old
 
@@ -811,7 +849,10 @@ class PreparationWorkbook:
             )
             for k, v in p.items()
         }
-        self.profile_box.children = tuple(e.view for e in self.profile_entries.values())
+        rows = [e.view for e in self.profile_entries.values()]
+        if self.session.plan["topology"] == "standalone":
+            rows.insert(0, paragraph(standalone_guide.MANIFEST))
+        self.profile_box.children = tuple(rows)
 
     def record_check(self):
         self.settled("evidence")

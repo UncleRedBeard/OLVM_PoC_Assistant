@@ -3,6 +3,7 @@
 from copy import deepcopy
 from html import escape
 import json
+from deployment_records import report_json
 import math
 import os
 import stat
@@ -311,7 +312,7 @@ def report_html(session, now=None):
         + " · "
         + esc(e["origin"])
         + "</summary><pre>"
-        + esc(json.dumps(e, indent=2, ensure_ascii=False))
+        + esc(report_json(e, indent=2, ensure_ascii=False))
         + "</pre></details>"
         for e in session.to_dict()["live_migration"]["events"]
     )
@@ -335,7 +336,7 @@ def report_html(session, now=None):
         + "<h2>Remaining work</h2><p>"
         + esc("; ".join(summary["pending"]))
         + "</p><details><summary>Immutable template/VM seed</summary><pre>"
-        + esc(json.dumps(session.to_dict()["base"], indent=2, ensure_ascii=False))
+        + esc(report_json(session.to_dict()["base"], indent=2, ensure_ascii=False))
         + "</pre></details></body></html>"
     )
 

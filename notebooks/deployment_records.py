@@ -4,7 +4,7 @@ from copy import deepcopy
 from html import escape
 import json
 from deployment_catalog import RULESET, SOURCE
-from deployment_model import DeploymentSession
+from deployment_model import DeploymentSession, display_values
 from preparation_model import require, bounded_text
 from preparation_records import (
     validate_payload as validate_b,
@@ -127,6 +127,24 @@ def save_record(session, directory):
     )
 
 
+def report_json(value, **options):
+    """Render nested historical evidence without disclosing retained sign-in URLs."""
+
+    def safe(item):
+        if isinstance(item, list):
+            return [safe(child) for child in item]
+        if isinstance(item, dict):
+            return {
+                key: safe(child)
+                for key, child in display_values(
+                    item, "[historical endpoint withheld]"
+                ).items()
+            }
+        return item
+
+    return json.dumps(safe(value), **options)
+
+
 def report_html(session, now=None):
     require(
         not session.pending and not session.b.pending, "Settle drafts before exporting."
@@ -182,7 +200,7 @@ def report_html(session, now=None):
                     o["key"] + " / " + o["id"],
                     o["observed_at"] + " / " + o["at"],
                     o["action_id"] + " / " + o["origin"],
-                    json.dumps(o["values"], ensure_ascii=False),
+                    report_json(o["values"], ensure_ascii=False),
                 )
                 for o in session.observations.values()
             ],
@@ -237,7 +255,7 @@ def report_html(session, now=None):
             ],
         ),
         "<h2>Retained observation history</h2><pre>"
-        + e(json.dumps(session.history, indent=2, ensure_ascii=False))
+        + e(report_json(session.history, indent=2, ensure_ascii=False))
         + "</pre>",
         "<h2>Current blockers</h2><ul>"
         + "".join("<li>" + e(x) + "</li>" for x in summary["blockers"])

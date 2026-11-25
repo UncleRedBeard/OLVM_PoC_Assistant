@@ -2,6 +2,9 @@
 
 from copy import deepcopy
 import json
+import re
+from ipaddress import ip_address
+from urllib.parse import urlsplit
 from datetime import datetime
 
 from deployment_catalog import (
@@ -27,6 +30,54 @@ from preparation_model import (
 )
 from preparation_records import validate_payload as validate_b, limits, MAX_BYTES
 from readiness_model import stamp, utcnow, canonical_fqdn
+
+
+def canonical_portal(value):
+    """Accept only portal origins and paths that are safe to retain as evidence."""
+    if not isinstance(value, str) or not value or not value.isascii():
+        return False
+    if any(c.isspace() or ord(c) < 32 or c in "@?#%\\ " for c in value):
+        return False
+    try:
+        url = urlsplit(value)
+        return bool(
+            url.scheme == "https"
+            and url.hostname
+            and re.fullmatch(r"[a-zA-Z0-9.-]+(?::[0-9]+)?", url.netloc)
+            and len(url.hostname) <= 253
+            and all(
+                re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", part)
+                for part in url.hostname.split(".")
+            )
+            and (url.port is None or url.port > 0)
+            and url.path
+            in (
+                "/ovirt-engine",
+                "/ovirt-engine/",
+                "/ovirt-engine/webadmin",
+                "/ovirt-engine/webadmin/",
+            )
+        )
+    except ValueError:
+        return False
+
+
+def display_values(values, replacement=""):
+    if (
+        "auth_mode" in values
+        and "trust_verified" in values
+        and values.get("portal")
+        and not canonical_portal(values["portal"])
+    ):
+        return dict(values, portal=replacement)
+    return values
+
+
+def planned_ip(value):
+    try:
+        return "%" not in value and bool(ip_address(value))
+    except ValueError:
+        return False
 
 
 def checked_fields(fields, values):
@@ -80,7 +131,12 @@ def validate_preparation_chronology(record, enclosing_at):
         snapshot = snapshots[row["binding"]["snapshot_id"]]
         bounded(snapshot, ("created_at",), stamp(row["supplied_at"]))
         fields = all_specs(snapshot["plan"])[row["key"]]
-        bounded(row["values"], tuple(f.name for f in fields if f.kind == "time"))
+        bounded(
+            row["values"],
+            tuple(
+                f.name for f in fields if f.kind == "time" and f.name in row["values"]
+            ),
+        )
     for row in record["actions"]:
         bounded(row, ("start", "end", "supplied_at"))
         bounded(snapshots[row["snapshot_id"]], ("created_at",), stamp(row["start"]))
@@ -287,6 +343,8 @@ class DeploymentSession:
 
     def _event(self, kind, payload, origin, now=None):
         now = now or utcnow()
+        if self.plan["topology"] == "standalone" and kind in ("review", "action"):
+            payload = dict(payload, standalone_review_version=2)
         event = {
             "id": identifier(),
             "kind": kind,
@@ -402,13 +460,50 @@ class DeploymentSession:
             else None
         )
 
-    def gate(self, action, target, now=None):
+    def gate(self, action, target, now=None, *, legacy=False):
         now = now or utcnow()
         require(
             action in ACTIONS and target in action_targets(self.plan, action),
             "Action/target does not fit the selected topology.",
         )
         gaps = []
+        if self.plan["topology"] == "standalone" and not legacy:
+            c = self.choices
+            if action == "standalone-setup":
+                if not planned_ip(c["engine_address"]) or c[
+                    "engine_id"
+                ].strip().lower() in ("", "unknown"):
+                    gaps.append(
+                        "Record the reserved Manager IP address and its independent asset identity in Intended choices."
+                    )
+                if c["auth_mode"] != "Keycloak":
+                    gaps.append(
+                        "For this new Manager, qualify and record Keycloak authentication before setup."
+                    )
+                if (
+                    c["placement_mode"] not in ("existing", "new")
+                    or any(
+                        not c[k].strip() or c[k].strip().lower() == "unknown"
+                        for k in ("dc_name", "cluster_name", "cpu", "network")
+                    )
+                    or not c["compatibility"]
+                    or c["compatibility"] != self.plan["profile"]["cluster"]
+                ):
+                    gaps.append(
+                        "Record existing or new placement, data center and cluster names, CPU baseline, planned compatibility and management network."
+                    )
+            if action == "host-enroll":
+                if not planned_ip(c[target + "_address"]) or c[
+                    target + "_agent"
+                ].strip().lower() in ("", "unknown"):
+                    gaps.append(
+                        f"Record the reserved IP address and qualified VDSM build for {target} before enrollment."
+                    )
+                majors = {t["id"]: t["os_major"] for t in self.plan["targets"]}
+                if majors["engine"] == "8" and majors[target] == "9":
+                    gaps.append(
+                        f"Hold {target} enrollment. S04 requires refreshed repository definitions on the OL8 Manager for an OL9 host. Qualify that additional procedure with the SC."
+                    )
         if self.pending or self.b.pending:
             gaps.append("Settle linked and deployment drafts first.")
         if self.needs_new_cycle:
@@ -448,7 +543,7 @@ class DeploymentSession:
                     else "ordinary KVM"
                 ),
             )
-            gaps += b.summary(now)["blockers"]
+            gaps += b.summary(now, legacy=legacy)["blockers"]
         gaps += [
             f"Open deployment issue: {i['id']}"
             for i in self.issues
@@ -538,6 +633,7 @@ class DeploymentSession:
             "observation",
             dict(
                 key=key,
+                **({"portal_policy": 1} if key.startswith("E01|") else {}),
                 values=values,
                 observed_at=observed_at,
                 action_id=action_id,
@@ -627,6 +723,29 @@ class DeploymentSession:
         )
         p, kind = event["payload"], event["kind"]
         require(isinstance(p, dict), "Invalid event payload.")
+        legacy = (
+            self.plan["topology"] == "standalone"
+            and "standalone_review_version" not in p
+        )
+        if legacy and kind in ("review", "action"):
+            software = self.b.observations.get("engine-deploy|P01|engine||software", {})
+            require(
+                "engine_install_state" not in software.get("values", {})
+                and not any(
+                    "standalone_review_version" in e["payload"] for e in events
+                ),
+                "Current standalone evidence requires its recorded review policy.",
+            )
+        if "standalone_review_version" in p:
+            p = dict(p)
+            version = p.pop("standalone_review_version")
+            require(
+                kind in ("review", "action")
+                and self.plan["topology"] == "standalone"
+                and type(version) is int
+                and version == 2,
+                "Unknown review policy.",
+            )
         for name in ("start", "end", "observed_at", "expiry"):
             if name in p:
                 require(
@@ -645,7 +764,7 @@ class DeploymentSession:
                 all(bounded_text(p[k], 2000, False) for k in ("reviewer", "rationale")),
                 "Name reviewer and rationale.",
             )
-            gaps = self.gate(p["action"], p["target"], at)
+            gaps = self.gate(p["action"], p["target"], at, legacy=legacy)
             require(not gaps, "Readiness review blocked: " + "; ".join(gaps))
             snapshot = deepcopy(self)
             # Receipt retains context, not a recursive copy of every earlier receipt snapshot.
@@ -661,7 +780,7 @@ class DeploymentSession:
                 )
             )
         elif kind == "action":
-            self._apply_action(p, common, at)
+            self._apply_action(p, common, at, legacy=legacy)
             change_times = (stamp(p["end"]),)
         elif kind == "choices":
             require(set(p) == {"values"}, "Invalid choice fields.")
@@ -736,6 +855,16 @@ class DeploymentSession:
             if kind == "reopen":
                 self.needs_new_cycle = True
         elif kind == "observation":
+            tagged_portal = "portal_policy" in p
+            if tagged_portal:
+                p = dict(p)
+                policy = p.pop("portal_policy")
+                require(
+                    p.get("key", "").startswith("E01|")
+                    and type(policy) is int
+                    and policy == 1,
+                    "Unknown portal evidence policy.",
+                )
             require(
                 set(p)
                 == {
@@ -753,6 +882,27 @@ class DeploymentSession:
             )
             require(p["key"] in bindings(self.plan), "Invalid evidence subject.")
             checked_fields(FIELDS[p["key"].split("|")[0]], p["values"])
+            if p["key"].startswith("E01|"):
+                # Interpret each event at its append position. Earlier historical
+                # evidence remains readable when the same record is continued.
+                prepared = self.b.observations.get(
+                    "engine-deploy|P01|engine||software", {}
+                )
+                modern = (
+                    tagged_portal
+                    or "engine_install_state" in prepared.get("values", {})
+                    or any(
+                        "standalone_review_version" in e["payload"]
+                        or "portal_policy" in e["payload"]
+                        for e in events
+                    )
+                )
+                if modern:
+                    portal = p["values"]["portal"]
+                    require(
+                        portal == "" or canonical_portal(portal),
+                        "Supply only the canonical HTTPS Manager portal address and path. Remove sign-in details, query and fragment.",
+                    )
             require(p["outcome"] in OUTCOMES, "Unknown evidence outcome.")
             require(
                 all(
@@ -864,7 +1014,7 @@ class DeploymentSession:
             raise ValueError("Unknown deployment journal event.")
         self.event_changes[event["id"]] = change_times
 
-    def _apply_action(self, p, common, at):
+    def _apply_action(self, p, common, at, *, legacy=False):
         require(
             set(p)
             == {
@@ -923,7 +1073,7 @@ class DeploymentSession:
                 not used
                 and not changed_before_start
                 and stamp(receipt["at"]) <= start < stamp(receipt["expiry"])
-                and not snapshot.gate(p["action"], p["target"], start)
+                and not snapshot.gate(p["action"], p["target"], start, legacy=legacy)
             )
         action = dict(common, **p, qualified=qualified, plan=deepcopy(action_plan))
         self.actions.append(action)
@@ -1061,13 +1211,15 @@ class DeploymentSession:
                 ca_identity=self.choices["ca_identity"],
                 trust_verified=True,
             )
-            from urllib.parse import urlsplit
-
-            url = urlsplit(v["portal"])
+            try:
+                url = urlsplit(v["portal"])
+                hostname = url.hostname
+            except ValueError:
+                return "FAIL", "Invalid historical portal endpoint."
             if (
                 canonical_fqdn(v["fqdn"]) != canonical_fqdn(planned["fqdn"])
                 or url.scheme != "https"
-                or url.hostname != canonical_fqdn(planned["fqdn"])
+                or hostname != canonical_fqdn(planned["fqdn"])
                 or url.username
                 or url.password
             ):

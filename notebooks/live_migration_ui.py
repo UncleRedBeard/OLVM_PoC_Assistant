@@ -4,7 +4,7 @@ from copy import deepcopy
 from datetime import timedelta
 from html import escape
 from pathlib import Path
-import json
+from deployment_records import report_json
 import ipywidgets as w
 from preparation_model import require
 from readiness_model import utcnow
@@ -653,7 +653,7 @@ class LiveMigrationWorkbook:
                 "<p>"
                 + escape(result["label"])
                 + ". This is a read-only historical preview.</p><details><summary>Historical record contents</summary><pre style='white-space:pre-wrap;overflow-wrap:anywhere'>"
-                + escape(json.dumps(result["data"], indent=2))
+                + escape(report_json(result["data"], indent=2))
                 + "</pre></details>"
             )
         else:

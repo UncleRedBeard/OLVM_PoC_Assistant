@@ -3,6 +3,7 @@
 from copy import deepcopy
 from html import escape
 import json
+from deployment_records import report_json
 import os
 import stat
 
@@ -297,7 +298,7 @@ def report_html(session, now=None):
     summary = s.summary(now)
     esc = lambda v: escape(str(v), quote=True)
     facts = (
-        lambda v: "<pre>" + esc(json.dumps(v, indent=2, ensure_ascii=False)) + "</pre>"
+        lambda v: "<pre>" + esc(report_json(v, indent=2, ensure_ascii=False)) + "</pre>"
     )
 
     def table(headers, rows):

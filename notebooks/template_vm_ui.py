@@ -3,6 +3,7 @@
 from copy import deepcopy
 from html import escape
 import json
+from deployment_records import report_json
 from pathlib import Path
 import ipywidgets as w
 
@@ -302,7 +303,7 @@ def retained_evidence_html(session, now=None):
         )
     rendered += (
         '<details><summary>All original events, origins, issues and corrections</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'
-        + esc(json.dumps(session.to_dict()["template_vm"], indent=2))
+        + esc(report_json(session.to_dict()["template_vm"], indent=2))
         + "</pre></details>"
     )
     return rendered

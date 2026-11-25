@@ -9,6 +9,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "notebooks"))
 from preparation_model import synthetic_preparation
+from deployment_practice import practice_choices
 
 NOW = datetime(2026, 11, 19, 13, tzinfo=timezone.utc)
 
@@ -20,7 +21,10 @@ class DeploymentTests(unittest.TestCase):
         )
         from deployment_model import DeploymentSession
 
-        return DeploymentSession.from_b(synthetic_preparation(topology, NOW), now=NOW)
+        s = DeploymentSession.from_b(synthetic_preparation(topology, NOW), now=NOW)
+        if topology == "standalone":
+            s.configure_choices(practice_choices(), "synthetic", NOW)
+        return s
 
     def test_deployment_cycle_expiry_blocks_review(self):
         s = self.model()
@@ -578,6 +582,7 @@ class DeploymentTests(unittest.TestCase):
                 b.invalidate(NOW)
                 fill_synthetic_stage(b, NOW)
                 s = DeploymentSession.from_b(b, NOW)
+                s.configure_choices(practice_choices(), "synthetic", NOW)
                 r = s.capture_review(
                     "standalone-setup", "engine", "SC", "Ready", "synthetic", NOW
                 )

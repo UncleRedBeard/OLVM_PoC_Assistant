@@ -103,13 +103,24 @@ def package_evr(package: dict) -> str:
 
 
 def validate_fields(fields: tuple, values: object) -> None:
+    # Older OL8 standalone P01 records used a single installation timestamp.
+    names = {f.name for f in fields}
+    if isinstance(values, dict):
+        names -= {"kernel_prepared_at", "engine_install_state"} - values.keys()
     require(
-        isinstance(values, dict) and set(values) == {f.name for f in fields},
+        isinstance(values, dict) and set(values) == names,
         "Observation fields must match the selected check exactly.",
     )
     for f in fields:
+        if f.name not in names:
+            continue
         value = values[f.name]
-        if f.kind == "bool":
+        if f.kind == "install_state":
+            require(
+                value in ("", "not started", "installed", "failed or uncertain"),
+                "Unknown Engine package transaction state.",
+            )
+        elif f.kind == "bool":
             require(
                 value is None or type(value) is bool,
                 f"{f.label}: choose yes, no or unknown.",
@@ -536,7 +547,13 @@ class PreparationSession:
             key in self.required(),
             "Select the observation's stage/target/resource first.",
         )
-        validate_fields(self.required()[key], values)
+        fields = self.required()[key]
+        validate_fields(fields, values)
+        if any(f.kind == "install_state" for f in fields):
+            require(
+                "engine_install_state" in values and "kernel_prepared_at" in values,
+                "Record the current Engine installation state and applicable preparation time. Historical fields cannot establish a new observation.",
+            )
         require(origin in ORIGINS and outcome in OUTCOMES, "Unknown origin or outcome.")
         require(
             all(bounded_text(x) for x in (reviewer, rationale, method, observed_from)),
@@ -799,7 +816,243 @@ class PreparationSession:
                 )
         return gaps
 
-    def result(self, key: str, now: datetime | None = None) -> tuple[str, str]:
+    def _software_facts(self, o, *, before_install=False, legacy=False):
+        stage, _, target, _, _ = o["key"].split("|")
+        v = o["values"]
+        p = self.profiles[target]
+        node = next(t for t in self.plan["targets"] if t["id"] == target)
+        for f in all_specs(self.plan)[o["key"]]:
+            if before_install and f.name in ("packages", "installed_at"):
+                continue
+            if f.required and v.get(f.name) in (None, "", []):
+                return "BLOCKED", f"Missing {f.label}."
+        for field, expected in (
+            ("os_version", p["os_version"]),
+            ("architecture", p["architecture"]),
+            ("running_kernel", p["kernel"]),
+            ("installed_kernel", p["kernel"]),
+        ):
+            if v[field] != expected:
+                return (
+                    "FAIL",
+                    f"{field} differs from the qualified manifest; installed state cannot substitute for running state.",
+                )
+        if v["architecture"] != "x86_64" or not re.fullmatch(
+            r"[89]\.\d+", v["os_version"]
+        ):
+            return "FAIL", "Qualified Oracle Linux x86_64 release required."
+        major, minor = map(int, v["os_version"].split("."))
+        if str(major) != node["os_major"] or minor < (
+            7 if target == "engine" and major == 9 else 6 if major == 9 else 8
+        ):
+            return (
+                "FAIL",
+                "Observed role-specific Oracle Linux release is below the required boundary.",
+            )
+        if v["reboot_required"] and not v["reboot_completed"]:
+            return "FAIL", "Required reboot has not been observed."
+        if stamp(v["boot_at"]) > stamp(o["observed_at"]) or (
+            v["installed_at"] and stamp(v["installed_at"]) > stamp(o["observed_at"])
+        ):
+            return "BLOCKED", "Installation/boot cannot follow their observation."
+        if stage == "engine-deploy" and major == 8 and not legacy:
+            if not any(pkg["name"] == "ovirt-engine" for pkg in p["packages"]):
+                return (
+                    "BLOCKED",
+                    "Qualify the exact ovirt-engine package and origin in the Manager manifest.",
+                )
+            if v.get("engine_install_state") != (
+                "not started" if before_install else "installed"
+            ):
+                return (
+                    "BLOCKED",
+                    "Record whether the Engine installation is confirmed not started, installed, or uncertain.",
+                )
+            if before_install and (
+                v["installed_at"]
+                or any(pkg["name"] == "ovirt-engine" for pkg in v["packages"])
+            ):
+                return (
+                    "FAIL",
+                    "Evidence of an Engine installation conflicts with the declared unstarted state.",
+                )
+            if not v["reboot_required"] or not v["reboot_completed"]:
+                return "BLOCKED", "Verify the prescribed Manager reboot."
+            kernel_time = v.get("kernel_prepared_at")
+            if not kernel_time and node["kernel"].startswith("UEK"):
+                return (
+                    "BLOCKED",
+                    "Record the UEK preparation transaction that preceded the reboot.",
+                )
+            if kernel_time and stamp(kernel_time) > stamp(v["boot_at"]):
+                return "FAIL", "Boot event predates required kernel preparation."
+        else:
+            kernel_at = stamp(v.get("kernel_prepared_at") or v["installed_at"])
+            if kernel_at > stamp(v["installed_at"]):
+                return (
+                    "FAIL",
+                    "Kernel preparation postdates the final package installation.",
+                )
+            if v["reboot_required"] and stamp(v["boot_at"]) < kernel_at:
+                return "FAIL", "Boot event predates required kernel preparation."
+        actual = {(x["name"], x["architecture"]): x for x in v["packages"]}
+        for expected in p["packages"]:
+            got = actual.get((expected["name"], expected["architecture"]))
+            # Engine dependencies may arrive only in the later DNF transaction.
+            # The partial record independently verifies the running/default kernel.
+            if before_install and not got:
+                continue
+            if (
+                not got
+                or rpm_compare(package_evr(got), package_evr(expected)) != 0
+                or got["source"] != expected["source"]
+            ):
+                return (
+                    "FAIL",
+                    "Installed package identity/origin differs from the exact qualified manifest.",
+                )
+        if set(v["repositories"]) != set(p["repositories"]) or set(v["modules"]) != set(
+            p["modules"]
+        ):
+            return (
+                "FAIL",
+                "Effective repository/module state differs from the qualified manifest.",
+            )
+        if stage == "she-first-deploy":
+            for field in (
+                "appliance",
+                "guest_os",
+                "guest_build",
+                "guest_cpu",
+                "guest_ram",
+                "guest_disk",
+            ):
+                if not p[field] or v[field] != p[field]:
+                    return (
+                        "BLOCKED",
+                        "Exact appliance content and resource qualification must match observed installation.",
+                    )
+        return (
+            "PASS",
+            "Installed software and boot observations match the selected profile.",
+        )
+
+    def _engine_boot_witness(self, software, receipt, now):
+        current = software["values"]
+        start = stamp(receipt["values"]["run_start"])
+        end = stamp(receipt["values"]["run_end"])
+        cutoff = stamp(current["installed_at"]) if current["installed_at"] else now
+        if end > cutoff:
+            return False
+
+        # Determine the physical boot first. A failed or superseded observation can
+        # establish a reboot even though it cannot qualify that boot for installation.
+        boots = {}
+        for row in (*self.history, software):
+            v = row["values"]
+            if (
+                row["key"] == software["key"]
+                and row["binding"]["snapshot_id"] == receipt["binding"]["snapshot_id"]
+                and row["origin"] == receipt["origin"]
+                and v.get("boot_at")
+                and stamp(row["supplied_at"]) <= now
+            ):
+                boot = stamp(v["boot_at"])
+                if start < boot <= cutoff:
+                    return False
+                if boot <= start:
+                    boots.setdefault(boot, []).append(row)
+        if not boots:
+            return False
+        active = boots[max(boots)]
+        ids = {row["values"]["boot_id"] for row in active}
+        if len(ids) != 1 or not all(ids):
+            return False
+        if any(
+            row["values"]["running_kernel"] != self.profiles["engine"]["kernel"]
+            for row in active
+        ):
+            return False
+
+        for row in active:
+            v = row["values"]
+            if not (
+                row["key"] == software["key"]
+                and row["binding"]["snapshot_id"] == receipt["binding"]["snapshot_id"]
+                and row["origin"] == receipt["origin"]
+                and row["outcome"] == "PASS"
+                and all(
+                    row[k].strip()
+                    for k in ("reviewer", "rationale", "method", "observed_from")
+                )
+                and v.get("kernel_prepared_at") == current.get("kernel_prepared_at")
+                and v.get("engine_install_state") in ("not started", "installed")
+                and (
+                    v["engine_install_state"] == "not started"
+                    or v["installed_at"] == current["installed_at"]
+                )
+                and (
+                    v["engine_install_state"] != "not started"
+                    or not current["installed_at"]
+                    or stamp(row["observed_at"]) <= stamp(current["installed_at"])
+                )
+                and v["boot_at"]
+                and stamp(v["boot_at"]) <= stamp(receipt["values"]["run_start"])
+                and stamp(row["binding"]["cycle_start"])
+                <= stamp(row["observed_at"])
+                < stamp(row["binding"]["cycle_expiry"])
+                and stamp(row["observed_at"])
+                <= stamp(row["supplied_at"])
+                <= stamp(row["interpreted_at"])
+                <= now
+            ):
+                continue
+            if (
+                self._software_facts(
+                    row, before_install=v["engine_install_state"] == "not started"
+                )[0]
+                == "PASS"
+            ):
+                return True
+        return False
+
+    def engine_install_outstanding(self, now):
+        key = "engine-deploy|P01|engine||software"
+        software = self.observations.get(key)
+        if (
+            len(self.origins()) != 1
+            or not software
+            or self._fresh(software, now)[0] != "PASS"
+            or software["outcome"] != "PASS"
+        ):
+            return False
+        if self._software_facts(software, before_install=True)[0] != "PASS":
+            return False
+        if any(
+            row["key"] == key
+            and (
+                row["values"].get("engine_install_state")
+                in ("installed", "failed or uncertain")
+                or row["values"]["installed_at"]
+                or any(
+                    pkg["name"] == "ovirt-engine" for pkg in row["values"]["packages"]
+                )
+            )
+            for row in self.history
+        ):
+            return False
+        return all(self.issue_state(i, now) == "Resolved" for i in self.issues)
+
+    def engine_install_ready(self, now):
+        precheck = "engine-deploy|P03|engine||precheck"
+        return (
+            self.engine_install_outstanding(now)
+            and self.result(precheck, now)[0] == "PASS"
+        )
+
+    def result(
+        self, key: str, now: datetime | None = None, *, legacy=False
+    ) -> tuple[str, str]:
         now = now or utcnow()
         fields = all_specs(self.plan).get(key)
         if not fields:
@@ -828,70 +1081,9 @@ class PreparationSession:
         p = self.profiles[target]
         node = next(t for t in self.plan["targets"] if t["id"] == target)
         if check == "P01":
-            for field, expected in (
-                ("os_version", p["os_version"]),
-                ("architecture", p["architecture"]),
-                ("running_kernel", p["kernel"]),
-                ("installed_kernel", p["kernel"]),
-            ):
-                if v[field] != expected:
-                    return (
-                        "FAIL",
-                        f"{field} differs from the qualified manifest; installed state cannot substitute for running state.",
-                    )
-            if v["architecture"] != "x86_64" or not re.fullmatch(
-                r"[89]\.\d+", v["os_version"]
-            ):
-                return "FAIL", "Qualified Oracle Linux x86_64 release required."
-            major, minor = map(int, v["os_version"].split("."))
-            if str(major) != node["os_major"] or minor < (
-                7 if target == "engine" and major == 9 else 6 if major == 9 else 8
-            ):
-                return (
-                    "FAIL",
-                    "Observed role-specific Oracle Linux release is below the required boundary.",
-                )
-            if v["reboot_required"] and not v["reboot_completed"]:
-                return "FAIL", "Required reboot has not been observed."
-            if stamp(v["boot_at"]) > stamp(o["observed_at"]) or stamp(
-                v["installed_at"]
-            ) > stamp(o["observed_at"]):
-                return "BLOCKED", "Installation/boot cannot follow their observation."
-            if v["reboot_required"] and stamp(v["boot_at"]) < stamp(v["installed_at"]):
-                return "FAIL", "Boot event predates required kernel preparation."
-            actual = {(x["name"], x["architecture"]): x for x in v["packages"]}
-            for expected in p["packages"]:
-                got = actual.get((expected["name"], expected["architecture"]))
-                if (
-                    not got
-                    or rpm_compare(package_evr(got), package_evr(expected)) != 0
-                    or got["source"] != expected["source"]
-                ):
-                    return (
-                        "FAIL",
-                        "Installed package identity/origin differs from the exact qualified manifest.",
-                    )
-            if set(v["repositories"]) != set(p["repositories"]) or set(
-                v["modules"]
-            ) != set(p["modules"]):
-                return (
-                    "FAIL",
-                    "Effective repository/module state differs from the qualified manifest.",
-                )
-            if stage == "she-first-deploy":
-                for field in (
-                    "appliance",
-                    "guest_os",
-                    "guest_build",
-                    "guest_cpu",
-                    "guest_ram",
-                    "guest_disk",
-                ):
-                    if not p[field] or v[field] != p[field]:
-                        return (
-                            "BLOCKED",
-                            "Exact appliance content and resource qualification must match observed installation.",
-                        )
+            state = self._software_facts(o, legacy=legacy)
+            if state[0] != "PASS":
+                return state
         elif check == "P02":
             if (
                 v["security"] != self.plan["profile"]["security"]
@@ -1057,15 +1249,64 @@ class PreparationSession:
             if first and stamp(receipt["values"]["run_end"]) > stamp(first["start"]):
                 return "BLOCKED", "Precheck receipt must precede its native handoff."
             software = self.observations.get(f"{stage}|P01|{target}||software")
-            if (
-                stage in ("engine-deploy", "she-first-deploy")
-                and software
-                and stamp(v["run_end"]) > stamp(software["values"]["installed_at"])
-            ):
-                return (
-                    "BLOCKED",
-                    "Original precheck must precede the prescribed package-install step.",
-                )
+            if stage == "engine-deploy" and node["os_major"] == "8" and not legacy:
+                if (
+                    not software
+                    or software["origin"] != receipt["origin"]
+                    or o["origin"] != receipt["origin"]
+                    or not self._engine_boot_witness(software, receipt, now)
+                ):
+                    return (
+                        "BLOCKED",
+                        "Record a reviewed, qualified OL8 Manager boot before the original precheck.",
+                    )
+                installed = software["values"]["installed_at"]
+                if installed and stamp(v["run_end"]) > stamp(installed):
+                    return (
+                        "BLOCKED",
+                        "Original precheck must precede Engine installation.",
+                    )
+            else:
+                if (
+                    software
+                    and stage in ("engine-deploy", "she-first-deploy")
+                    and not software["values"]["installed_at"]
+                ):
+                    return (
+                        "BLOCKED",
+                        "Record the actual package installation time to reconcile the precheck.",
+                    )
+                if software and software["values"].get("kernel_prepared_at"):
+                    # A subsequent reboot may replace today's boot time. Keep the
+                    # original P01 observation that actually witnessed the prepared boot.
+                    install = software["values"]
+                    if not any(
+                        row["key"] == software["key"]
+                        and row["binding"]["snapshot_id"] == o["binding"]["snapshot_id"]
+                        and row["values"].get("kernel_prepared_at")
+                        == install["kernel_prepared_at"]
+                        and row["values"]["installed_at"] == install["installed_at"]
+                        and row["outcome"] == "PASS"
+                        and row["values"]["reboot_completed"] is True
+                        and row["values"]["boot_at"]
+                        and stamp(install["kernel_prepared_at"])
+                        <= stamp(row["values"]["boot_at"])
+                        <= min(stamp(row["observed_at"]), stamp(v["run_start"]))
+                        for row in (software, *self.history)
+                    ):
+                        return (
+                            "BLOCKED",
+                            "Verify the prepared boot before the original OL8 Engine precheck.",
+                        )
+                if (
+                    stage in ("engine-deploy", "she-first-deploy")
+                    and software
+                    and stamp(v["run_end"]) > stamp(software["values"]["installed_at"])
+                ):
+                    return (
+                        "BLOCKED",
+                        "Original precheck must precede the prescribed package-install step.",
+                    )
         elif check == "P04":
             assigned = next(r for r in self.plan["resources"] if r["id"] == resource)
             if (
@@ -1158,9 +1399,11 @@ class PreparationSession:
                     )
         return rows
 
-    def summary(self, now: datetime | None = None):
+    def summary(self, now: datetime | None = None, *, legacy=False):
         now = now or utcnow()
-        results = [(key, *self.result(key, now)) for key in self.required()]
+        results = [
+            (key, *self.result(key, now, legacy=legacy)) for key in self.required()
+        ]
         blockers = (
             self.qualifications() + self.lifecycle_gaps() + self.dependency_gaps(now)
         )
@@ -1540,6 +1783,17 @@ def fill_synthetic_stage(s: PreparationSession, now: datetime):
                 installed_at=(now - timedelta(seconds=30)).isoformat(),
                 boot_at=(now - timedelta(seconds=10)).isoformat(),
             )
+            if "engine_install_state" in values:
+                values.update(
+                    engine_install_state="installed",
+                    kernel_prepared_at=(now - timedelta(minutes=3)).isoformat(),
+                    boot_at=(now - timedelta(minutes=2)).isoformat(),
+                )
+            previous = s.observations.get(key)
+            if previous:
+                for field in ("installed_at", "boot_at", "kernel_prepared_at"):
+                    if field in previous["values"]:
+                        values[field] = previous["values"][field]
             if stage == "she-first-deploy":
                 values.update(
                     {

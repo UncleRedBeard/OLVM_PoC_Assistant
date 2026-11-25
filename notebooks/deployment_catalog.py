@@ -75,7 +75,7 @@ FIELDS = {
             ("build", "Observed Engine build"),
             ("os_version", "Observed Engine OS release"),
             ("service", "Engine service: active, inactive or unknown"),
-            ("portal", "Authenticated portal URL"),
+            ("portal", "Canonical HTTPS portal URL (address and path only)"),
             ("auth_mode", "Observed authentication mode"),
             ("ca_identity", "Observed certificate/CA identity"),
         )

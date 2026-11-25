@@ -4,6 +4,7 @@ from copy import deepcopy
 from datetime import timedelta
 from html import escape
 import json
+from deployment_records import report_json
 import ipywidgets as w
 from deployment_ui import PoCWorkbook as DeploymentWorkbook
 from preparation_catalog import specs
@@ -47,7 +48,7 @@ def retained_evidence_html(session, key=None, now=None):
     def facts(value):
         return (
             "<pre style='white-space:pre-wrap;overflow-wrap:anywhere'>"
-            + esc(json.dumps(value, indent=2))
+            + esc(report_json(value, indent=2))
             + "</pre>"
         )
 

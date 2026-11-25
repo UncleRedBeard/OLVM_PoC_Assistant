@@ -5,6 +5,7 @@ from datetime import timedelta
 from html import escape
 import json
 import ipywidgets as w
+import standalone_guide
 from deployment_catalog import (
     ACTIONS,
     CHOICES,
@@ -14,7 +15,7 @@ from deployment_catalog import (
     bindings,
     action_targets,
 )
-from deployment_model import DeploymentSession
+from deployment_model import DeploymentSession, display_values
 from deployment_records import (
     validate_payload,
     load_record,
@@ -114,6 +115,8 @@ class DeploymentWorkbook:
         if dirty or raw != self._linked:
             self.session.pending = True
             self.status.value = "<p><strong>Linked preparation changed — deployment review is stale.</strong> Settle A/B edits and use Reconcile preparation.</p>"
+            if self.session.plan["topology"] == "standalone" and hasattr(self, "card"):
+                self.card.value = self.status.value
 
     def mark(self, section):
         if not self._updating:
@@ -122,6 +125,11 @@ class DeploymentWorkbook:
                 self.evidence_key.disabled = "evidence" in self._dirty
             if self.session:
                 self.session.pending = True
+                if (
+                    section == "choices"
+                    and self.session.plan["topology"] == "standalone"
+                ):
+                    self.card.value = "<p>Record or discard the intended choices before using action instructions.</p>"
             self.refresh()
 
     def settled(self, section=None):
@@ -318,7 +326,9 @@ class DeploymentWorkbook:
         choices = w.VBox(
             [
                 w.HTML(
-                    "<p>Record non-secret intended identities and qualified choices. IDs assigned during creation can be entered after the action; changing choices requires fresh verification.</p>"
+                    standalone_guide.CHOICE_HELP
+                    if s.plan["topology"] == "standalone"
+                    else "<p>Record non-secret intended identities and qualified choices. IDs assigned during creation can be entered after the action; changing choices requires fresh verification.</p>"
                 ),
                 *[x.view for x in self.choice_entries.values()],
                 self.button(
@@ -337,9 +347,15 @@ class DeploymentWorkbook:
             for a in ACTIONS
             for t in action_targets(s.plan, a)
         ]
+        previous_action = getattr(getattr(self, "action_select", None), "value", None)
         self.action_select = w.Dropdown(
             options=options, description="Next action", layout=w.Layout(width="95%")
         )
+        if (
+            s.plan["topology"] == "standalone"
+            and previous_action in dict(options).values()
+        ):
+            self.action_select.value = previous_action
         self.card = w.HTML()
         self.reviewer = self.text("Reviewer", section="review")
         self.rationale = self.text("Review rationale", section="review")
@@ -347,6 +363,11 @@ class DeploymentWorkbook:
         def card(change=None):
             action, target = self.action_select.value.split("|")
             gaps = s.gate(action, target)
+            if s.plan["topology"] == "standalone":
+                self.card.value = standalone_guide.deployment_action(
+                    s, action, target, gaps
+                )
+                return
             self.card.value = (
                 "<p>"
                 + escape(ACTIONS[action][2])
@@ -438,7 +459,9 @@ class DeploymentWorkbook:
             key = self.evidence_key.value
             old = s.observations.get(key, {})
             self.evidence_entries = self.entries(
-                FIELDS[key.split("|")[0]], old.get("values", {}), "evidence"
+                FIELDS[key.split("|")[0]],
+                display_values(old.get("values", {})),
+                "evidence",
             )
             action = s._last_action(*s.expected_action(key))
             self.evidence_action = self.text(
@@ -477,6 +500,11 @@ class DeploymentWorkbook:
                 )
 
             self.evidence_box.children = (
+                *(
+                    [w.HTML(standalone_guide.deployment_check(s, key))]
+                    if s.plan["topology"] == "standalone"
+                    else []
+                ),
                 *[v.view for v in self.evidence_entries.values()],
                 self.evidence_action,
                 self.observed_time,

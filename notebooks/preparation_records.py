@@ -422,8 +422,17 @@ def _validate_payload(data):
                 not receipt.qualifications() and not receipt.lifecycle_gaps(),
                 "Completed action has unqualified or absent lifecycle prerequisites.",
             )
+            # Older completed Manager actions retain the policy used at handoff.
+            # Newly acquired Manager observations always carry engine_install_state.
+            legacy = any(
+                "|P01|engine|" in o["key"] and "engine_install_state" not in o["values"]
+                for o in linked
+            )
             require(
-                all(receipt.result(o["key"], start)[0] == "PASS" for o in linked),
+                all(
+                    receipt.result(o["key"], start, legacy=legacy)[0] == "PASS"
+                    for o in linked
+                ),
                 "Completed action references failing/stale typed evidence.",
             )
         prior_actions.append(action)

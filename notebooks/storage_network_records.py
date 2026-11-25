@@ -3,6 +3,7 @@
 from copy import deepcopy
 from html import escape
 import json
+from deployment_records import report_json
 from deployment_records import (
     validate_payload as validate_deployment,
     historical_record as legacy_preview,
@@ -200,7 +201,7 @@ def report_html(session, now=None):
                 (
                     ev["id"] + "/" + ev["kind"],
                     ev["at"] + " / " + ev["origin"],
-                    json.dumps(ev["payload"]),
+                    report_json(ev["payload"]),
                 )
                 for ev in checked._data["storage_networking"]["events"]
             ],

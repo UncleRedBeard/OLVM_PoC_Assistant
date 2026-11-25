@@ -225,6 +225,23 @@ def specs(
         return {}
     result = {}
     fields = SOFTWARE + (APPLIANCE if stage == "she-first-deploy" else ())
+    if stage == "engine-deploy" and any(
+        t["id"] == target and t["os_major"] == "8" for t in plan["targets"]
+    ):
+        fields += (
+            Field(
+                "kernel_prepared_at",
+                "Kernel preparation transaction time before reboot (separate OL8 Engine install)",
+                "time",
+                False,
+            ),
+            Field(
+                "engine_install_state",
+                "Engine package transaction state",
+                "install_state",
+                False,
+            ),
+        )
     result[f"{stage}|P01|{target}||software"] = fields
     deps = DEPENDENCIES
     if stage != "host-enroll" and target != "engine":

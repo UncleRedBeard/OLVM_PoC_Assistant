@@ -19,6 +19,7 @@ from poc_workbook import (
     write_new,
 )
 from readiness_catalog import CHECKS, SOURCES
+import standalone_guide
 from readiness_model import (
     KERNELS,
     ORIGINS,
@@ -291,6 +292,8 @@ class ReadinessWorkbook:
             plan = self.session.plan
             self.topology.value = plan["topology"]
             rows = []
+            if plan["topology"] == "standalone":
+                rows.append(paragraph(standalone_guide.PLAN))
             self.node_fields = {}
             self.profile_fields = {}
             self.resource_fields = {}
@@ -400,6 +403,10 @@ class ReadinessWorkbook:
             self.session.revision += 1
             self.session.invalidated_at = utcnow().isoformat()
         self._dirty = True
+        if self.session.plan["topology"] == "standalone":
+            self.guidance.value = (
+                "<p>Apply the plan changes before following target instructions.</p>"
+            )
         self._render()
 
     def _apply_plan(self, _: object) -> None:
@@ -526,6 +533,12 @@ class ReadinessWorkbook:
                 + f'<h3>{escape(check["title"])}</h3><p><b>Planned:</b> {escape(plantext)}</p><p><b>Observe:</b> {escape(check["action"])}</p><p><b>Expected evidence:</b> {escape(check["expected"])}</p><p><b>Stop/correct/recheck:</b> {escape(check["correction"])}</p><p>Sources: {links or "Project evidence rule"}</p>'
                 + "</div>"
             )
+            if self._dirty and self.session.plan["topology"] == "standalone":
+                self.guidance.value = "<p>Apply the plan changes before following target instructions.</p>"
+            else:
+                self.guidance.value += standalone_guide.readiness(
+                    self.session.plan, key
+                )
             for name, label, kind in check["fields"]:
                 value = obs["values"][name] if obs else ""
                 optional = kind == "bool_optional" and (
