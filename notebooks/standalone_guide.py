@@ -8,8 +8,19 @@ from readiness_model import canonical_fqdn, stamp, validate_plan
 
 
 def commands(lines):
-    """Render administrator-run commands as selectable, escaped text."""
-    return "<pre style='white-space:pre-wrap'>" + escape(lines) + "</pre>"
+    """Render a copyable shell block in the notebook's HTML widget."""
+    # These fragments also appear outside the workbook's styled .poc container.
+    return (
+        '<pre style="box-sizing:border-box;max-width:100%;overflow-x:auto;'
+        "white-space:pre;overflow-wrap:normal;word-break:normal;"
+        "margin:0.75em 0;padding:0.75em 1em;border:1px solid #596875;"
+        "border-radius:5px;background-color:#202a33;color:#f4f7fa;"
+        'font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">'
+        '<code class="language-bash" style="font:inherit;white-space:inherit;'
+        'color:inherit;background:transparent;border:0;padding:0;">'
+        + escape(lines)
+        + "</code></pre>"
+    )
 
 
 def target_name(plan, role):
@@ -111,7 +122,7 @@ READINESS = {
     ),
     "R12": (
         "ip route show\nsudo firewall-cmd --get-active-zones\nsudo firewall-cmd --list-all-zones",
-        "Use the site's approved endpoint list and Oracle firewall table. For each due source/destination/service confirm route, rule/zone and an authorized connection from the required viewpoint. Capture the actual tuples and results in Endpoints. Run the TCP probe below only for an approved listening TCP service. For DNS use the actual R09 forward/reverse answers, for NTP use R10 synchronization, and for content use R15 repository metadata/package results. Record each service and protocol independently. A TCP connection cannot establish UDP reachability or application success. Verify upstream ACLs with the network owner. A future Manager service before setup is a documented later check; record current policy separately.",
+        "Use the site's approved endpoint list and Oracle firewall table. For each due source/destination/service confirm route, rule/zone and an authorized connection from the required viewpoint. Capture the actual tuples and results in Endpoints. Run the TCP probe only for an approved listening TCP service. For DNS use the actual R09 forward/reverse answers, for NTP use R10 synchronization, and for content use R15 repository metadata/package results. Record each service and protocol independently. A TCP connection cannot establish UDP reachability or application success. Verify upstream ACLs with the network owner. A future Manager service before setup is a documented later check; record current policy separately.",
     ),
     "R13": (
         "fips-mode-setup --check\ngetenforce\nsysctl net.ipv6.conf.all.disable_ipv6 net.ipv6.conf.default.disable_ipv6",
@@ -146,7 +157,7 @@ READINESS = {
 PROTOCOL = {
     "NFS": (
         "ip -br address\nip route show",
-        "On the NFS server have the owner inspect the exact export (on Linux use sudo exportfs -v), allowed client subnets, NFS version, access options and usable space for that export. Match both client source addresses/routes. A listed export does not prove a managed mount.",
+        "On the NFS server have the owner inspect the exact export, allowed client subnets, NFS version, access options and usable space for that export. Match both client source addresses/routes. A listed export does not prove a managed mount.",
     ),
     "iSCSI": (
         "sudo cat /etc/iscsi/initiatorname.iscsi\nip -br address\nip route show\nlsblk -o NAME,TYPE,WWN,SIZE",
@@ -196,6 +207,7 @@ def readiness(plan, key):
             package = "ovirt-engine" if role == "engine" else "vdsm"
             cmd += f"\ndnf --showduplicates list {package}"
             capture += " Inspect Available Packages and its repository column. An Installed Packages row alone does not demonstrate a currently available candidate. If the node cannot see the planned repository yet, request its dated candidate/dependency listing before claiming availability."
+    owner_check = ""
     if resource and role != "plan":
         protocol = next(r["protocol"] for r in plan["resources"] if r["id"] == resource)
         cmd, detail = PROTOCOL.get(
@@ -206,9 +218,15 @@ def readiness(plan, key):
             ),
         )
         capture += " " + detail
+        if protocol == "NFS":
+            owner_check = (
+                "<p>On the Linux NFS server, ask the storage owner to list the exports.</p>"
+                + commands("sudo exportfs -v")
+            )
     return (
         location
         + (commands(cmd) if cmd else "")
+        + owner_check
         + "<p><b>What to capture</b> · "
         + escape(capture)
         + "</p>"
@@ -322,9 +340,11 @@ def preparation(session, key):
             + commands(cmd)
             + (
                 "<p>Reconcile Checkpoint A's Minimal build record, role and authorized changes against the transaction history. "
-                "Enter the actual security policy. For a lowercase SELinux manifest enter the lowercase output (Enforcing becomes enforcing, Permissive becomes permissive). For other manifests match the documented spelling of the observed mode. In Firewall enter the boot-enablement output from is-enabled (for example enabled, disabled, or static). Use is-active for the observed running service state (for example active or inactive). Preserve any mismatch. For each required service run "
-                "<code>read -r -p 'Required service unit: ' unit</code> followed by <code>systemctl is-active \"$unit\"</code>; "
-                "enter service name, expected and actual state. Recheck the approved network paths from their original "
+                "Enter the actual security policy. For a lowercase SELinux manifest enter the lowercase output (Enforcing becomes enforcing, Permissive becomes permissive). For other manifests match the documented spelling of the observed mode. In Firewall enter the boot-enablement output from is-enabled (for example enabled, disabled, or static). Use is-active for the observed running service state (for example active or inactive). Preserve any mismatch. For each required service, check its running state.</p>"
+                + commands(
+                    "read -r -p 'Required service unit: ' unit\nsystemctl is-active \"$unit\""
+                )
+                + "<p>Enter the service name, expected and actual state. Recheck the approved network paths from their original "
                 "viewpoints. In Continuity identify the changes and current supporting observations. "
                 + (
                     "For Manager IPv6 compare the global and management-interface results with enabled (0)."
@@ -339,9 +359,14 @@ def preparation(session, key):
     repo_ids = ", ".join(escape(r) for r in profile["repositories"])
     route_text = f"<p><b>Approved content route</b> · {route}. Compare effective IDs with <b>{repo_ids}</b> and the bootable kernel with <b>{escape(profile['kernel'])}</b>. For ULN or a managed mirror, have the content owner select this host and enable the qualified channels in the site's content service. In ULN use Systems → this node → Manage Subscriptions, add each qualified channel, and Save Subscriptions. Confirm effective IDs and availability from this node. For Oracle public yum, verify BaseOS is reachable and use the matching release RPM. Do not mix routes.</p>"
     changes = (
-        f"<p>On public yum only, inspect <code>dnf repolist --all</code>. If the approved, defined BaseOS repository is disabled, enable it with <code>sudo dnf config-manager --enable ol{major}_baseos_latest</code>. If the ID or command is absent, stop for the content owner. Use the qualified channel or mirror procedure on managed routes.</p>"
-    ) + commands(
-        f"sudo dnf install oracle-ovirt-release-45-el{major}\nsudo dnf clean all\ndnf repolist --enabled"
+        "<p>On public yum only, list the repository definitions. On managed routes, use the qualified channel or mirror procedure.</p>"
+        + commands("dnf repolist --all")
+        + "<p>If the approved, defined BaseOS repository is disabled on public yum, enable it. If the ID or command is absent, stop for the content owner.</p>"
+        + commands(f"sudo dnf config-manager --enable ol{major}_baseos_latest")
+        + "<p>Once the approved content is available, install the matching release package and list the enabled repositories.</p>"
+        + commands(
+            f"sudo dnf install oracle-ovirt-release-45-el{major}\nsudo dnf clean all\ndnf repolist --enabled"
+        )
     )
     # Show only literal IDs from the reviewed manifest; never interpolate
     # punctuation, shell options, wildcards or a missing repository definition.
@@ -349,14 +374,22 @@ def preparation(session, key):
         re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", rid)
         for rid in profile["repositories"]
     ):
-        changes += "<p>On public yum, run <code>dnf repolist --all</code> after installing the release RPM. Compare each exact manifest ID with its enabled/disabled status. For each defined, approved ID still marked disabled, run only its matching line below. Skip IDs already enabled. A missing definition or an unexpected extra repository needs the content owner. On ULN or a managed mirror, use the owner’s channel procedure.</p>"
+        changes += (
+            "<p>On public yum, list the repository definitions again after installing the release RPM.</p>"
+            + commands("dnf repolist --all")
+            + "<p>Compare each exact manifest ID with its enabled/disabled status. For each defined, approved ID still marked disabled, run only its matching line below. Skip IDs already enabled. A missing definition or an unexpected extra repository needs the content owner. On ULN or a managed mirror, use the owner’s channel procedure.</p>"
+        )
         changes += commands(
             "\n".join(
                 f"sudo dnf config-manager --enable {rid}"
                 for rid in profile["repositories"]
             )
         )
-        changes += "<p>Run <code>dnf repolist --enabled</code> again. Verify the effective IDs against the manifest before installing the next package. Capture the exact enabled IDs in P01.</p>"
+        changes += (
+            "<p>List the enabled repositories again.</p>"
+            + commands("dnf repolist --enabled")
+            + "<p>Verify the effective IDs against the manifest before installing the next package. Capture the exact enabled IDs in P01.</p>"
+        )
     else:
         return (
             intro
@@ -373,7 +406,17 @@ def preparation(session, key):
             + commands("sudo dnf update")
         )
     if needs_boot:
-        changes += "<p>Before reboot, record the kernel transaction time if this route updated UEK. For an RHCK Manager leave the UEK transaction time empty. Run <code>cat /proc/sys/kernel/random/boot_id</code>. At the prescribed reboot point, save your work and confirm console recovery. With authorization for this node use the site's reboot procedure (on a systemd host, <code>sudo systemctl reboot</code>). Reconnect to the same node. Run <code>hostname -f</code>, <code>cat /proc/sys/kernel/random/boot_id</code>, <code>uname -r</code> and <code>sudo grubby --default-kernel</code>. Verify the expected identity, changed boot ID and qualified kernel, then record these facts in P01 before opening P03 for the precheck. Stop on an incorrect boot.</p>"
+        changes += (
+            "<p>Before reboot, record the kernel transaction time if this route updated UEK. For an RHCK Manager leave the UEK transaction time empty. Record the current boot ID.</p>"
+            + commands("cat /proc/sys/kernel/random/boot_id")
+            + "<p>At the prescribed reboot point, save your work and confirm console recovery. Use the following systemd command only when authorized by the site's reboot procedure for this node.</p>"
+            + commands("sudo systemctl reboot")
+            + "<p>Reconnect to the same node. Check the identity, new boot ID, running kernel and default kernel.</p>"
+            + commands(
+                "hostname -f\ncat /proc/sys/kernel/random/boot_id\nuname -r\nsudo grubby --default-kernel"
+            )
+            + "<p>Verify the expected identity, changed boot ID and qualified kernel, then record these facts in P01 before opening P03 for the precheck. Stop on an incorrect boot.</p>"
+        )
     else:
         changes += "<p>On an RHCK KVM host Oracle's UEK modules/reboot step does not apply. Inspect the current boot and any separately approved site change before recording whether a reboot was required.</p>"
     precheck = next(k for k in session.required() if "|P03|" in k)
@@ -387,7 +430,11 @@ def preparation(session, key):
             + commands("sudo dnf install ovirt-engine")
         )
     elif engine:
-        changes += "<p>Before the first Engine installation, check <code>rpm -q ovirt-engine</code> and the approved transaction history. If installation is confirmed outstanding, record the boot and observed software in P01, select <b>Confirmed not started</b>, leave the future Engine installation time blank, then click <b>Record and evaluate check</b>. P01 stays incomplete. When a new precheck or evidence correction makes the P01 interpretation stale, confirm the unchanged boot and outstanding install in P01 and click Record and evaluate check again. Select P03, collect and record the original vendor precheck, then return to P01. If the install was attempted with uncertain effects, select <b>Failed or uncertain</b> and resolve the actual state with the SC. If installed, select <b>Installed</b> and record its actual transaction and packages.</p>"
+        changes += (
+            "<p>Before the first Engine installation, check whether the Engine package is already installed and compare the result with the approved transaction history.</p>"
+            + commands("rpm -q ovirt-engine")
+            + "<p>If installation is confirmed outstanding, record the boot and observed software in P01, select <b>Confirmed not started</b>, leave the future Engine installation time blank, then click <b>Record and evaluate check</b>. P01 stays incomplete. When a new precheck or evidence correction makes the P01 interpretation stale, confirm the unchanged boot and outstanding install in P01 and click Record and evaluate check again. Select P03, collect and record the original vendor precheck, then return to P01. If the install was attempted with uncertain effects, select <b>Failed or uncertain</b> and resolve the actual state with the SC. If installed, select <b>Installed</b> and record its actual transaction and packages.</p>"
+        )
     elif not engine:
         changes += "<p>The later enrollment installs VDSM. Leave enrollment-created packages, accounts and storage connections for their native steps.</p>"
     rpm = "rpm -q --qf '%{NAME} %{EPOCHNUM} %{VERSION} %{RELEASE} %{ARCH}\\n' "
@@ -413,7 +460,9 @@ def preparation(session, key):
                 'cat /etc/os-release\nuname -m\nuname -r\nsudo grubby --default-kernel\ncat /proc/sys/kernel/random/boot_id\ndate --date="@$(awk \'$1 == "btime" {print $2}\' /proc/stat)" --iso-8601=seconds\ndnf history list\ndnf repolist --enabled\ndnf module list --enabled\n'
                 + package_query
             )
-            + "<p>Record VERSION_ID, architecture, running build and the build after /boot/vmlinuz- in the default path. Query each additional manifest package by the same RPM format. Select the DNF transaction from history, then use <code>read -r -p 'Transaction ID: ' txn</code> and <code>dnf history info \"$txn\"</code> for its source and time. Enter package rows, actual enabled repo IDs and applicable module states; unknown origins require owner review. Capture install time with timezone, reboot required/completed, actual boot ID/time and the change reference. "
+            + "<p>Record VERSION_ID, architecture, running build and the build after /boot/vmlinuz- in the default path. Query each additional manifest package by the same RPM format. Select the DNF transaction from history and check its source and time.</p>"
+            + commands("read -r -p 'Transaction ID: ' txn\ndnf history info \"$txn\"")
+            + "<p>Enter package rows, actual enabled repo IDs and applicable module states. For unknown origins, request owner review. Capture install time with timezone, reboot required/completed, actual boot ID/time and the change reference. "
             + (
                 "After the Engine installation choose Installed. Use its transaction for installation time. For UEK supply the earlier kernel transaction time. For RHCK supply the observed reboot without inventing a kernel transaction."
                 if engine
@@ -454,7 +503,10 @@ def deployment_action(session, action, role, gaps):
             + "".join("<li>" + escape(g) + "</li>" for g in gaps)
             + "</ul>"
         )
-    review = "<p>Enter reviewer and rationale, then click <b>Capture pre-action review</b>. Keep the returned review ID. Check the target and review expiry at the actual start. Record start/end with timezone; use <code>date --iso-8601=seconds</code> on the authorized admin terminal at each boundary.</p>"
+    review = (
+        "<p>Enter reviewer and rationale, then click <b>Capture pre-action review</b>. Keep the returned review ID. Check the target and review expiry at the actual start. On the authorized admin terminal, collect the timestamp with timezone at both the actual start and end of the action.</p>"
+        + commands("date --iso-8601=seconds")
+    )
     if action == "standalone-setup":
         body = (
             where(plan, role)
@@ -473,11 +525,19 @@ def deployment_action(session, action, role, gaps):
         host = escape(target_name(plan, role))
         cluster = escape(session.choices["cluster_name"])
         body = (
-            f"<p>In the trusted Manager open <b>Compute → Hosts → New → General</b>. Select the verified cluster <b>{cluster}</b>, enter the planned display name and hostname <b>{host}</b>, check the SSH port, then expand <b>Authentication</b>. For <b>SSH PublicKey</b>, copy the Manager public key displayed there. In a separate authorized root console on <b>{host}</b> verify the target with <code>hostname -f</code> and compare the public-key fingerprint with the trusted Manager record. Preserve existing keys:</p>"
+            f"<p>In the trusted Manager open <b>Compute → Hosts → New → General</b>. Select the verified cluster <b>{cluster}</b>, enter the planned display name and hostname <b>{host}</b>, check the SSH port, then expand <b>Authentication</b>. For <b>SSH PublicKey</b>, copy the Manager public key displayed there. In a separate authorized root console, verify the target is <b>{host}</b>.</p>"
+            + commands("hostname -f")
+            + "<p>Compare the public-key fingerprint with the trusted Manager record. Prepare the authorized-keys file and list its fingerprints, preserving existing keys.</p>"
             + commands(
                 "install -d -m 700 /root/.ssh\ntouch /root/.ssh/authorized_keys\nchmod 600 /root/.ssh/authorized_keys\nssh-keygen -lf /root/.ssh/authorized_keys"
             )
-            + "<p>If the verified fingerprint is absent, open <code>vi /root/.ssh/authorized_keys</code>, press <b>G</b>, then <b>o</b>, paste the single public-key line, press <b>Esc</b>, enter <b>:wq</b> and press Enter. Where SELinux is in use, run <code>restorecon -v /root/.ssh /root/.ssh/authorized_keys</code>. Run <code>ssh-keygen -lf /root/.ssh/authorized_keys</code> again and verify the Manager fingerprint. For the approved password route choose Password and enter the credential only in the trusted native portal. Keep keys and credentials out of this notebook. Select <b>OK</b> in New Host. When <b>Power Management Configuration</b> appears, follow the site decision. To defer power management, select <b>OK</b> in that dialog. To enable it, select <b>Configure Power Management</b>, complete the approved fencing settings and select <b>OK</b>. Under <b>Compute → Hosts</b>, select this host and follow installation progress in the details pane while Status reads <b>Installing</b>. When the status becomes <b>Up</b>, independently verify the host identity and status in E03. Record the event reference, assigned host identity, timing and actual outcome. For an error retain the partial result and inspect Events. Do not submit a duplicate enrollment.</p>"
+            + "<p>If the verified fingerprint is absent, open the authorized-keys file.</p>"
+            + commands("vi /root/.ssh/authorized_keys")
+            + "<p>In the editor press <b>G</b>, then <b>o</b>, paste the single public-key line, press <b>Esc</b>, enter <b>:wq</b> and press Enter. Where SELinux is in use, restore the file contexts.</p>"
+            + commands("restorecon -v /root/.ssh /root/.ssh/authorized_keys")
+            + "<p>List the fingerprints again and verify the Manager fingerprint.</p>"
+            + commands("ssh-keygen -lf /root/.ssh/authorized_keys")
+            + "<p>For the approved password route choose Password and enter the credential only in the trusted native portal. Keep keys and credentials out of this notebook. Select <b>OK</b> in New Host. When <b>Power Management Configuration</b> appears, follow the site decision. To defer power management, select <b>OK</b> in that dialog. To enable it, select <b>Configure Power Management</b>, complete the approved fencing settings and select <b>OK</b>. Under <b>Compute → Hosts</b>, select this host and follow installation progress in the details pane while Status reads <b>Installing</b>. When the status becomes <b>Up</b>, independently verify the host identity and status in E03. Record the event reference, assigned host identity, timing and actual outcome. For an error retain the partial result and inspect Events. Do not submit a duplicate enrollment.</p>"
         )
     return (
         header

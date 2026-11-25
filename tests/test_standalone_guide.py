@@ -1,6 +1,7 @@
 """Exercise the administrator's blank standalone path through the main notebook."""
 
 import json
+import re
 import sys
 import unittest
 from contextlib import ExitStack
@@ -9,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from importlib import import_module
 from unittest.mock import patch
+from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "notebooks"))
@@ -344,6 +346,32 @@ class StandaloneGuideTests(unittest.TestCase):
         text = guide.preparation(s, next(iter(s.required())))
         self.assertIn("S04", text)
         self.assertNotIn("sudo dnf install", text)
+
+    def test_network_check_displays_copyable_command_blocks(self):
+        a = self.main_workbook().a
+        self.apply_plan(a)
+        a.group.value = CHECKS["R12"]["group"]
+        a.check.value = "R12|host01|"
+
+        def command_texts(markup):
+            blocks = re.findall(r"<pre\b[^>]*>.*?</pre>", markup, re.DOTALL)
+            return [
+                "".join(code.itertext())
+                for block in blocks
+                for code in ElementTree.fromstring(block).findall("code")
+            ]
+
+        blocks = command_texts(a.guidance.value)
+        self.assertIn("hostname -f\ndate --iso-8601=seconds", blocks)
+        network_commands = next(group for group in blocks if "ip route show" in group)
+        self.assertIn(
+            "ip route show\nsudo firewall-cmd --get-active-zones\n"
+            "sudo firewall-cmd --list-all-zones",
+            network_commands,
+        )
+        self.assertIn('nc -vz -w 3 "$addr" "$port"', network_commands.splitlines())
+        example = "printf '%s\\n' '<address> & port'"
+        self.assertEqual(command_texts(guide.commands(example)), [example])
 
     def test_precheck_and_separate_kernel_transaction_boundaries(self):
         s = self.fixture
