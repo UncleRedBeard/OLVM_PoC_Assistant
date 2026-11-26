@@ -7,6 +7,7 @@ from pathlib import Path
 import json
 import ipywidgets as w
 import standalone_guide
+import standalone_field_help as field_help
 from readiness_ui import ReadinessWorkbook, paragraph, FULL, STYLE_DESC
 from readiness_model import utcnow, stamp
 from preparation_catalog import (
@@ -325,6 +326,19 @@ class PreparationWorkbook:
         self.practice_fill = self.button(
             "Supply synthetic stage evidence", self.fill_practice
         )
+        self.standalone_notes = {
+            name: w.HTML(layout=w.Layout(display="none"))
+            for name in ("observed", "cycle", "action", "correction")
+        }
+
+        def with_time_note(entries, after, name):
+            rows = []
+            for key, entry in entries.items():
+                rows.append(entry.view)
+                if key == after:
+                    rows.append(self.standalone_notes[name])
+            return rows
+
         self.tabs = w.Tab(
             children=[
                 w.VBox(
@@ -333,7 +347,7 @@ class PreparationWorkbook:
                         self.guidance,
                         self.check,
                         self.fields_box,
-                        *[x.view for x in self.metadata.values()],
+                        *with_time_note(self.metadata, "observed_at", "observed"),
                         self.origin,
                         self.outcome,
                         self.record,
@@ -345,7 +359,7 @@ class PreparationWorkbook:
                         self.profile_target,
                         self.profile_box,
                         self.apply_profile,
-                        *[x.view for x in self.cycle_fields.values()],
+                        *with_time_note(self.cycle_fields, "expiry", "cycle"),
                         self.cycle_apply,
                     ]
                 ),
@@ -354,7 +368,7 @@ class PreparationWorkbook:
                         paragraph(
                             "Perform native actions yourself using the linked walkthrough. Record their actual outcome here; this button runs no command."
                         ),
-                        *[x.view for x in self.action_fields.values()],
+                        *with_time_note(self.action_fields, "end", "action"),
                         self.action_outcome,
                         self.action_origin,
                         self.action_record,
@@ -366,7 +380,7 @@ class PreparationWorkbook:
                         self.issue_origin,
                         self.issue_new,
                         self.issue_select,
-                        *[x.view for x in self.attempt_fields.values()],
+                        *with_time_note(self.attempt_fields, "end", "correction"),
                         self.decision,
                         self.attempt_result,
                         self.correct,
@@ -692,6 +706,19 @@ class PreparationWorkbook:
         self._updating = True
         try:
             s = self.session
+            for name, note in self.standalone_notes.items():
+                if self.standalone_walkthrough():
+                    context = {
+                        "observed": field_help.REVIEW_HELP + field_help.METHOD_HELP,
+                        "action": field_help.ACTION_HELP,
+                        "correction": field_help.ISSUE_HELP,
+                        "cycle": "",
+                    }[name]
+                    note.value = field_help.time_help(name) + context
+                    note.layout.display = ""
+                else:
+                    note.value = ""
+                    note.layout.display = "none"
             self.stage.options = self.available()
             self.stage.value = (s.stage, s.target, s.resource)
             previous = self.check.value
@@ -779,9 +806,11 @@ class PreparationWorkbook:
                 picker.observe(self.choose_receipt, names="value")
                 self.entries["receipt_id"].control = picker
                 self.entries["receipt_id"].view = picker
-            self.fields_box.children = tuple(e.view for e in self.entries.values())
+            self.show_evidence_fields()
             for k, entry in self.metadata.items():
                 entry.control.value = o.get(k, "") if o else ""
+            if self.standalone_walkthrough() and values.get("receipt_id"):
+                self.metadata["observed_at"].control.value = ""
             self.origin.value = o["origin"] if o else "administrator-supplied"
             self.outcome.value = o["outcome"] if o else "NOT TESTED"
             card = preparation_card(s.stage)
@@ -825,8 +854,35 @@ class PreparationWorkbook:
                 deepcopy(receipt["values"][name]),
                 lambda c: self.mark("evidence"),
             )
-        self.fields_box.children = tuple(e.view for e in self.entries.values())
+        self.show_evidence_fields()
+        if self.standalone_walkthrough():
+            self.metadata["observed_at"].control.value = ""
         self.message.value = "Original receipt fields copied unchanged. Supply your current observation time, reviewer, reconciliation and rationale; selecting a receipt does not establish readiness."
+
+    def standalone_walkthrough(self):
+        return self.session.plan["topology"] == "standalone" and self.session.stage in (
+            "engine-deploy",
+            "host-enroll",
+        )
+
+    def show_evidence_fields(self):
+        entries = self.entries.values()
+        if not self.standalone_walkthrough():
+            self.fields_box.children = tuple(e.view for e in entries)
+            return
+        rows = [
+            paragraph(
+                field_help.field_map(
+                    ((e.field.name, e.field.label) for e in entries),
+                    field_help.PREPARATION,
+                )
+            )
+        ]
+        for entry in entries:
+            rows.append(entry.view)
+            if entry.field.kind == "time":
+                rows.append(paragraph(field_help.time_help(entry.field.name)))
+        self.fields_box.children = tuple(rows)
 
     def render_profile(self):
         if not self.session or not self.profile_target.value:
@@ -852,6 +908,19 @@ class PreparationWorkbook:
         rows = [e.view for e in self.profile_entries.values()]
         if self.session.plan["topology"] == "standalone":
             rows.insert(0, paragraph(standalone_guide.MANIFEST))
+        if self.standalone_walkthrough():
+            rows.insert(
+                1,
+                paragraph(
+                    field_help.field_map(
+                        (
+                            (e.field.name, e.field.label)
+                            for e in self.profile_entries.values()
+                        ),
+                        field_help.PROFILE,
+                    )
+                ),
+            )
         self.profile_box.children = tuple(rows)
 
     def record_check(self):
@@ -859,6 +928,11 @@ class PreparationWorkbook:
         require(self.session is not None, "Create a B record first.")
         values = {k: e.value() for k, e in self.entries.items()}
         meta = {k: e.value() for k, e in self.metadata.items()}
+        if self.standalone_walkthrough() and values.get("receipt_id"):
+            require(
+                meta["observed_at"],
+                "Enter the actual observation time for this reconciliation. The original precheck times remain on its receipt.",
+            )
         self.session.submit(
             self.check.value,
             values,

@@ -1,11 +1,13 @@
 """Customer-run supplied-evidence controls. No connection or executor controls."""
 
 from copy import deepcopy
+from dataclasses import replace
 from datetime import timedelta
 from html import escape
 import json
 import ipywidgets as w
 import standalone_guide
+import standalone_field_help as field_help
 from deployment_catalog import (
     ACTIONS,
     CHOICES,
@@ -322,13 +324,35 @@ class DeploymentWorkbook:
     def render(self):
         s = self.session
         now = utcnow()
-        self.choice_entries = self.entries(CHOICES, s.choices, "choices")
+        standalone = s.plan["topology"] == "standalone"
+        # Until the admin observes the event, its actual time is unknown.
+        initial_event_time = "" if standalone else now.isoformat()
+
+        def notes(html):
+            return [w.HTML(html)] if standalone else []
+
+        choice_fields = CHOICES
+        if standalone:
+            choice_fields = tuple(
+                (
+                    replace(f, label="Authentication mode · Keycloak for new setup")
+                    if f.name == "auth_mode"
+                    else f
+                )
+                for f in CHOICES
+            )
+        self.choice_entries = self.entries(choice_fields, s.choices, "choices")
         choices = w.VBox(
             [
                 w.HTML(
                     standalone_guide.CHOICE_HELP
                     if s.plan["topology"] == "standalone"
                     else "<p>Record non-secret intended identities and qualified choices. IDs assigned during creation can be entered after the action; changing choices requires fresh verification.</p>"
+                ),
+                *notes(
+                    field_help.field_map(
+                        ((f.name, f.label) for f in choice_fields), field_help.CHOICES
+                    )
                 ),
                 *[x.view for x in self.choice_entries.values()],
                 self.button(
@@ -396,8 +420,8 @@ class DeploymentWorkbook:
             )
 
         self.receipt = self.text("Pre-action review ID")
-        self.start_time = self.text("Actual start", now.isoformat())
-        self.end_time = self.text("Actual end", now.isoformat())
+        self.start_time = self.text("Actual start", initial_event_time)
+        self.end_time = self.text("Actual end", initial_event_time)
         self.action_outcome = w.Dropdown(
             options=["completed", "failed", "partial", "uncertain"],
             description="Actual outcome",
@@ -426,6 +450,9 @@ class DeploymentWorkbook:
             [
                 self.action_select,
                 self.card,
+                *notes(
+                    "<p>In <b>Reviewer</b> enter the person authorizing this specific target/action. In <b>Review rationale</b> cite the current prerequisites and explain the proceed/hold decision. After capture, copy the returned ID into <b>Pre-action review ID</b> for this action.</p>"
+                ),
                 self.reviewer,
                 self.rationale,
                 self.button("Capture pre-action review", capture),
@@ -435,6 +462,7 @@ class DeploymentWorkbook:
                 self.receipt,
                 self.start_time,
                 self.end_time,
+                *notes(field_help.time_help("action") + field_help.ACTION_HELP),
                 self.action_outcome,
                 self.identity,
                 self.details,
@@ -468,7 +496,7 @@ class DeploymentWorkbook:
                 "Native action ID", action["id"] if action else "", "evidence"
             )
             self.observed_time = self.text(
-                "Actually observed at", now.isoformat(), "evidence"
+                "Actually observed at", initial_event_time, "evidence"
             )
             self.evidence_outcome = w.Dropdown(
                 options=OUTCOMES, description="Observed outcome"
@@ -501,13 +529,29 @@ class DeploymentWorkbook:
 
             self.evidence_box.children = (
                 *(
-                    [w.HTML(standalone_guide.deployment_check(s, key))]
+                    [
+                        w.HTML(standalone_guide.deployment_check(s, key)),
+                        w.HTML(
+                            field_help.field_map(
+                                (
+                                    (e.field.name, e.field.label)
+                                    for e in self.evidence_entries.values()
+                                ),
+                                field_help.DEPLOYMENT,
+                            )
+                        ),
+                    ]
                     if s.plan["topology"] == "standalone"
                     else []
                 ),
                 *[v.view for v in self.evidence_entries.values()],
                 self.evidence_action,
                 self.observed_time,
+                *notes(
+                    field_help.time_help("observed")
+                    + field_help.REVIEW_HELP
+                    + field_help.METHOD_HELP
+                ),
                 self.evidence_outcome,
                 self.evidence_reviewer,
                 self.evidence_rationale,
@@ -558,9 +602,11 @@ class DeploymentWorkbook:
             "Actual correction target", section="correction"
         )
         self.correction_start = self.text(
-            "Correction start", now.isoformat(), "correction"
+            "Correction start", initial_event_time, "correction"
         )
-        self.correction_end = self.text("Correction end", now.isoformat(), "correction")
+        self.correction_end = self.text(
+            "Correction end", initial_event_time, "correction"
+        )
         self.correction_outcome = w.Dropdown(
             options=["completed", "failed", "partial", "uncertain"],
             description="Correction outcome",
@@ -586,12 +632,14 @@ class DeploymentWorkbook:
         issues = w.VBox(
             [
                 self.issue_keys,
+                *notes(field_help.ISSUE_HELP),
                 *[v.view for v in self.issue_entries.values()],
                 self.button("Record issue", create_issue),
                 self.issue_id,
                 self.correction_target,
                 self.correction_start,
                 self.correction_end,
+                *notes(field_help.time_help("correction")),
                 self.correction_outcome,
                 self.correction_details,
                 self.button("Record correction attempt", correct),
@@ -613,6 +661,7 @@ class DeploymentWorkbook:
                 self.cycle_name,
                 self.cycle_start,
                 self.cycle_expiry,
+                *notes(field_help.time_help("cycle")),
                 self.button(
                     "Begin fresh observation cycle",
                     lambda: self.mutate(

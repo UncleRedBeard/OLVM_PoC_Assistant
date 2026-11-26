@@ -20,6 +20,7 @@ from poc_workbook import (
 )
 from readiness_catalog import CHECKS, SOURCES
 import standalone_guide
+import standalone_field_help as field_help
 from readiness_model import (
     KERNELS,
     ORIGINS,
@@ -105,6 +106,8 @@ class ReadinessWorkbook:
         self.cycle_name = input_field("Verification cycle name")
         self.cycle_start = input_field("Cycle start · ISO time with timezone")
         self.cycle_expiry = input_field("Cycle expiry · ISO time with timezone")
+        self.cycle_help = widgets.HTML()
+        self.observation_help = widgets.HTML()
         self.start_cycle = widgets.Button(
             description="Apply verification cycle", layout=widgets.Layout(width="220px")
         )
@@ -189,6 +192,7 @@ class ReadinessWorkbook:
                 self.cycle_name,
                 self.cycle_start,
                 self.cycle_expiry,
+                self.cycle_help,
                 self.start_cycle,
                 paragraph(
                     "<h3>Try the workflow with synthetic data</h3><p>Loads a complete practice plan and evidence for the chosen topology. Existing evidence is retained as history. Synthetic results always remain Practice only.</p>"
@@ -208,6 +212,7 @@ class ReadinessWorkbook:
                 self.evidence_controls,
                 self.origin,
                 self.observed_at,
+                self.observation_help,
                 self.outcome,
                 self.reviewer,
                 self.rationale,
@@ -292,8 +297,19 @@ class ReadinessWorkbook:
             plan = self.session.plan
             self.topology.value = plan["topology"]
             rows = []
+            standalone = plan["topology"] == "standalone"
+            self.cycle_help.layout.display = self.observation_help.layout.display = (
+                "" if standalone else "none"
+            )
+            self.cycle_help.value = field_help.time_help("cycle") if standalone else ""
+            self.observation_help.value = (
+                field_help.time_help("observed") + field_help.REVIEW_HELP
+                if standalone
+                else ""
+            )
             if plan["topology"] == "standalone":
                 rows.append(paragraph(standalone_guide.PLAN))
+                rows.append(paragraph(field_help.sample_sheet(utcnow())))
             self.node_fields = {}
             self.profile_fields = {}
             self.resource_fields = {}
@@ -559,7 +575,12 @@ class ReadinessWorkbook:
                 control.disabled = optional
                 control.observe(self._evidence_edited, names="value")
                 self.fields[name] = control
-            self.evidence_controls.children = tuple(self.fields.values())
+            rows = []
+            if self.session.plan["topology"] == "standalone":
+                rows.append(
+                    paragraph(field_help.readiness_map(key[:3], check["fields"]))
+                )
+            self.evidence_controls.children = (*rows, *self.fields.values())
             self.origin.value = obs["origin"] if obs else "synthetic"
             self.observed_at.value = obs["observed_at"] if obs else ""
             self.outcome.value = obs["outcome"] if obs else "BLOCKED"

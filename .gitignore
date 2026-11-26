@@ -118,4 +118,5 @@
 !/output/pdf/OLVM_PoC_Assistant_Team_Guide.pdf
 
 !/notebooks/standalone_guide.py
+!/notebooks/standalone_field_help.py
 !/tests/test_standalone_guide.py

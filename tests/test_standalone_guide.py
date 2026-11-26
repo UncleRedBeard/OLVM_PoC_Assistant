@@ -2,6 +2,8 @@
 
 import json
 import re
+import shutil
+import subprocess
 import sys
 import unittest
 from contextlib import ExitStack
@@ -15,6 +17,7 @@ from xml.etree import ElementTree
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "notebooks"))
 
+import standalone_field_help as field_help
 import standalone_guide as guide
 from deployment_practice import practice_choices, practice_values
 from preparation_model import fill_synthetic_stage, synthetic_preparation
@@ -23,6 +26,15 @@ from readiness_model import empty_plan
 
 START = datetime(2026, 11, 25, 10, tzinfo=timezone.utc)
 REVIEW = ("synthetic", "PASS", "Practice reviewer", "Synthetic observation")
+
+
+def command_texts(markup):
+    blocks = re.findall(r"<pre\b[^>]*>.*?</pre>", markup, re.DOTALL)
+    return [
+        "".join(code.itertext())
+        for block in blocks
+        for code in ElementTree.fromstring(block).findall("code")
+    ]
 
 
 class StandaloneGuideTests(unittest.TestCase):
@@ -39,7 +51,9 @@ class StandaloneGuideTests(unittest.TestCase):
             "deployment_ui",
             "deployment_records",
         )
-        # Resolve all import aliases before any module sees a patched clock.
+        # Load the notebook's downstream tabs before patching clocks. Otherwise
+        # their from-imports can retain this test's clock after cleanup.
+        import_module("host_maintenance_ui")
         for module in [import_module(name) for name in modules]:
             stack.enter_context(patch.object(module, "utcnow", lambda: self.at))
         self.fixture = synthetic_preparation("standalone", START)
@@ -186,6 +200,8 @@ class StandaloneGuideTests(unittest.TestCase):
             # original P03 run under the current preparation review.
             b.check.value = pre
             b.entries["receipt_id"].control.value = b.session.observations[pre]["id"]
+            self.assertEqual(b.metadata["observed_at"].value(), "")
+            b.metadata["observed_at"].control.value = self.at.isoformat()
             b.record.click()
             self.assertEqual(b.session.result(pre)[0], "PASS", b.message.value)
             b.check.value = software
@@ -317,6 +333,174 @@ class StandaloneGuideTests(unittest.TestCase):
         )
         self.assertFalse(any("|P04|" in k for k in b.session.observations))
 
+    def test_rendered_build_sheet_manual_r01_and_output_mapping(self):
+        a = self.main_workbook().a
+        a.topology.value = "standalone"
+        sheet = next(
+            w.value
+            for w in a.plan_controls.children
+            if "sample build sheet" in getattr(w, "value", "")
+        )
+        tables = ElementTree.fromstring(sheet).findall(".//table/tbody")
+
+        def rows(body):
+            return [tuple(cell.text for cell in row.findall("td")) for row in body]
+
+        self.assertEqual(a.session.observations, {})
+        self.assertFalse(a._dirty or a._cycle_dirty)
+        for role, inventory, fqdn, ip in rows(tables[0]):
+            fields = a.node_fields[role]
+            self.assertEqual(fields["fqdn"].value, "")
+            self.assertEqual(fields["inventory_id"].value, "")
+            self.assertEqual(fields["os_major"].value, "unknown")
+            self.assertEqual(
+                ip,
+                {
+                    "engine": "192.0.2.10",
+                    "host01": "192.0.2.11",
+                    "host02": "192.0.2.12",
+                }[role],
+            )
+            fields["inventory_id"].value = inventory
+            fields["fqdn"].value = fqdn
+            fields["os_major"].value = "8"
+            fields["kernel"].value = "UEK R7"
+        profile = dict(rows(tables[1]))
+        for field in a.profile_fields.values():
+            field.value = profile[field.description]
+        storage = a.resource_fields["vm-data"]
+        storage["identity"].value = profile["vm-data · Prepared resource identity"]
+        storage["protocol"].value = profile["Storage protocol"]
+        self.assertEqual(storage["target"].value, "")
+        a.apply_plan.click()
+        cycle = dict(rows(tables[2]))
+        for control in (a.cycle_name, a.cycle_start, a.cycle_expiry):
+            control.value = cycle[control.description]
+        a.start_cycle.click()
+        self.assertLess(datetime.fromisoformat(a.cycle_start.value), self.at)
+        self.assertGreater(datetime.fromisoformat(a.cycle_expiry.value), self.at)
+        self.assertIn(
+            START.date().isoformat(), a.session.plan["profile"]["qualification"]
+        )
+        self.assertEqual(a.session.observations, {})
+        a.group.value = CHECKS["R01"]["group"]
+        a.check.value = "R01|plan|"
+        supplied = dict(rows(tables[3]))
+        a.origin.value = supplied[a.origin.description].split()[0]
+        a.fields["inventory_confirmed"].value = "yes"
+        a.observed_at.value = self.at.isoformat()
+        a.outcome.value = supplied[a.outcome.description]
+        a.reviewer.value = supplied[a.reviewer.description]
+        a.rationale.value = supplied[a.rationale.description]
+        a.submit.click()
+        self.assertEqual(a.session.result(a.check.value)[0], "PASS", a.message.value)
+        self.assertEqual(
+            a.session.summary()["state"], "Practice only — readiness not established"
+        )
+        self.assertEqual(set(a.session.observations), {"R01|plan|"})
+        # Enter literal output next, including a conflict, using the real controls.
+        a.group.value = CHECKS["R05"]["group"]
+        a.check.value = "R05|host01|"
+        for key, value in dict(
+            distro="ol", os_version="8.10", architecture="x86_64", kernel="UEK R7"
+        ).items():
+            a.fields[key].value = value
+        a.observed_at.value = self.at.isoformat()
+        a.outcome.value, a.reviewer.value, a.rationale.value = REVIEW[1:]
+        a.submit.click()
+        self.assertEqual(a.session.result(a.check.value)[0], "PASS")
+        a.fields["os_version"].value = "9.6"
+        a.submit.click()
+        self.assertNotEqual(a.session.result(a.check.value)[0], "PASS")
+
+    def test_rendered_field_maps_and_adjacent_timestamp_sources(self):
+        book = self.main_workbook()
+        a, b, d = book.a, book.b, book.d
+        self.apply_plan(a)
+
+        def next_to(container, control, label):
+            following = container.children[container.children.index(control) + 1]
+            self.assertIn(label, following.value)
+            self.assertIn('<code class="language-bash"', following.value)
+
+        next_to(a.tabs.children[0], a.cycle_expiry, "agreed observation window")
+        next_to(a.tabs.children[1], a.observed_at, "actual observation time")
+        for key in a.session.bindings():
+            code = key[:3]
+            a.group.value = CHECKS[code]["group"]
+            a.check.value = key
+            markup = a.evidence_controls.children[0].value
+            shown = [
+                td.text for td in ElementTree.fromstring(markup).findall(".//tr/td[1]")
+            ]
+            self.assertEqual(shown, [label for _, label, _ in CHECKS[code]["fields"]])
+        b.topology.value = "standalone"
+        b.load_sample()
+        for check in ("P01", "P03"):
+            b.check.value = next(
+                key for key in b.session.required() if "|" + check + "|" in key
+            )
+            for key, entry in b.entries.items():
+                if entry.field.kind == "time":
+                    next_to(b.fields_box, entry.view, field_help.TIME_GUIDES[key][0])
+        for name, note in b.standalone_notes.items():
+            self.assertIn(field_help.TIME_GUIDES[name][0], note.value)
+        self.assertIn("source", b.profile_box.children[1].value)
+        d.load_practice()
+        groups = d.forms.children[0].children
+        next_to(groups[1], d.end_time, "actual action start and end")
+        next_to(groups[3], d.correction_end, "actual correction start and end")
+        next_to(groups[4], d.cycle_expiry, "agreed observation window")
+        for key in d.evidence_key.options:
+            d.evidence_key.value = key
+            next_to(d.evidence_box, d.observed_time, "actual observation time")
+            self.assertEqual(d.observed_time.value, "")
+            labels = [
+                td.text
+                for td in ElementTree.fromstring(
+                    d.evidence_box.children[1].value
+                ).findall(".//tr/td[1]")
+            ]
+            self.assertEqual(
+                labels, [e.field.label for e in d.evidence_entries.values()]
+            )
+        self.assertEqual([d.start_time.value, d.end_time.value], ["", ""])
+        a.topology.value = "she"
+        self.assertFalse(a.cycle_help.value or a.observation_help.value)
+        self.assertFalse(
+            any(
+                "sample build sheet" in getattr(w, "value", "")
+                for w in a.plan_controls.children
+            )
+        )
+
+    def test_workstation_ssh_and_time_examples_in_local_shells(self):
+        a = self.main_workbook().a
+        self.apply_plan(a)
+        a.group.value = CHECKS["R03"]["group"]
+        shells = [shutil.which("bash"), shutil.which("zsh")]
+        for role in ("engine", "host01", "host02"):
+            a.check.value = "R03|" + role + "|"
+            fqdn = role + ".example.test"
+            blocks = command_texts(a.guidance.value)
+            self.assertEqual(blocks[0], "ssh -l YOUR_LOGIN " + fqdn)
+            self.assertEqual(blocks[1].splitlines()[0], "hostname -f")
+            # A shell function intercepts ssh. No real client or network is used.
+            script = 'ssh() { printf "%s\\n" "$@"; }\n' + blocks[0].replace(
+                "YOUR_LOGIN", "practice-admin"
+            )
+            for shell in filter(None, shells):
+                with self.subTest(shell=shell, role=role):
+                    args = subprocess.check_output([shell, "-c", script], text=True)
+                    self.assertEqual(args.splitlines(), ["-l", "practice-admin", fqdn])
+                    utc = subprocess.check_output(
+                        [shell, "-c", command_texts(a.observation_help.value)[0]],
+                        text=True,
+                    ).strip()
+                    self.assertEqual(
+                        datetime.fromisoformat(utc).utcoffset(), timedelta(0)
+                    )
+
     def test_rendered_targets_and_qualification_stops(self):
         a = self.main_workbook().a
         self.apply_plan(a)
@@ -347,19 +531,170 @@ class StandaloneGuideTests(unittest.TestCase):
         self.assertIn("S04", text)
         self.assertNotIn("sudo dnf install", text)
 
+    def test_receipt_picker_requires_new_review_time_and_preserves_original(self):
+        b = self.main_workbook().b
+        b.topology.value = "standalone"
+        b.load_sample()
+        key = next(k for k in b.session.required() if "|P03|" in k)
+        b.check.value = key
+        original = deepcopy(b.session.observations[key])
+        original_time = original["observed_at"]
+        self.at += timedelta(minutes=6)
+        b.entries["receipt_id"].control.value = original["id"]
+        time_field = b.metadata["observed_at"].control
+        self.assertEqual(time_field.value, "")
+        self.assertEqual(
+            b.entries["run_start"].value(), original["values"]["run_start"]
+        )
+        self.assertEqual(b.entries["run_end"].value(), original["values"]["run_end"])
+        count = len(b.session.history)
+        b.record.click()
+        self.assertEqual(b.session.observations[key], original)
+        self.assertEqual(len(b.session.history), count)
+        self.assertIn("observation time", b.message.value)
+        b.metadata["observed_at"].control.value = self.at.isoformat()
+        b.entries["reconciliation"].control.value = (
+            "Rechecked package and boot receipts now."
+        )
+        b.record.click()
+        reviewed = b.session.observations[key]
+        self.assertEqual(b.session.result(key)[0], "PASS", b.message.value)
+        self.assertEqual(reviewed["observed_at"], self.at.isoformat())
+        self.assertEqual(reviewed["values"]["receipt_id"], original["id"])
+        for name in (
+            "run_start",
+            "run_end",
+            "tool",
+            "invocation",
+            "findings",
+            "exit_status",
+        ):
+            self.assertEqual(reviewed["values"][name], original["values"][name])
+        self.assertIn(original, b.session.history)
+        self.assertEqual(b.metadata["observed_at"].value(), "")
+        b.record.click()
+        self.assertEqual(b.session.observations[key]["id"], reviewed["id"])
+        # An original observation from within this window can still be entered late.
+        b.entries["receipt_id"].control.value = ""
+        b.metadata["observed_at"].control.value = original_time
+        b.record.click()
+        late = b.session.observations[key]
+        self.assertNotEqual(late["id"], reviewed["id"], b.message.value)
+        self.assertEqual(late["values"]["receipt_id"], "")
+        self.assertEqual(late["observed_at"], original_time)
+
+    def test_dnf_transaction_and_installed_package_field_examples(self):
+        self.at = START.replace(hour=14, minute=4)
+        b = self.main_workbook().b
+        b.topology.value = "standalone"
+        b.load_sample()
+        b.profile_entries["packages"].rows[0]["architecture"].value = "noarch"
+        b.profile_entries["packages"].rows[0]["source"].value = "ol8_ovirt45"
+        b.profile_entries["repositories"].control.value = "ol8_ovirt45"
+        b.apply_profile.click()
+        b.practice_fill.click()
+        key = next(k for k in b.session.required() if "|P01|" in k)
+        b.check.value = key
+        panel = b.fields_box.children[0].value
+        self.assertIn("Install ovirt-engine-4.5.5-1.71.noarch @ol8_ovirt45", panel)
+        b.entries["repositories"].control.value = "ol8_ovirt45"
+        row = b.entries["packages"].rows[0]
+        row["source"].value = "@ol8_ovirt45"
+        b.record.click()
+        self.assertIn("identity/origin", b.session.result(key)[1])
+        row = b.entries["packages"].rows[0]
+        for k, v in zip(
+            ("name", "epoch", "version", "release", "architecture", "source"),
+            ("ovirt-engine", "0", "4.5.5", "1.71", "noarch", "ol8_ovirt45"),
+        ):
+            row[k].value = v
+        for key_name, clock in (
+            ("installed_at", "14:03:12"),
+            ("kernel_prepared_at", "13:42:10"),
+        ):
+            widgets = b.fields_box.children
+            help_html = widgets[widgets.index(b.entries[key_name].view) + 1].value
+            self.assertIn("LC_ALL=C TZ=UTC", help_html)
+            self.assertRegex(
+                help_html,
+                r"End time\s+: Wed Nov 25 \d\d:\d\d:\d\d 2026 \(\d+ seconds\)",
+            )
+            answer = f"2026-11-25T{clock}+00:00"
+            self.assertIn(answer, help_html)
+            b.entries[key_name].control.value = answer
+        b.record.click()
+        self.assertEqual(b.session.result(key)[0], "PASS", b.session.result(key))
+
+    def test_intended_keycloak_and_independent_observed_authentication(self):
+        d = self.main_workbook().d
+        d.load_practice()
+
+        def intended_help():
+            return d.forms.children[0].children[0].children[1].value
+
+        self.assertIn("requires Keycloak", intended_help())
+        field_label = d.choice_entries["auth_mode"].control.description
+        self.assertEqual(field_label, "Authentication mode · Keycloak for new setup")
+        self.assertIn(field_label, intended_help())
+        choices = dict(d.session.choices, auth_mode="legacy AAA")
+        self.set_choices(d, choices)
+        self.assertTrue(
+            any(
+                "Keycloak" in gap
+                for gap in d.session.gate("standalone-setup", "engine")
+            )
+        )
+        self.set_choices(d, dict(choices, auth_mode="Keycloak"))
+        action_id = self.action(d, "standalone-setup", "engine")
+        d.evidence_key.value = "E01|engine"
+        self.assertIn("legacy AAA", d.evidence_box.children[1].value)
+        self.assertNotEqual(
+            self.observe(d, "E01|engine", action_id, auth_mode="legacy AAA"), "PASS"
+        )
+        self.assertEqual(
+            d.session.observations["E01|engine"]["values"]["auth_mode"], "legacy AAA"
+        )
+
+    def test_nfs_export_permissions_are_verified_per_selected_host(self):
+        a = self.main_workbook().a
+        self.apply_plan(a)
+        resource = a.resource_fields["vm-data"]
+        resource["identity"].value = "nfs01.example.test:/exports/olvm-vm-data"
+        a.apply_plan.click()
+        a.group.value = CHECKS["R18"]["group"]
+        a.check.value = "R18|host01|vm-data"
+        card = a.guidance.value
+        self.assertIn("getfacl -n", card)
+        self.assertIn("uid=36 gid=36 mode=770", card)
+        text = "host01 192.0.2.11, /exports/olvm-vm-data rw, root_squash, UID/GID 36:36, mode 770, owner rwx, parent traversal confirmed"
+        for k, v in dict(
+            access_policy=text, permissions_ok="yes", exclusive="yes"
+        ).items():
+            a.fields[k].value = v
+        a.observed_at.value = self.at.isoformat()
+        a.outcome.value, a.reviewer.value, a.rationale.value = REVIEW[1:]
+        a.submit.click()
+        self.assertEqual(a.session.result(a.check.value)[0], "PASS", a.message.value)
+        self.assertNotEqual(a.session.result("R18|host02|vm-data")[0], "PASS")
+        a.fields["permissions_ok"].value = "unknown"
+        a.submit.click()
+        self.assertEqual(a.session.result(a.check.value)[0], "BLOCKED")
+        a.fields["permissions_ok"].value = "no"
+        a.submit.click()
+        self.assertEqual(a.session.result(a.check.value)[0], "FAIL")
+        for protocol in ("iSCSI", "FC"):
+            plan = deepcopy(a.session.plan)
+            plan["resources"][0]["protocol"] = protocol
+            plan["resources"][0]["target"] = (
+                "iqn.2026-11.test.example:storage" if protocol == "iSCSI" else ""
+            )
+            self.assertNotIn("getfacl", guide.readiness(plan, "R18|host01|vm-data"))
+
     def test_network_check_displays_copyable_command_blocks(self):
         a = self.main_workbook().a
         self.apply_plan(a)
         a.group.value = CHECKS["R12"]["group"]
         a.check.value = "R12|host01|"
-
-        def command_texts(markup):
-            blocks = re.findall(r"<pre\b[^>]*>.*?</pre>", markup, re.DOTALL)
-            return [
-                "".join(code.itertext())
-                for block in blocks
-                for code in ElementTree.fromstring(block).findall("code")
-            ]
 
         blocks = command_texts(a.guidance.value)
         self.assertIn("hostname -f\ndate --iso-8601=seconds", blocks)
@@ -369,7 +704,34 @@ class StandaloneGuideTests(unittest.TestCase):
             "sudo firewall-cmd --list-all-zones",
             network_commands,
         )
-        self.assertIn('nc -vz -w 3 "$addr" "$port"', network_commands.splitlines())
+        probe = next(block for block in blocks if "nc -vz" in block)
+        self.assertNotIn("nc -vz", network_commands)
+        self.assertIn('nc -vz -w 3 "$addr" "$port"', probe.splitlines())
+        self.assertLess(
+            a.guidance.value.index("TCP listener only"),
+            a.guidance.value.index("nc -vz"),
+        )
+        for literal in (
+            "dev enp1s0 src 192.0.2.11",
+            "Connected to 192.0.2.20:2049",
+            "R09",
+            "R10",
+        ):
+            self.assertIn(literal, a.guidance.value)
+        a.fields["endpoints"].value = (
+            "host01 192.0.2.11/enp1s0 → 192.0.2.20 TCP/2049, connected; other required services unresolved"
+        )
+        a.fields["rules_ok"].value = "yes"
+        a.observed_at.value = self.at.isoformat()
+        a.outcome.value, a.reviewer.value, a.rationale.value = REVIEW[1:]
+        a.submit.click()
+        self.assertEqual(a.session.result(a.check.value)[0], "BLOCKED")
+        a.fields["endpoints"].value = (
+            "host01 192.0.2.11/enp1s0 → 192.0.2.20 TCP/2049, connection refused"
+        )
+        a.fields["access_ok"].value = "no"
+        a.submit.click()
+        self.assertEqual(a.session.result(a.check.value)[0], "FAIL")
         example = "printf '%s\\n' '<address> & port'"
         self.assertEqual(command_texts(guide.commands(example)), [example])
 

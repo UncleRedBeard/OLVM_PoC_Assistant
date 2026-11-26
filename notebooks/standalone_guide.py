@@ -122,10 +122,10 @@ READINESS = {
     ),
     "R12": (
         "ip route show\nsudo firewall-cmd --get-active-zones\nsudo firewall-cmd --list-all-zones",
-        "Use the site's approved endpoint list and Oracle firewall table. For each due source/destination/service confirm route, rule/zone and an authorized connection from the required viewpoint. Capture the actual tuples and results in Endpoints. Run the TCP probe only for an approved listening TCP service. For DNS use the actual R09 forward/reverse answers, for NTP use R10 synchronization, and for content use R15 repository metadata/package results. Record each service and protocol independently. A TCP connection cannot establish UDP reachability or application success. Verify upstream ACLs with the network owner. A future Manager service before setup is a documented later check; record current policy separately.",
+        "Record each due endpoint from the site's approved list and Oracle firewall table. Match the route, zone and upstream ACL with the network owner. For content include the R15 repository metadata/package result. Record future services separately for later verification.",
     ),
     "R13": (
-        "fips-mode-setup --check\ngetenforce\nsysctl net.ipv6.conf.all.disable_ipv6 net.ipv6.conf.default.disable_ipv6",
+        "fips-mode-setup --check\ngetenforce\nsudo firewall-cmd --get-active-zones\nsudo firewall-cmd --list-all-zones\nsysctl net.ipv6.conf.all.disable_ipv6 net.ipv6.conf.default.disable_ipv6",
         "Record observed FIPS and the approved security profile; compare SELinux/firewall/crypto configuration with policy. On the Manager check the effective management interface's IPv6 disable flag too (0 = enabled). The IPv6 field is optional on a KVM host. Escalate an affected OL9 FIPS Manager or conflicting settings before any changes.",
     ),
     "R14": (
@@ -156,7 +156,7 @@ READINESS = {
 
 PROTOCOL = {
     "NFS": (
-        "ip -br address\nip route show",
+        "ip -br address\nip route show\nread -r -p 'Reserved NFS server IP: ' server_ip\nip route get \"$server_ip\"",
         "On the NFS server have the owner inspect the exact export, allowed client subnets, NFS version, access options and usable space for that export. Match both client source addresses/routes. A listed export does not prove a managed mount.",
     ),
     "iSCSI": (
@@ -168,6 +168,41 @@ PROTOCOL = {
         "Compare each HBA WWPN and port state with switch zones, array masking and the intended LUN WWID. Ask the owner to confirm each path and allocation. Never identify a LUN by its device name or capacity alone.",
     ),
 }
+
+
+TCP_CHECK = (
+    "<p><b>TCP listener only</b> · On the required source node use the next block only for a site-approved, currently listening TCP destination. "
+    "For DNS use the R09 A/AAAA and PTR answers from the required resolver and record the transport actually observed. A fallback to TCP leaves UDP success unconfirmed. "
+    "For NTP use the R10 selected source and synchronized tracking from this node. Skip the TCP block for UDP.</p>"
+    + commands(
+        "read -r -p 'Approved TCP destination IP: ' addr\n"
+        "read -r -p 'Approved listening TCP port: ' port\n"
+        'nc -vz -w 3 "$addr" "$port"'
+    )
+    + "<p><b>Synthetic host01 example</b> · Route output <samp>192.0.2.20 dev enp1s0 src 192.0.2.11</samp>. "
+    "TCP output <samp>Ncat: Connected to 192.0.2.20:2049.</samp> In the endpoint field enter "
+    "<samp>host01 192.0.2.11/enp1s0 → 192.0.2.20 TCP/2049, connected</samp>. "
+    "This verifies one TCP connection. Record a refusal or timeout against that flow. A service you have yet to test stays unknown.</p>"
+)
+
+NFS_PERMISSIONS = (
+    "<p><b>NFS server · storage owner</b> · Match this host’s client address and the approved export. "
+    "Enter its absolute local directory path from the export list. Inspect access ACLs and numeric identities "
+    "on that directory. For an appliance use its export policy, effective security/ACL and identity-mapping views.</p>"
+    + commands(
+        "read -r -p 'Local export directory: ' export_dir\n"
+        "sudo stat -Lc 'uid=%u gid=%g mode=%a path=%n' -- \"$export_dir\"\n"
+        'sudo getfacl -n -p -- "$export_dir"'
+    )
+    + "<p><b>Synthetic host01 example</b> · The export allows <samp>192.0.2.11(rw,root_squash,no_all_squash)</samp>. "
+    "The directory shows <samp>uid=36 gid=36 mode=770 path=/exports/olvm-vm-data</samp> "
+    "and <samp>user::rwx, group::rwx, other::---</samp>. "
+    "In <b>Protocol access/ownership policy</b> enter the client, export path, export options, effective VDSM UID 36 / KVM GID 36, mode and applicable ACL rights. "
+    "Have the owner confirm traversal on required parent directories. With AUTH_SYS, root_squash maps root, while all_squash also maps UID/GID 36 to anonymous IDs. "
+    "For all_squash verify anonuid/anongid and their effective rights. Account for ACL masks, named principals and the site's actual security flavor. "
+    "Choose Yes for <b>Prepared protocol permissions</b> when the mapped identity has the required access under the actual policy. "
+    "Choose No for a verified denial or Unknown when policy, mapping or permissions are missing. Verify exclusive use separately and repeat for host02.</p>"
+)
 
 
 def readiness(plan, key):
@@ -185,10 +220,12 @@ def readiness(plan, key):
     if code == "R03":
         name = target_name(plan, role)
         location = (
-            "<p><b>Administrator workstation</b> · For SSH access, use the approved account and compare the server's host-key fingerprint with the site's trusted record before accepting a new key. A changed key requires investigation.</p>"
-            + commands(
-                f"read -r -p 'Approved SSH login name: ' login\nssh -l \"$login\" {name}"
-            )
+            "<p><b>Administrator workstation · macOS Terminal or a Bash shell</b>. "
+            "Replace YOUR_LOGIN with your approved SSH account. The last argument is the selected node’s planned FQDN. "
+            "Compare the host-key type and fingerprint with the independent record from your infrastructure owner "
+            "before accepting a first connection. Stop if the key changed or you cannot verify it.</p>"
+            + commands(f"ssh -l YOUR_LOGIN {name}")
+            + f"<p>After login, run the next block in the remote shell. The first output line must be <samp>{escape(name)}</samp>. Stop on a mismatch.</p>"
             + location
         )
     if code == "R09":
@@ -197,7 +234,8 @@ def readiness(plan, key):
     if code == "R07":
         cmd += "\nread -r -p 'Active interface name: ' nic\nethtool \"$nic\""
     if code == "R12":
-        cmd += '\nread -r -p \'Approved destination IP: \' addr\nip route get "$addr"\nread -r -p \'Approved listening TCP port: \' port\nnc -vz -w 3 "$addr" "$port"'
+        location += "<p>On the selected source node, use the site endpoint list to identify the approved destination IP, service and protocol. Inspect the route and local rules for that flow.</p>"
+        cmd += "\nread -r -p 'Approved destination IP: ' addr\nip route get \"$addr\""
     if code == "R13" and role == "engine":
         cmd += "\nread -r -p 'Manager interface name: ' nic\ncat \"/proc/sys/net/ipv6/conf/$nic/disable_ipv6\""
     if code == "R15":
@@ -223,9 +261,12 @@ def readiness(plan, key):
                 "<p>On the Linux NFS server, ask the storage owner to list the exports.</p>"
                 + commands("sudo exportfs -v")
             )
+            if code == "R18":
+                owner_check += NFS_PERMISSIONS
     return (
         location
         + (commands(cmd) if cmd else "")
+        + (TCP_CHECK if code == "R12" else "")
         + owner_check
         + "<p><b>What to capture</b> · "
         + escape(capture)
