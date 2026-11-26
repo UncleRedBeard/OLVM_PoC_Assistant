@@ -182,6 +182,11 @@ class Assessment:
                         for q in self.plan["guest"]["dns_questions"]
                         if q["name"].rstrip(".").lower()
                         == endpoint["destination"].rstrip(".").lower()
+                        and (
+                            not self.current_rules
+                            or q["type"]
+                            == ("A" if endpoint["family"] == "ipv4" else "AAAA")
+                        )
                     ]
                     dns = [
                         d
@@ -192,7 +197,18 @@ class Assessment:
                         and any(q["id"] == d["values"]["question_id"] for q in names)
                     ]
                     if not dns or not any(
-                        self.assess(d, now, trail)[0] == "PASS" for d in dns
+                        self.assess(d, now, trail)[0] == "PASS"
+                        and (
+                            not self.current_rules
+                            or any(
+                                ipaddress.ip_address(answer)
+                                in ipaddress.ip_network(
+                                    row["values"]["route"]["destination"], strict=False
+                                )
+                                for answer in d["values"]["answers"]
+                            )
+                        )
+                        for d in dns
                     ):
                         return (
                             "UNQUALIFIED",
@@ -360,7 +376,8 @@ class Assessment:
             )
         return False
 
-    def compare(self, row):
+    def compare(self, row, *, standalone_rules=False):
+        """Migration and maintenance projections retain their original comparisons."""
         p = self.plan
         b = self.binding
         v = row["values"]
@@ -553,33 +570,33 @@ class Assessment:
             n = net["values"] if net else {}
             locals = {str(ipaddress.ip_interface(x).ip) for x in n.get("addresses", [])}
             try:
-                dest = ipaddress.ip_address(v["destination"])
-                remote = (
-                    not (dest.is_loopback or dest.is_link_local or dest.is_unspecified)
-                    and str(dest) not in locals
-                )
+                destinations = [ipaddress.ip_address(v["destination"])]
+                numeric = True
             except ValueError:
-                questions = [
-                    q
-                    for q in g["dns_questions"]
-                    if q["name"].rstrip(".").lower()
+                numeric = False
+                destinations = [
+                    ipaddress.ip_address(answer)
+                    for question in g["dns_questions"]
+                    if question["name"].rstrip(".").lower()
                     == v["destination"].rstrip(".").lower()
-                ]
-                resolved = [
-                    ipaddress.ip_address(x)
-                    for q in questions
-                    for x in q["expected_answers"]
-                ]
-                remote = (
-                    bool(resolved)
-                    and ep is not None
-                    and all(
-                        x.version == (4 if ep["family"] == "ipv4" else 6)
-                        and not (x.is_loopback or x.is_link_local or x.is_unspecified)
-                        and str(x) not in locals
-                        for x in resolved
+                    and ep
+                    and (
+                        not standalone_rules
+                        or question["type"]
+                        == ("A" if ep["family"] == "ipv4" else "AAAA")
                     )
+                    for answer in question["expected_answers"]
+                ]
+            remote = bool(destinations) and all(
+                ep is not None
+                and (
+                    (numeric and not standalone_rules)
+                    or dest.version == (4 if ep["family"] == "ipv4" else 6)
                 )
+                and not (dest.is_loopback or dest.is_link_local or dest.is_unspecified)
+                and str(dest) not in locals
+                for dest in destinations
+            )
             checks = [
                 ep is not None,
                 ep is not None
@@ -589,6 +606,12 @@ class Assessment:
                 ep is not None
                 and all(v[k] == ep[k] for k in ("destination", "method", "port")),
                 remote,
+                not standalone_rules
+                or any(
+                    dest
+                    in ipaddress.ip_network(v["route"]["destination"], strict=False)
+                    for dest in destinations
+                ),
                 v["source_address"] in locals,
                 not ipaddress.ip_address(v["source_address"]).is_link_local,
                 v["interface"] == n.get("interface"),
@@ -601,7 +624,7 @@ class Assessment:
                 (
                     1 <= v["attempts"] <= 3 and v["successes"] == v["attempts"]
                     if v["method"] == "icmp"
-                    else True
+                    else not standalone_rules or 0 < v["successes"] <= v["attempts"]
                 ),
             ]
         return all(checks), (

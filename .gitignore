@@ -122,3 +122,5 @@
 !/notebooks/standalone_storage_network_guide.py
 !/tests/test_standalone_guide.py
 !/tests/test_standalone_storage_network_guide.py
+!/notebooks/standalone_template_vm_guide.py
+!/tests/test_standalone_template_vm_guide.py

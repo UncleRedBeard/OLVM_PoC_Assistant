@@ -11,6 +11,7 @@ from preparation_model import require
 from readiness_model import stamp
 
 RULESET = "olvm-template-vm-2026-11-20.1"
+STANDALONE_RULESET = "olvm-template-vm-standalone-2"
 SOURCES = "oracle-2026-11-20-template-vm-1"
 ORIGINS = ("administrator-supplied", "synthetic")
 CHECKS = tuple(f"TV{i:02}" for i in range(1, 11))
@@ -781,7 +782,16 @@ def validate_binding(binding, context):
 
 def validate_payload(kind, payload):
     require(kind in PAYLOADS, "Unknown event kind.")
-    validate(payload, PAYLOADS[kind])
+    schema = PAYLOADS[kind]
+    if kind == "observe" and "obligation_id" in payload:
+        require(
+            payload.get("check") in ("TV09", "TV10")
+            and payload.get("values") is None
+            and payload.get("outcome") == "unavailable",
+            "Unexpected observation obligation.",
+        )
+        schema = dict(schema, obligation_id=ID)
+    validate(payload, schema)
     if kind == "plan":
         validate_plan(payload["plan"])
     if kind in ("action", "review"):

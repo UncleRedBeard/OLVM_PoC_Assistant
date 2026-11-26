@@ -150,7 +150,7 @@ def validate_payload(data, now=None):
         )
         require(isinstance(ext["events"], list), "Invalid events.")
         owner_inventory(data)
-        seed = validate_seed(data["base"], created)
+        seed = validate_seed(data["base"], created, historical=True)
         s = LiveMigrationSession._empty(seed, created, data["record_id"])
         s._data["base"] = deepcopy(data["base"])
         s._data["live_migration"]["sources"] = list(ext["sources"])

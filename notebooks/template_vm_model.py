@@ -5,23 +5,40 @@ from preparation_model import identifier, require
 from readiness_model import utcnow, stamp
 from storage_network_model import all_origins
 from storage_network_records import validate_payload as validate_storage
-from template_vm_catalog import RULESET, SOURCES, ORIGINS, GENERATIONS, PENDING
+from template_vm_catalog import (
+    RULESET,
+    STANDALONE_RULESET,
+    SOURCES,
+    ORIGINS,
+    GENERATIONS,
+    PENDING,
+)
 
 from template_vm_operations import Operations
 from template_vm_assessment import Assessment
 
 
 class TemplateVMSession(Operations, Assessment):
+    def compare(self, row):
+        return super().compare(row, standalone_rules=self.current_rules)
+
     @classmethod
-    def _empty(cls, storage, now, owner=None):
+    def _empty(cls, storage, now, owner=None, ruleset=None):
         s = cls()
+        if ruleset is None:
+            ruleset = (
+                STANDALONE_RULESET
+                if storage.base.plan["topology"] == "standalone"
+                else RULESET
+            )
+        s.current_rules = ruleset == STANDALONE_RULESET
         s.owner = owner or identifier()
         s._data = dict(
             schema=6,
             record_id=s.owner,
             created_at=now.isoformat(),
             base=storage.to_dict(),
-            template_vm=dict(ruleset=RULESET, sources=SOURCES, events=[]),
+            template_vm=dict(ruleset=ruleset, sources=SOURCES, events=[]),
         )
         s.base = deepcopy(storage)
         s.events = {}
@@ -148,6 +165,21 @@ class TemplateVMSession(Operations, Assessment):
             she_domain_id=d.choices.get("domain_id") if she else None,
         )
 
+    def apply_current_rules(self):
+        """Reassess a legacy standalone journal without changing its original events."""
+        if self.current_rules or self.base.base.plan["topology"] != "standalone":
+            return
+        self.current_rules = True
+        self._assessment_cache = {}
+        for row in self.events.values():
+            if row["kind"] != "observe" or row["check"] != "TV10":
+                continue
+            operation = self.failed_probe_operation(row)
+            if operation:
+                failures = self.probe_failures.setdefault(operation, [])
+                if row["id"] not in failures:
+                    failures.append(row["id"])
+
     def append(self, kind, payload, origin, now=None):
         from template_vm_records import check_bounds, owner_inventory
 
@@ -161,6 +193,12 @@ class TemplateVMSession(Operations, Assessment):
             payload=deepcopy(payload),
         )
         candidate = deepcopy(self)
+        candidate.apply_current_rules()
+        journal = candidate._data["template_vm"]
+        if candidate.current_rules and journal["ruleset"] == RULESET:
+            journal["ruleset"] = STANDALONE_RULESET
+            if self.events:
+                journal["legacy_events"] = len(self.events)
         candidate._apply(event)
         candidate._data["template_vm"]["events"].append(event)
         check_bounds(candidate._data)
@@ -317,7 +355,7 @@ class TemplateVMSession(Operations, Assessment):
             sequence=event["sequence"],
             kind=kind,
             at=event["at"],
-            origin=event["origin"]
+            origin=event["origin"],
         )
         if kind == "plan":
             require(
@@ -514,6 +552,15 @@ class TemplateVMSession(Operations, Assessment):
             if r["check"] == check
             and (obligation is None or self.obligation(r) == obligation)
         ]
+        if self.current_rules and obligation and check in ("TV09", "TV10"):
+            # Old unscoped unavailable rows cannot identify which planned peer was
+            # checked. Keep each applicable peer due until it has a newer reading.
+            unknown = self.observations.get((check, ""))
+            if unknown and unknown["values"] is None:
+                plan = self.resolve_ref(unknown["plan_ref"], ("plan",))["plan"]
+                group = "dns_questions" if check == "TV09" else "endpoints"
+                if any(item["id"] == obligation for item in plan["guest"][group]):
+                    rows.append(unknown)
         return (
             max(rows, key=lambda r: (stamp(r["observed_at"]), r["sequence"]))
             if rows
@@ -523,7 +570,9 @@ class TemplateVMSession(Operations, Assessment):
     @staticmethod
     def obligation(row):
         values = row.get("values") or {}
-        return values.get("question_id", values.get("endpoint_id", ""))
+        return row.get(
+            "obligation_id", values.get("question_id", values.get("endpoint_id", ""))
+        )
 
     def _apply_observation(self, e, at):
         from template_vm_catalog import CHECKS, integer, POS
@@ -578,6 +627,16 @@ class TemplateVMSession(Operations, Assessment):
                 )
                 for value in c[key].values():
                     validator(value)
+        if e["check"] in ("TV09", "TV10") and e["values"] is None:
+            if self.current_rules:
+                plan = self.resolve_ref(e["plan_ref"], ("plan",))["plan"]
+                group = "dns_questions" if e["check"] == "TV09" else "endpoints"
+                require(
+                    e.get("obligation_id") in {x["id"] for x in plan["guest"][group]},
+                    "Select the planned question or endpoint for unavailable evidence.",
+                )
+            else:
+                require("obligation_id" not in e, "Unknown legacy observation field.")
         key = (e["check"], self.obligation(e))
         old = self.observations.get(key)
         if old is None or stamp(e["observed_at"]) >= stamp(old["observed_at"]):
@@ -615,9 +674,21 @@ class TemplateVMSession(Operations, Assessment):
         outcome="observed",
         subject=None,
         upstream_refs=None,
+        obligation_id=None,
     ):
         from template_vm_catalog import METHODS
 
+        if (
+            self.current_rules
+            and check in ("TV09", "TV10")
+            and values is None
+            and obligation_id is None
+            and self.plan
+        ):
+            group = "dns_questions" if check == "TV09" else "endpoints"
+            planned = self.plan["guest"][group]
+            if len(planned) == 1:
+                obligation_id = planned[0]["id"]
         return self.append(
             "observe",
             dict(
@@ -642,6 +713,11 @@ class TemplateVMSession(Operations, Assessment):
                 outcome=outcome,
                 values=values,
                 evidence_refs=evidence_refs or ["Supplied observation evidence"],
+                **(
+                    {"obligation_id": obligation_id}
+                    if obligation_id is not None
+                    else {}
+                ),
             ),
             origin,
             now,
@@ -746,7 +822,9 @@ class TemplateVMSession(Operations, Assessment):
             route = self.current("TV02")
             if (
                 not row
+                or not row["values"]
                 or not route
+                or not route["values"]
                 or row["values"]["current_status"] != route["values"]["stopped_label"]
             ):
                 gaps.append("Starting requires observed qualified stopped state.")

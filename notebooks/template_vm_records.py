@@ -16,7 +16,14 @@ from storage_network_records import (
     validate_payload as validate_storage,
     historical_record as old_preview,
 )
-from template_vm_catalog import RULESET, SOURCES, exact, identifier, limits
+from template_vm_catalog import (
+    RULESET,
+    STANDALONE_RULESET,
+    SOURCES,
+    exact,
+    identifier,
+    limits,
+)
 
 CAPS = dict(
     events=2500,
@@ -138,7 +145,7 @@ def owner_inventory(data):
     return owners
 
 
-def validate_payload(data, now=None):
+def validate_payload(data, now=None, *, historical=False):
     from template_vm_model import TemplateVMSession
 
     now = now or utcnow()
@@ -155,15 +162,24 @@ def validate_payload(data, now=None):
         identifier(data["record_id"])
         created = stamp(data["created_at"])
         require(created <= now, "Future envelope creation.")
-        exact(
-            data["template_vm"], ("ruleset", "sources", "events"), "schema6 extension"
-        )
         ext = data["template_vm"]
+        require(isinstance(ext, dict), "Invalid schema6 extension.")
+        fields = ["ruleset", "sources", "events"]
+        if ext.get("ruleset") == STANDALONE_RULESET and "legacy_events" in ext:
+            fields.append("legacy_events")
+        exact(ext, fields, "schema6 extension")
         require(
-            ext["ruleset"] == RULESET and ext["sources"] == SOURCES,
+            ext["ruleset"] in (RULESET, STANDALONE_RULESET)
+            and ext["sources"] == SOURCES,
             "Unsupported rules/source revision.",
         )
         require(isinstance(ext["events"], list), "Invalid event journal.")
+        prefix = ext.get("legacy_events", 0)
+        if "legacy_events" in ext:
+            require(
+                type(prefix) is int and 0 < prefix < len(ext["events"]),
+                "Invalid legacy event boundary.",
+            )
         owners = owner_inventory(data)
         embedded_ids = retained_ids(data["base"])
         for event in ext["events"]:
@@ -174,14 +190,27 @@ def validate_payload(data, now=None):
             "Outer owner collides with retained embedded identity.",
         )
         base = validate_storage(data["base"], created)
-        s = TemplateVMSession._empty(base, created, data["record_id"])
+        require(
+            ext["ruleset"] == RULESET or base.base.plan["topology"] == "standalone",
+            "Standalone rules require a standalone deployment.",
+        )
+        s = TemplateVMSession._empty(
+            base, created, data["record_id"], RULESET if prefix else ext["ruleset"]
+        )
+        s._data["template_vm"]["ruleset"] = ext["ruleset"]
+        if prefix:
+            s._data["template_vm"]["legacy_events"] = prefix
         s._data["created_at"] = data["created_at"]
         s._data["base"] = deepcopy(data["base"])
-        for e in ext["events"]:
+        for index, e in enumerate(ext["events"]):
+            if prefix and index == prefix:
+                s.apply_current_rules()
             require(stamp(e["at"]) <= now, "Future event.")
             require(e["id"] not in owners, "Event ID collides with reserved record ID.")
             s._apply(deepcopy(e))
             s._data["template_vm"]["events"].append(deepcopy(e))
+        if not historical:
+            s.apply_current_rules()
         s.check_projection_bounds()
         return s
     except (KeyError, TypeError, AttributeError, OverflowError, RecursionError) as exc:

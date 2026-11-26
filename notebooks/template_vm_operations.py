@@ -1,6 +1,6 @@
 """Sequence-aware operation projections and historical start qualification."""
 
-from copy import deepcopy
+from copy import copy, deepcopy
 from pathlib import PurePosixPath
 from readiness_model import stamp
 from template_vm_catalog import ACTION_CHECKS, EFFECTS
@@ -73,6 +73,38 @@ class Operations:
             material_sequence=material,
         )
 
+    def import_review_covers(self, receipt, started):
+        """A later good reading cannot repair a mismatch at the time of import."""
+        if receipt["action"] != "import-template" or not self.current_rules:
+            return True
+        frozen = copy(self)
+        frozen.plan = self.resolve_ref(receipt["plan_ref"], ("plan",))["plan"]
+        readings = {
+            e["check"]: (stamp(e["observed_at"]), e["sequence"])
+            for ref in receipt["prerequisite_refs"]
+            if (e := self.resolve_ref(ref))["kind"] == "observe"
+        }
+        for row in self.events.values():
+            if row["kind"] != "observe" or row["check"] not in ("TV01", "TV02"):
+                continue
+            collected = stamp(row["observed_at"])
+            if (
+                collected > started
+                or (collected, row["sequence"]) <= readings[row["check"]]
+            ):
+                continue
+            row_plan = self.resolve_ref(row["plan_ref"], ("plan",))["plan"]
+            if (
+                row_plan["artifact"] != frozen.plan["artifact"]
+                or row_plan["context"] != frozen.plan["context"]
+            ):
+                continue
+            # Include late reports of earlier facts even if a newer current row
+            # already exists. Re-evaluate against the reviewed artifact/context.
+            if row["outcome"] != "observed" or not frozen.compare(row)[0]:
+                return False
+        return True
+
     def valid_at_start(self, action):
         receipt = action["receipt_ref"]
         if receipt is None:
@@ -84,6 +116,8 @@ class Operations:
             action[k] != r[k]
             for k in ("action", "request_id", "plan_ref", "binding_ref", "scope")
         ):
+            return False
+        if not self.import_review_covers(r, stamp(action["started_at"])):
             return False
         original = self.resolve_ref(action["plan_ref"], ("plan",))["plan"]
         for event in self.events.values():

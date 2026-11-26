@@ -29,6 +29,14 @@ an existing appliance VM cannot silently replace the new-VM criterion. Full PoC
 success remains pending migration, peer-host guest checks, planned maintenance,
 required scripts/troubleshooting handoff and separately authorized live acceptance.
 
+### Three-node standalone walkthrough
+
+The standalone notebook pairs TV01–TV10 with the operator’s portal or shell steps, the observed output, and the destination field. A prospective import review covers the staged archive and route/resource readings through the actual start. A later report of a mismatch collected within that interval holds the original import. A correction collected after import cannot qualify its start. Before an unstarted import, fresh corrected readings and a new review can qualify the corrected archive.
+
+In standalone rules revision 2 a service probe requires at least one successful response and successes cannot exceed attempts. The selected route must cover the actual IP or a configured-path DNS answer in the endpoint’s address family. An unavailable TV09 or TV10 has an explicit planned `obligation_id`, so recording the missing reading supersedes only that question or endpoint. A legacy unavailable row without scope leaves each applicable obligation due until rechecked.
+
+The schema number remains 6. New standalone journals use `olvm-template-vm-standalone-2`. Readers replay original journals using their recorded rules. Opening an older standalone journal preserves its existing events and rechecks current eligibility under the revised rules. Its next saved revision records the length of its legacy prefix in `legacy_events` and validates subsequent events under revision 2. Previously saved migration records replay their embedded seed under the rules in effect when it was accepted. A new migration continuation requires the current assessment.
+
 ## Plan and value contracts
 
 These are project contracts, not Oracle product requirements. The approved bounded defaults are:

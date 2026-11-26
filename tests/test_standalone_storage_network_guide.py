@@ -357,7 +357,7 @@ class StandaloneNfsTests(TestCase):
         self.assertIn("affecting this action and host", sn.message.value)
         self.assertNotIn("Setup Host Networks", sn.receipt_summary.value)
 
-    def test_task18_handoff_to_verified_storage_and_networks(self):
+    def verified_storage_and_networks(self):
         book, recheck = self.enroll.two_hosts_up(EXPORT)
         b, d, self.sn = book.b, book.d, book.sn
         sn = self.sn
@@ -588,6 +588,11 @@ class StandaloneNfsTests(TestCase):
         self.assertIn("Practice only", result["state"])
         self.assertIn(wrong_id, [r["id"] for r in sn.session.history])
         self.assertEqual(len(sn.session.actions), 4)
+        return book, wrong_id
+
+    def test_task18_handoff_to_verified_storage_and_networks(self):
+        book, wrong_id = self.verified_storage_and_networks()
+        sn = book.sn
         with TemporaryDirectory() as folder:
             sn.directory = Path(folder).resolve()
             self.click("Save new record")

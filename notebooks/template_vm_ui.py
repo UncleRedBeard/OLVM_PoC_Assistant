@@ -3,6 +3,8 @@
 from copy import deepcopy
 from html import escape
 import json
+import standalone_template_vm_guide as guide
+from standalone_field_help import time_help
 from deployment_records import report_json
 from pathlib import Path
 import ipywidgets as w
@@ -360,6 +362,7 @@ class TemplateVMWorkbook:
                 w.HTML(
                     "<h2>Template and test VM</h2><p>The administrator performs native actions outside this notebook. Store nonsecret decisions and sanitized evidence references only. No target connection or command is performed.</p>"
                 ),
+                w.HTML(guide.HANDOFF),
                 w.Box(
                     [
                         self.button("Continue Storage and networks", self.start),
@@ -407,6 +410,8 @@ class TemplateVMWorkbook:
         if not self._updating:
             was_dirty = group in self.dirty
             self.dirty.add(group)
+            if self.standalone:
+                self.reviewed_steps.value = ""
             if not was_dirty:
                 self.refresh_status()
 
@@ -480,7 +485,7 @@ class TemplateVMWorkbook:
         self.settled()
         require(
             self.sn is not None and self.sn.session is not None,
-            "No linked upstream record.",
+            "No linked upstream record. Open the same saved storage JSON in Storage and networks → Record path → Open / preview record. Renew its due checks there, then return and reconcile.",
         )
 
     def mutate(self, group, callback):
@@ -509,9 +514,23 @@ class TemplateVMWorkbook:
         control.observe(lambda c: self.mark(group), names="value")
         return control
 
+    @property
+    def standalone(self):
+        return (
+            self.session is not None
+            and self.session.base.base.plan["topology"] == "standalone"
+        )
+
+    def guide_widgets(self, markup):
+        return [w.HTML(markup)] if self.standalone else []
+
     def render(self):
         self._updating = True
         s = self.session
+        for i, stage in enumerate(self.stages.children):
+            steps = guide.STAGE_STEPS[i] if self.standalone else GUIDANCE[i]
+            stage.value = f"<h3>{i + 1} · {STAGES[i]}</h3><p>{escape(steps)}</p>"
+        self.reviewed_steps = w.HTML()
         plan = deepcopy(s.plan) if s.plan else initial(PLAN)
         if not s.plan:
             plan["context"] = s.expected_context()
@@ -532,6 +551,10 @@ class TemplateVMWorkbook:
             layout=full_layout(),
         )
         self.check.observe(self.check_changed, names="value")
+        self.check_scope = w.Dropdown(
+            description="Question or endpoint", style=STYLE, layout=full_layout()
+        )
+        self.check_scope.observe(self.check_scope_changed, names="value")
         self.observed_at = self.field("Actual collection time", "observation")
         self.reviewer = self.field("Reviewer", "observation")
         self.rationale = self.field("Comparison rationale", "observation")
@@ -643,8 +666,14 @@ class TemplateVMWorkbook:
         panels = [
             w.VBox(
                 [
+                    *self.guide_widgets(guide.plan_help()),
                     self.plan_form.view,
                     self.plan_effect,
+                    *self.guide_widgets(
+                        guide.clock_help(
+                            "When the recorded plan actually took effect. Use the documented original time for an earlier decision."
+                        )
+                    ),
                     self.button("Record qualified plan", self.submit_plan),
                 ]
             ),
@@ -653,6 +682,10 @@ class TemplateVMWorkbook:
                     self.cycle_name,
                     self.cycle_start,
                     self.cycle_expiry,
+                    *self.guide_widgets(
+                        time_help("cycle")
+                        + "<p>Choose an expiry no later than the upstream storage verification window.</p>"
+                    ),
                     self.cycle_reviewer,
                     self.cycle_rationale,
                     self.button("Open fresh cycle", self.submit_cycle),
@@ -662,8 +695,14 @@ class TemplateVMWorkbook:
             w.VBox(
                 [
                     self.check,
+                    self.check_scope,
                     self.observation_box,
                     self.observed_at,
+                    *self.guide_widgets(
+                        guide.clock_help(
+                            "Paste the full line from the target at collection, or your synchronized workstation while inspecting Manager. For an earlier observation enter its documented time."
+                        )
+                    ),
                     self.method,
                     self.reviewer,
                     self.rationale,
@@ -687,6 +726,7 @@ class TemplateVMWorkbook:
                         "Refresh prerequisite status", self.refresh_review_gate
                     ),
                     self.button("Record prerequisite review", self.submit_review),
+                    self.reviewed_steps,
                     self.event_kind,
                     self.event_box,
                     self.button("Record native event", self.submit_event),
@@ -694,6 +734,9 @@ class TemplateVMWorkbook:
             ),
             w.VBox(
                 [
+                    *self.guide_widgets(
+                        "<p>" + escape(guide.EVENT_HELP["correction"]) + "</p>"
+                    ),
                     self.issue_subject,
                     self.issue_check,
                     self.issue_expected,
@@ -738,23 +781,45 @@ class TemplateVMWorkbook:
 
     def render_observation(self):
         check = self.check.value
-        row = self.session.current(check)
+        groups = {
+            "TV09": ("dns_questions", "question_id"),
+            "TV10": ("endpoints", "endpoint_id"),
+        }
+        scoped = self.standalone and check in groups and self.session.plan is not None
+        self.check_scope.layout.display = "" if scoped else "none"
+        if scoped:
+            group, field = groups[check]
+            choices = [
+                (item["name"] + " · " + item["id"], item["id"])
+                for item in self.session.plan["guest"][group]
+            ]
+            selected = self.check_scope.value
+            self.check_scope.options = choices
+            self.check_scope.value = (
+                selected if selected in dict(choices).values() else choices[0][1]
+            )
+        row = self.session.current(check, self.check_scope.value if scoped else None)
         v = (
             deepcopy(row["values"])
             if row and row["values"] is not None
             else initial(VALUES[check])
         )
-        if check == "TV02" and not row:
+        if check == "TV02" and not (row and row["values"]):
             for key in ("host_available_memory_bytes", "host_required_memory_bytes"):
                 v["capacity"][key] = {
                     h: 0 for h in self.session.expected_context()["host_ids"]
                 }
+        if scoped:
+            v[field] = self.check_scope.value
         self.observation_form = TypedForm(
             VALUES[check], v, lambda: self.mark("observation")
         )
+        if scoped:
+            self.observation_form.children[field].control.disabled = True
         self.method.options = METHODS[check]
         self.method.value = METHODS[check][0]
         self.observation_box.children = (
+            *self.guide_widgets(guide.observation(check)),
             w.HTML(
                 "<p>Supply exact actual facts; retained values may be copied for a recheck, but collection time is blank. PASS is derived. Native guidance is above.</p>"
             ),
@@ -774,6 +839,20 @@ class TemplateVMWorkbook:
         self.observed_at.value = ""
         self.render_observation()
         self._updating = False
+
+    def check_scope_changed(self, change):
+        if self._updating:
+            return
+        self._updating = True
+        try:
+            if "observation" in self.dirty:
+                self.check_scope.value = change["old"]
+                self.message.value = "<p>Record or discard this observation before choosing a different question or endpoint.</p>"
+                return
+            self.observed_at.value = ""
+            self.render_observation()
+        finally:
+            self._updating = False
 
     def action_changed(self, change):
         if self._updating:
@@ -911,11 +990,22 @@ class TemplateVMWorkbook:
                 self.event_forms[kind].children["scope"].children[
                     "kind"
                 ].control.disabled = True
-        self.event_box.children = (self.event_forms[kind].view,)
+        self.event_box.children = (
+            *self.guide_widgets(
+                "<p>"
+                + escape(guide.EVENT_HELP[kind])
+                + "</p>"
+                + guide.clock_help(
+                    "Use the actual event time. For a native action capture its start and end separately; leave the end uncollected while pending."
+                )
+            ),
+            self.event_forms[kind].view,
+        )
 
     def refresh_review_gate(self):
         if not hasattr(self, "review_gate"):
             return
+        self.reviewed_steps.value = ""
         self.endpoint.layout.display = (
             "" if self.action.value == "guest-connectivity-probe" else "none"
         )
@@ -930,9 +1020,11 @@ class TemplateVMWorkbook:
             )
             candidate = deepcopy(self.session)
             candidate.pending = bool(self.dirty - {"review"}) or self.linked_pending()
-            gaps = candidate.gate(
-                self.action.value, scope, self.clock(), self.recovery.value
-            )
+            now = self.clock()
+            gaps = candidate.gate(self.action.value, scope, now, self.recovery.value)
+            if self.standalone and not gaps and not self.dirty:
+                self.check_link()
+                self.reviewed_steps.value = self.current_action_steps(scope, now)
             self.review_gate.value = (
                 "<p><b>Prerequisite review:</b> "
                 + (
@@ -946,6 +1038,35 @@ class TemplateVMWorkbook:
             )
         except ValueError as exc:
             self.review_gate.value = "<p>Review not ready: " + escape(str(exc)) + "</p>"
+
+    def current_action_steps(self, scope, now):
+        s = self.session
+        receipt = next(
+            (
+                r
+                for r in reversed(s.receipts.values())
+                if r["request_id"] == self.request.value
+            ),
+            None,
+        )
+        if not receipt or (
+            receipt["scope"] != scope
+            or receipt["recovery_of"] != self.recovery.value
+            or receipt["plan_ref"] != s.plan_ref
+            or receipt["binding_ref"] != s.binding_ref
+            or receipt["generations"] != s.generations
+            or receipt["cycle_ref"] != s.cycle_ref
+            or not s.import_review_covers(receipt, now)
+            or stamp(receipt["expiry"]) <= now
+            or any(a["request_id"] == receipt["request_id"] for a in s.actions.values())
+        ):
+            return ""
+        return (
+            "<p>Refresh prerequisite status immediately before acting. This review expires at "
+            + escape(receipt["expiry"])
+            + ".</p>"
+            + guide.action_steps(self.action.value, s.plan, scope)
+        )
 
     def submit_plan(self):
         self.mutate(
@@ -1004,7 +1125,15 @@ class TemplateVMWorkbook:
             if self.outcome.value == "unavailable"
             else self.observation_form.value()
         )
-        refs = self.observation_refs(check, v or {})
+        scoped = self.standalone and check in ("TV09", "TV10")
+        selected = self.check_scope.value if scoped else None
+        if scoped and v is not None:
+            field = "question_id" if check == "TV09" else "endpoint_id"
+            require(
+                v[field] == selected,
+                "The reading must identify the selected question or endpoint.",
+            )
+        refs = self.observation_refs(check, v or {"endpoint_id": selected})
         self.mutate(
             "observation",
             lambda s: s.observe(
@@ -1019,6 +1148,7 @@ class TemplateVMWorkbook:
                 rationale=self.rationale.value,
                 evidence_refs=self.evidence.value.splitlines(),
                 outcome=self.outcome.value,
+                obligation_id=selected if v is None else None,
             ),
         )
         self._updating = True
@@ -1030,11 +1160,23 @@ class TemplateVMWorkbook:
             self.session.origins() == {"synthetic"},
             "Synthetic assistance is available only in an entirely synthetic record.",
         )
-        v = practice_values(self.session, self.check.value, self.clock())
+        scoped = self.standalone and self.check.value in ("TV09", "TV10")
+        v = practice_values(
+            self.session,
+            self.check.value,
+            self.clock(),
+            self.check_scope.value if scoped else None,
+        )
         self.observation_form = TypedForm(
             VALUES[self.check.value], v, lambda: self.mark("observation")
         )
-        self.observation_box.children = (self.observation_form.view,)
+        if scoped:
+            field = "question_id" if self.check.value == "TV09" else "endpoint_id"
+            self.observation_form.children[field].control.disabled = True
+        self.observation_box.children = (
+            *self.guide_widgets(guide.observation(self.check.value)),
+            self.observation_form.view,
+        )
         self.mark("observation")
         self.origin.value = "synthetic"
 
@@ -1225,6 +1367,16 @@ class TemplateVMWorkbook:
                 self.endpoint.options = [(e["name"], e["id"]) for e in endpoints]
                 if current in {e["id"] for e in endpoints}:
                     self.endpoint.value = current
+            if (
+                self.standalone
+                and self.session.plan
+                and self.check.value in ("TV09", "TV10")
+                and "observation" not in self.dirty
+            ):
+                group = "dns_questions" if self.check.value == "TV09" else "endpoints"
+                ids = [item["id"] for item in self.session.plan["guest"][group]]
+                if ids != [key for _, key in self.check_scope.options]:
+                    self.render_observation()
         finally:
             self._updating = False
 
@@ -1241,6 +1393,7 @@ class TemplateVMWorkbook:
                             "topology": (
                                 "SHE" if context["she_engine_vm_id"] else "Standalone"
                             ),
+                            "template_vm_record_owner": self.session.owner,
                             **context,
                         },
                         indent=2,
@@ -1248,6 +1401,14 @@ class TemplateVMWorkbook:
                 )
                 + "</pre></details>"
             )
+            if self.standalone:
+                gaps = self.session.upstream_gaps(self.clock())
+                if gaps:
+                    self.context.value += (
+                        "<details><summary>Storage and networks checks due</summary><ul>"
+                        + "".join("<li>" + escape(gap) + "</li>" for gap in gaps)
+                        + "</ul></details>"
+                    )
             self.refresh_review_gate()
             self.history.value = retained_evidence_html(self.session, self.clock())
 
