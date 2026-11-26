@@ -1,7 +1,7 @@
 """Typed, bounded host-side storage/network intent and observations."""
 
 from copy import deepcopy
-from preparation_model import require, bounded_text
+from preparation_model import canonical_export, require, bounded_text
 from preparation_catalog import ORIGINS
 
 RULESET = "olvm-storage-network-2026-11-19.1"
@@ -512,16 +512,7 @@ def protocol_values(plan, host):
 
 def canonical_protocol(field, value):
     if field == "server_export":
-        require(
-            isinstance(value, str) and ":/" in value,
-            "NFS evidence requires server:/export.",
-        )
-        server, path = value.rsplit(":/", 1)
-        require(
-            bool(server) and not any(c.isspace() for c in server),
-            "Invalid NFS server identity.",
-        )
-        return server.lower().rstrip(".") + ":/" + path
+        return canonical_export(value)
     if field in ("portal", "lun_wwid"):
         require(isinstance(value, str), "Invalid protocol identity set.")
         parts = value.split(",")

@@ -119,4 +119,6 @@
 
 !/notebooks/standalone_guide.py
 !/notebooks/standalone_field_help.py
+!/notebooks/standalone_storage_network_guide.py
 !/tests/test_standalone_guide.py
+!/tests/test_standalone_storage_network_guide.py

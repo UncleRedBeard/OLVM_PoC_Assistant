@@ -7,6 +7,7 @@ from pathlib import Path
 import json
 import ipywidgets as w
 import standalone_guide
+import standalone_storage_network_guide as sn_guide
 import standalone_field_help as field_help
 from readiness_ui import ReadinessWorkbook, paragraph, FULL, STYLE_DESC
 from readiness_model import utcnow, stamp
@@ -494,8 +495,7 @@ class PreparationWorkbook:
                 # Drafts already block the entire review. Filling a previously
                 # empty row has no accepted interpretation to invalidate.
                 first_walkthrough_entry = (
-                    self.session.plan["topology"] == "standalone"
-                    and self.session.stage in ("engine-deploy", "host-enroll")
+                    self.standalone_walkthrough()
                     and self.check.value not in self.session.observations
                 )
                 if not first_walkthrough_entry:
@@ -827,7 +827,9 @@ class PreparationWorkbook:
                 + escape(card["walkthrough"], quote=True)
                 + '">Native preparation walkthrough</a></p></div>'
             )
-            self.guidance.value += standalone_guide.preparation(s, key)
+            self.guidance.value += standalone_guide.preparation(
+                s, key
+            ) + sn_guide.preparation(s, key)
         finally:
             self._updating = old
 
@@ -860,6 +862,8 @@ class PreparationWorkbook:
         self.message.value = "Original receipt fields copied unchanged. Supply your current observation time, reviewer, reconciliation and rationale; selecting a receipt does not establish readiness."
 
     def standalone_walkthrough(self):
+        if self.session.stage == "storage-attach":
+            return sn_guide.applies(self.session.plan)
         return self.session.plan["topology"] == "standalone" and self.session.stage in (
             "engine-deploy",
             "host-enroll",
@@ -867,7 +871,7 @@ class PreparationWorkbook:
 
     def show_evidence_fields(self):
         entries = self.entries.values()
-        if not self.standalone_walkthrough():
+        if not self.standalone_walkthrough() or "|P04|" in self.check.value:
             self.fields_box.children = tuple(e.view for e in entries)
             return
         rows = [

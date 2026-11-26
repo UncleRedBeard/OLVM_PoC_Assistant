@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 from datetime import datetime
+from decimal import Decimal, InvalidOperation
 from html import escape
 import json
 import math
@@ -22,6 +23,7 @@ from preparation_catalog import (
 )
 from preparation_model import (
     PreparationSession,
+    storage_client,
     require,
     bounded_text,
     validate_profiles,
@@ -232,7 +234,12 @@ def _validate_payload(data):
     for active_key, obs in [(k, v) for k, v in data["observations"].items()] + [
         (None, v) for v in data["history"]
     ]:
-        shape(obs, OBSERVATION, "observation")
+        shape(
+            obs,
+            OBSERVATION
+            | ({"client_fqdn", "r16_budget"} if "client_fqdn" in obs else set()),
+            "observation",
+        )
         add_id(obs["id"])
         require(
             active_key is None or active_key == obs["key"], "Observation key mismatch."
@@ -261,6 +268,29 @@ def _validate_payload(data):
         require(
             fields is not None, "Observation binding is not applicable in its snapshot."
         )
+        if "client_fqdn" in obs:
+            budget = obs["r16_budget"]
+            if budget is not None:
+                shape(budget, {"required_gib", "observed_at", "cycle_id"}, "R16 budget")
+                require(
+                    bounded_text(budget["cycle_id"], 100, False)
+                    and bounded_text(budget["required_gib"], empty=False)
+                    and time_value(budget["observed_at"])
+                    <= time_value(obs["supplied_at"]),
+                    "Invalid bound R16 source or timing.",
+                )
+                try:
+                    amount = Decimal(budget["required_gib"])
+                    require(
+                        amount.is_finite() and amount > 0, "Invalid bound R16 budget."
+                    )
+                except InvalidOperation as exc:
+                    raise ValueError("Invalid bound R16 budget.") from exc
+            client = storage_client(snap["plan"], obs["key"])
+            require(
+                client is not None and obs["client_fqdn"] == client,
+                "Invalid NFS client binding.",
+            )
         validate_fields(fields, obs["values"])
         require(
             obs["origin"] in ORIGINS
@@ -430,7 +460,10 @@ def _validate_payload(data):
             )
             require(
                 all(
-                    receipt.result(o["key"], start, legacy=legacy)[0] == "PASS"
+                    receipt.result(
+                        o["key"], start, legacy=legacy, historical_receipt=True
+                    )[0]
+                    == "PASS"
                     for o in linked
                 ),
                 "Completed action references failing/stale typed evidence.",

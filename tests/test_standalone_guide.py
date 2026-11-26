@@ -76,7 +76,7 @@ class StandaloneGuideTests(unittest.TestCase):
         display.assert_called_once_with(book.view)
         return book
 
-    def apply_plan(self, a):
+    def apply_plan(self, a, nfs_identity=None):
         self.assertEqual(a.session.plan["topology"], "")
         a.topology.value = "standalone"
         for target in self.fixture.plan["targets"]:
@@ -87,6 +87,8 @@ class StandaloneGuideTests(unittest.TestCase):
         for resource in self.fixture.plan["resources"]:
             for name, field in a.resource_fields[resource["id"]].items():
                 field.value = resource[name]
+        if nfs_identity:
+            a.resource_fields["vm-data"]["identity"].value = nfs_identity
         a.apply_plan.click()
         a.cycle_name.value = "Standalone practice"
         a.cycle_start.value = (START - timedelta(minutes=5)).isoformat()
@@ -94,7 +96,7 @@ class StandaloneGuideTests(unittest.TestCase):
         a.start_cycle.click()
         self.assertFalse(a._dirty or a._cycle_dirty, a.message.value)
 
-    def supply_a(self, a, role=None):
+    def supply_a(self, a, role=None, *, through_widgets=False):
         for key in a.session.bindings():
             code, target, _ = key.split("|")
             if role and (code == "R04" or target not in ("plan", role)):
@@ -113,7 +115,7 @@ class StandaloneGuideTests(unittest.TestCase):
                 values["fqdn"] = next(
                     t["fqdn"] for t in a.session.plan["targets"] if t["id"] == target
                 )
-            if role is None:
+            if role is None or through_widgets:
                 a.group.value = CHECKS[code]["group"]
                 a.check.value = key
                 a.origin.value = "synthetic"
@@ -127,7 +129,7 @@ class StandaloneGuideTests(unittest.TestCase):
             self.assertEqual(a.session.result(key)[0], "PASS", key)
         a._render()
 
-    def supply_b(self, b):
+    def supply_b(self, b, nfs_prepare=None):
         b.render()
         reference = deepcopy(b.session)
         fill_synthetic_stage(reference, self.at)
@@ -209,7 +211,19 @@ class StandaloneGuideTests(unittest.TestCase):
             self.assertEqual(b.session.result(software)[0], "PASS", b.message.value)
             keys = [k for k in keys if k not in (software, pre)]
         for key in keys:
-            record(key, reference.observations[key]["values"])
+            values = deepcopy(reference.observations[key]["values"])
+            if b.session.stage == "storage-attach":
+                if "|P01|" in key:
+                    enrolled = b.session.observations[
+                        key.replace("storage-attach", "host-enroll")
+                    ]["values"]
+                    for name in ("installed_at", "boot_at", "boot_id"):
+                        values[name] = enrolled[name]
+                if "|P04|" in key:
+                    values["server_export"] = values["identity"]
+                    values["host_identity"] = b.session.target + ".example.test"
+                    values.update(nfs_prepare or {})
+            record(key, values)
         for key in b.session.required():
             self.assertEqual(
                 b.session.result(key)[0], "PASS", (key, b.session.result(key))
@@ -270,11 +284,11 @@ class StandaloneGuideTests(unittest.TestCase):
         self.assertIn(key, d.session.observations, d.message.value)
         return d.session.result(key)[0]
 
-    def test_main_notebook_blank_plan_to_two_independent_up_hosts(self):
+    def two_hosts_up(self, nfs_identity=None):
         book = self.main_workbook()
         a, b, d = book.a, book.b, book.d
         self.assertEqual(len(book.tabs.children), 7)
-        self.apply_plan(a)
+        self.apply_plan(a, nfs_identity)
         self.supply_a(a)
         b.create_from_a()
         self.assertTrue(b.session.baseline["accepted_at"])
@@ -332,6 +346,11 @@ class StandaloneGuideTests(unittest.TestCase):
             ["standalone-setup", "host-enroll", "host-enroll"],
         )
         self.assertFalse(any("|P04|" in k for k in b.session.observations))
+
+        return book, recheck_if_needed
+
+    def test_main_notebook_blank_plan_to_two_independent_up_hosts(self):
+        self.two_hosts_up()
 
     def test_rendered_build_sheet_manual_r01_and_output_mapping(self):
         a = self.main_workbook().a

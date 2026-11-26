@@ -1,11 +1,12 @@
 """Customer-run storage/network evidence forms; all native actions remain external."""
 
-from copy import deepcopy
+from copy import copy, deepcopy
 from datetime import timedelta
 from html import escape
 import json
 from deployment_records import report_json
 import ipywidgets as w
+import standalone_storage_network_guide as guide
 from deployment_ui import PoCWorkbook as DeploymentWorkbook
 from preparation_catalog import specs
 from preparation_model import require
@@ -267,7 +268,8 @@ class StorageNetworkWorkbook:
                 self.button("Continue historical deployment", self.continue_history),
             ]
         )
-        self.watch(self.d.view)
+        for upstream in (self.d.b.a.view, self.d.b.view, self.d.view):
+            self.watch(upstream)
         self.refresh()
 
     def button(self, label, callback):
@@ -301,6 +303,13 @@ class StorageNetworkWorkbook:
                 self.watch(child)
 
     def sync_link(self):
+        if (
+            self.session is None
+            or self.d._updating
+            or self.d.b._updating
+            or self.d.b.a._updating
+        ):
+            return
         self.d.sync_link()
         self.refresh()
 
@@ -392,7 +401,9 @@ class StorageNetworkWorkbook:
             and digest(self.d.session.to_dict()) != self._linked_digest
         )
         # Pending is an ephemeral interpretation flag, never a journal mutation.
-        self.session.pending = bool(self._dirty or stale_link or self.linked_pending())
+        linked_pending = stale_link or self.linked_pending()
+        self.session.pending = bool(self._dirty or linked_pending)
+        self.update_action_guidance(linked_pending)
         summary = self.session.summary()
         self.status.value = (
             "<p><b>"
@@ -507,6 +518,11 @@ class StorageNetworkWorkbook:
             qualification=blank(QUALIFICATION),
         )
 
+    def standalone_nfs(self):
+        return guide.applies(self.session.base.plan) and (
+            not self.session.plan or self.session.plan["storage"]["mode"] == "new"
+        )
+
     def render(self):
         if not self.session:
             return
@@ -524,6 +540,8 @@ class StorageNetworkWorkbook:
                     "<p>Carry forward known identities. Choose new or existing objects. Leave observed IDs empty for new objects until returned, then bind them explicitly. Protocol ownership and recovery references must be qualified.</p>"
                 )
             ]
+            if self.standalone_nfs():
+                plan_rows.append(w.HTML(guide.ROUTE + guide.plan_card()))
             plan_rows.append(
                 w.HTML(
                     "<p>Current deployment identities for explicit plan adoption:</p><pre>"
@@ -567,6 +585,11 @@ class StorageNetworkWorkbook:
                     p[name] = self.plan_fields[name].value()
                 for host in HOSTS:
                     p["mappings"][host] = self.plan_fields[host].value()
+                if guide.applies(s.base.plan) and p["storage"]["mode"] == "new":
+                    require(
+                        guide.assignment_matches(p["storage"]),
+                        "The NFS server and export must identify the VM-data export assigned in Checkpoint A.",
+                    )
                 self.mutate("plan", "configure", p, self.origin.value)
 
             plan_rows.append(self.button("Record qualified plan", save_plan))
@@ -580,11 +603,14 @@ class StorageNetworkWorkbook:
             self.render_evidence()
             action_rows = self.render_action()
             issue_rows = self.render_issues()
+            if self.standalone_nfs():
+                issue_rows.insert(0, w.HTML(guide.RECOVERY))
             self.cycle_name = self.input("Cycle name", "", "cycle")
             self.cycle_expiry = self.input("Cycle expiry", s.horizon(), "cycle")
             cycle_rows = [
                 self.cycle_name,
                 self.cycle_expiry,
+                *([w.HTML(guide.CYCLE_TIME)] if self.standalone_nfs() else []),
                 self.button(
                     "Begin fresh cycle",
                     lambda: self.mutate(
@@ -748,8 +774,23 @@ class StorageNetworkWorkbook:
             w.HTML(
                 "<p>Expected binding: " + escape(json.dumps(expected_text)) + "</p>"
             ),
+            *(
+                [w.HTML(guide.evidence(s.base.plan, key))]
+                if self.standalone_nfs()
+                else []
+            ),
             self.evidence_values_box,
             self.observed_at,
+            *(
+                [
+                    w.HTML(
+                        guide.time_help("observed")
+                        + "<p>Enter the reviewer, actual collection location/method, rationale and retained action ID (if applicable). Select the actual observed result, then Record observation.</p>"
+                    )
+                ]
+                if self.standalone_nfs()
+                else []
+            ),
             self.reviewer,
             self.rationale,
             self.method,
@@ -772,24 +813,37 @@ class StorageNetworkWorkbook:
         self.host = w.Dropdown(
             options=HOSTS, value=host_name, description="Selected host"
         )
-        guide = w.HTML()
+        action_help = w.HTML()
 
-        def guidance(_=None):
-            guide.value = (
-                "<p>"
-                + escape(ACTIONS[self.action.value])
-                + "</p><p>Qualify exact build/state and recovery access before performing this action outside the notebook.</p>"
-            )
-
-        self.action.observe(guidance, names="value")
-        guidance()
         self.review_name = self.input("Review owner", "", "review")
         self.review_reason = self.input("Review rationale", "", "review")
         self.recovery_issue = self.input("Recovery issue event ID", "", "review")
         self.receipt = self.input("Receipt ID", "", "action")
         self.receipt_summary = w.HTML()
 
-        def receipt_summary(_=None):
+        def update_guidance(linked_pending):
+            # Review/outcome entry alone does not alter the underlying evidence.
+            session = copy(self.session)
+            session.pending = bool(linked_pending or self._dirty - {"review", "action"})
+            walkthrough = self.standalone_nfs()
+            action, host = self.action.value, self.host.value
+            now = utcnow()
+            if walkthrough:
+                gaps = (
+                    [
+                        "Settle the edited plan or linked evidence and refresh before acting."
+                    ]
+                    if session.pending
+                    else session.gate(action, host, now, self.recovery_issue.value)
+                )
+                action_help.value = guide.review_card(session, action, host, gaps)
+            else:
+                gaps = []
+                action_help.value = (
+                    "<p>"
+                    + escape(ACTIONS[action])
+                    + "</p><p>Qualify exact build/state and recovery access before performing this action outside the notebook.</p>"
+                )
             receipt = self.session.receipts.get(self.receipt.value)
             if not receipt:
                 self.receipt_summary.value = (
@@ -800,7 +854,14 @@ class StorageNetworkWorkbook:
                 self.action.value,
                 self.host.value,
             )
-            current = self.session.qualified(
+            current = (
+                not walkthrough
+                or (
+                    not gaps
+                    and receipt["base_digest"] == session.base_digest
+                    and receipt["recovery_issue"] == self.recovery_issue.value
+                )
+            ) and session.qualified(
                 dict(
                     id="prospective",
                     sequence=-1,
@@ -808,7 +869,7 @@ class StorageNetworkWorkbook:
                     action=self.action.value,
                     host=self.host.value,
                     revision=self.session.revision,
-                    start=utcnow().isoformat(),
+                    start=now.isoformat(),
                 )
             )
             self.receipt_summary.value = (
@@ -845,12 +906,17 @@ class StorageNetworkWorkbook:
                 + "</pre>"
             )
 
-        self.update_receipt_summary = receipt_summary
-        for control in (self.receipt, self.action, self.host):
-            control.observe(receipt_summary, names="value")
-        receipt_summary()
-        self.start_time = self.input("Actual start", utcnow().isoformat(), "action")
-        self.end_time = self.input("Actual end", utcnow().isoformat(), "action")
+            if matches and current and self.standalone_nfs():
+                self.receipt_summary.value += guide.action_card(
+                    action, host, existing_profile=session.object_exists("profile")
+                )
+
+        self.update_action_guidance = update_guidance
+        for control in (self.action, self.host):
+            control.observe(lambda change: self.refresh(), names="value")
+        initial_time = "" if self.standalone_nfs() else utcnow().isoformat()
+        self.start_time = self.input("Actual start", initial_time, "action")
+        self.end_time = self.input("Actual end", initial_time, "action")
         self.action_outcome = w.Dropdown(
             options=["unknown", "completed", "partial", "failed"],
             description="Actual outcome",
@@ -884,6 +950,16 @@ class StorageNetworkWorkbook:
         }
 
         def review():
+            if (
+                self.standalone_nfs()
+                and self.session.plan
+                and self.action.value.startswith("domain-")
+            ):
+                require(
+                    self.host.value == self.session.plan["storage"]["operation_host"],
+                    "Select the storage plan’s Host to Use.",
+                )
+            recovery_issue = self.recovery_issue.value
             receipt = self.mutate(
                 "review",
                 "capture_review",
@@ -896,8 +972,9 @@ class StorageNetworkWorkbook:
             )
             self._updating = True
             self.receipt.value = receipt
+            self.recovery_issue.value = recovery_issue
             self._updating = False
-            self.update_receipt_summary()
+            self.refresh()
 
         def action():
             self.mutate(
@@ -923,7 +1000,7 @@ class StorageNetworkWorkbook:
         rows = [
             self.action,
             self.host,
-            guide,
+            action_help,
             self.review_name,
             self.review_reason,
             self.recovery_issue,
@@ -932,6 +1009,7 @@ class StorageNetworkWorkbook:
             self.receipt_summary,
             self.start_time,
             self.end_time,
+            *([w.HTML(guide.time_help("action"))] if self.standalone_nfs() else []),
             self.action_outcome,
             self.operator,
             self.details,
@@ -970,11 +1048,12 @@ class StorageNetworkWorkbook:
         self.issue_impact = self.input("Impact", "", "issue-create")
         self.issue_owner = self.input("Owner", "", "issue-create")
         self.issue_id = self.input("Correction issue ID", "", "issue-correct")
+        correction_time = "" if self.standalone_nfs() else utcnow().isoformat()
         self.correction_start = self.input(
-            "Correction start", utcnow().isoformat(), "issue-correct"
+            "Correction start", correction_time, "issue-correct"
         )
         self.correction_end = self.input(
-            "Correction end", utcnow().isoformat(), "issue-correct"
+            "Correction end", correction_time, "issue-correct"
         )
         self.correction_outcome = w.Dropdown(
             options=["unknown", "completed", "partial", "failed"],
@@ -1022,6 +1101,7 @@ class StorageNetworkWorkbook:
             self.issue_id,
             self.correction_start,
             self.correction_end,
+            *([w.HTML(guide.time_help("correction"))] if self.standalone_nfs() else []),
             self.correction_outcome,
             self.correction_details,
             self.correction_action,

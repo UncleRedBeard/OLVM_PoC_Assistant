@@ -4,10 +4,18 @@ from __future__ import annotations
 
 from copy import deepcopy
 from datetime import datetime, timedelta
+from decimal import Decimal
 import re
 from uuid import uuid4
 
-from readiness_model import Session, stamp, utcnow, validate_plan, synthetic_session
+from readiness_model import (
+    canonical_fqdn,
+    Session,
+    stamp,
+    utcnow,
+    validate_plan,
+    synthetic_session,
+)
 from preparation_catalog import (
     RULESET,
     REVISION,
@@ -61,6 +69,52 @@ def identifier() -> str:
 def require(condition: bool, message: str) -> None:
     if not condition:
         raise ValueError(message)
+
+
+def standalone_nfs(plan):
+    return plan["topology"] == "standalone" and any(
+        r["id"] == "vm-data" and r["protocol"] == "NFS" for r in plan["resources"]
+    )
+
+
+def storage_client(plan, key):
+    stage, check, host, resource, _ = key.split("|")
+    if (stage, check, resource) == (
+        "storage-attach",
+        "P04",
+        "vm-data",
+    ) and standalone_nfs(plan):
+        return next(t["fqdn"] for t in plan["targets"] if t["id"] == host)
+    return None
+
+
+def canonical_export(value):
+    require(
+        isinstance(value, str) and ":/" in value,
+        "NFS evidence requires server:/export.",
+    )
+    server, path = value.split(":/", 1)
+    require(
+        bool(server) and not any(c.isspace() for c in server),
+        "Invalid NFS server identity.",
+    )
+    return canonical_fqdn(server) + ":/" + path
+
+
+def matching_export(value, expected):
+    try:
+        return canonical_export(value) == canonical_export(expected)
+    except ValueError:
+        return False
+
+
+def capacity_gap(capacity, budget):
+    if not budget:
+        return "Qualify the current R16 VM-data budget."
+    required_gib = budget["required_gib"]
+    if capacity is None or capacity < Decimal(required_gib):
+        return f"Usable NFS capacity must meet the R16 VM-data budget of {required_gib} GiB."
+    return ""
 
 
 def bounded_text(value: object, limit: int = 2000, empty: bool = True) -> bool:
@@ -601,6 +655,11 @@ class PreparationSession:
             binding=self._binding(),
         )
 
+        client = storage_client(self.plan, key)
+        if client is not None:
+            self.observations[key]["client_fqdn"] = client
+            self.observations[key]["r16_budget"] = self.nfs_budget(now)
+
     def _fresh(self, observation: dict, now: datetime):
         if self.pending:
             return "STALE", "Unrecorded edits must be recorded or explicitly discarded."
@@ -1050,8 +1109,25 @@ class PreparationSession:
             and self.result(precheck, now)[0] == "PASS"
         )
 
+    def nfs_budget(self, now):
+        key = "R16|plan|vm-data"
+        current = restore_a(self._data["current_a"])
+        if current.result(key, now)[0] != "PASS":
+            return None
+        row = current.observations[key]
+        return dict(
+            required_gib=row["values"]["required_gib"],
+            observed_at=row["observed_at"],
+            cycle_id=row["cycle_id"],
+        )
+
     def result(
-        self, key: str, now: datetime | None = None, *, legacy=False
+        self,
+        key: str,
+        now: datetime | None = None,
+        *,
+        legacy=False,
+        historical_receipt=False,
     ) -> tuple[str, str]:
         now = now or utcnow()
         fields = all_specs(self.plan).get(key)
@@ -1309,10 +1385,25 @@ class PreparationSession:
                     )
         elif check == "P04":
             assigned = next(r for r in self.plan["resources"] if r["id"] == resource)
-            if (
-                v["identity"] != assigned["identity"]
-                or v["protocol"] != assigned["protocol"]
-            ):
+            same_identity = v["identity"] == assigned["identity"]
+            if "client_fqdn" in o:
+                if canonical_fqdn(v["host_identity"]) != canonical_fqdn(
+                    o["client_fqdn"]
+                ):
+                    return "FAIL", "hostname -f must identify this selected NFS client."
+                if stage == "storage-attach" and subcheck == "prepare":
+                    budgets = [o["r16_budget"]]
+                    if not historical_receipt:
+                        budgets.append(self.nfs_budget(now))
+                    for budget in budgets:
+                        gap = capacity_gap(v["capacity"], budget)
+                        if gap:
+                            return ("FAIL" if budget else "BLOCKED"), gap
+                if ":/" in assigned["identity"]:
+                    same_identity = matching_export(
+                        v["identity"], assigned["identity"]
+                    ) and matching_export(v["server_export"], assigned["identity"])
+            if not same_identity or v["protocol"] != assigned["protocol"]:
                 return (
                     "FAIL",
                     "Observed storage identity/protocol differs from this resource binding.",
@@ -1862,6 +1953,12 @@ def fill_synthetic_stage(s: PreparationSession, now: datetime):
         if check == "P04":
             r = next(r for r in s.plan["resources"] if r["id"] == rid)
             values.update(identity=r["identity"], protocol=r["protocol"])
+            if rid == "vm-data" and standalone_nfs(s.plan):
+                values["host_identity"] = next(
+                    t["fqdn"] for t in s.plan["targets"] if t["id"] == target
+                )
+                if ":/" in r["identity"]:
+                    values["server_export"] = r["identity"]
         # Repeated fixture recollection uses unchanged facts where possible.
         previous = s.observations.get(key)
         if previous and previous["values"] != values:

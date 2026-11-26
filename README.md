@@ -34,6 +34,8 @@ Guide customers through native Oracle Linux Virtualization Manager (OLVM) instal
 
 **Three-node standalone walkthrough.** Start with a blank plan for the dedicated Manager and two KVM hosts. Follow the commands and capture instructions alongside each applicable Checkpoint A check, then use Checkpoint B to prepare each node. In **Deploy and verify**, review Manager setup, select the data center and cluster, and enroll host01 and host02 individually. Finish when the record shows current evidence for both distinct hosts **Up** in the intended cluster. Run shell commands on the named customer machine; portal steps use the administrator's browser. The OL8 reference path requires a qualified site build and content route. An OL9 Manager requires resolution of the package/precheck order. Pairing an OL8 Manager with an OL9 host requires separate qualification of the Manager repository refresh before enrolling that host.
 
+**Continue from both hosts Up.** For standalone NFS, return to Checkpoint B and prepare the assigned VM-data export on each host. Reconcile the deployment, then use **Storage and networks** to create one NFS data domain, verify both managed connections, define the VM network and vNIC profile, and map host01 and host02 in order. Each check shows what to run or click and which fields take the results. Synthetic practice finishes with host-side evidence for both hosts.
+
 Record the canonical Manager portal address and path. Keep sign-in redirects, credentials and URL tokens out of evidence. Older JSON records preserve the original evidence and belong in approved private storage.
 
 ## Current capabilities

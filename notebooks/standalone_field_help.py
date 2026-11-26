@@ -241,7 +241,7 @@ READINESS = {
     "required_gib": "Copy the independent template and test-VM budget in GiB as a number.",
     "assignment": "Record export path or LUN WWID, storage owner and both approved client/host mappings.",
     "shared": "Verify the same vm-data identity is assigned to both named hosts.",
-    "host_identity": "NFS: read client source address from ip route get to the NFS server. iSCSI: copy the value after InitiatorName=. FC: copy each HBA port_name WWPN.",
+    "host_identity": "NFS: copy only hostname -f for this client. Put the route interface and source address from ip route get in paths. iSCSI: copy the value after InitiatorName=. FC: copy each HBA port_name WWPN.",
     "mapping": "Match this client address/initiator/WWPN with the storage owner’s export or mask. Record the server and export or the target and LUN WWID.",
     "infrastructure_ok": "Compare this host’s active path and storage mapping with the assigned endpoint. Repeat independently for its peer.",
     "access_policy": "Record allowed NFS clients, rights and applicable UID/GID mapping from export policy, or approved initiators from array masking.",
@@ -289,6 +289,8 @@ for key in (
 
 
 PREPARATION = {
+    "uid": "Copy the numeric output of id -u vdsm on this host.",
+    "gid": "Copy the third colon-separated field from getent group kvm on this host.",
     "os_version": READINESS["os_version"],
     "architecture": READINESS["architecture"],
     "running_kernel": "Copy all of uname -r on this node, including architecture and UEK suffix when present.",

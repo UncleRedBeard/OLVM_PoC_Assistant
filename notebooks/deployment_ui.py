@@ -7,6 +7,7 @@ from html import escape
 import json
 import ipywidgets as w
 import standalone_guide
+import standalone_storage_network_guide as sn_guide
 import standalone_field_help as field_help
 from deployment_catalog import (
     ACTIONS,
@@ -530,7 +531,14 @@ class DeploymentWorkbook:
             self.evidence_box.children = (
                 *(
                     [
-                        w.HTML(standalone_guide.deployment_check(s, key)),
+                        w.HTML(
+                            standalone_guide.deployment_check(s, key)
+                            + (
+                                sn_guide.HANDOFF
+                                if key == "E03|host02" and sn_guide.applies(s.plan)
+                                else ""
+                            )
+                        ),
                         w.HTML(
                             field_help.field_map(
                                 (

@@ -7,9 +7,16 @@ import json
 from deployment_catalog import bindings as deployment_bindings
 from deployment_records import validate_payload as validate_deployment
 from preparation_catalog import specs, all_specs
-from preparation_model import PreparationSession, identifier, require, validate_fields
+from preparation_model import (
+    capacity_gap,
+    matching_export,
+    PreparationSession,
+    identifier,
+    require,
+    validate_fields,
+)
 from preparation_records import limits, MAX_BYTES
-from readiness_model import stamp, utcnow
+from readiness_model import canonical_fqdn, stamp, utcnow
 from storage_network_catalog import (
     RULESET,
     SOURCES,
@@ -254,6 +261,58 @@ class StorageNetworkSession:
             now,
         )
 
+    def standalone_nfs_walkthrough(self):
+        return bool(
+            self.plan
+            and self.plan["topology"] == "standalone"
+            and self.plan["storage"]["protocol"] == "NFS"
+            and self.plan["storage"]["mode"] == "new"
+        )
+
+    def object_exists(self, kind):
+        obj = self.plan[kind]
+        field = kind + "_id"
+        if obj["mode"] == "existing" or obj[field]:
+            return True
+        for action in self.actions.values():
+            if action["action"] not in ("network-define", "profile-configure"):
+                continue
+            previous = self.plans[action["revision"]]
+            if previous["dc_id"] != self.plan["dc_id"]:
+                continue
+            same_network = (
+                previous["network"]["plan_id"] == self.plan["network"]["plan_id"]
+                or previous["network"]["name"] == self.plan["network"]["name"]
+                or bool(
+                    self.plan["network"]["network_id"]
+                    and action["network_id"] == self.plan["network"]["network_id"]
+                )
+            )
+            if not same_network:
+                continue
+            if kind == "network" and (
+                action[field] or action["effects"]["network"]["state"] == "observed"
+            ):
+                return True
+            if (
+                kind == "profile"
+                and previous[kind]["plan_id"] == obj["plan_id"]
+                and action[field]
+            ):
+                return True
+        return False
+
+    def observation_expected(self, key, bind_client):
+        facts = expected(self.plan, key) if key in CHECKS else {}
+        if (
+            bind_client
+            and self.standalone_nfs_walkthrough()
+            and key in (*P04_KEYS, "SN02", "SN03")
+        ):
+            host = {"SN02": "host01", "SN03": "host02"}.get(key) or key.split("|")[1]
+            facts["client_fqdn"] = self.plan["hosts"][host]["fqdn"]
+        return facts
+
     def capture_review(
         self, action, host, reviewer, rationale, origin, now=None, recovery_issue=""
     ):
@@ -267,6 +326,11 @@ class StorageNetworkSession:
                 host=host,
                 revision=self.revision,
                 base_digest=self.base_digest,
+                **(
+                    {"walkthrough_version": 2}
+                    if self.standalone_nfs_walkthrough()
+                    else {}
+                ),
                 generations=deepcopy(self.generation),
                 observation_ids=[o["id"] for o in self.observations.values()],
                 expiry=self.horizon(),
@@ -345,7 +409,7 @@ class StorageNetworkSession:
                 + bool(self.observation_changes(key, values, origin, outcome)),
                 cycle_id=self.cycle["id"],
                 base_digest=self.base_digest,
-                expected=(expected(self.plan, key) if key in CHECKS else {}),
+                expected=self.observation_expected(key, bind_client=True),
                 reviewer=reviewer,
                 rationale=rationale,
                 method=method,
@@ -619,6 +683,14 @@ class StorageNetworkSession:
             self._invalidate(KEYS, effective, e["sequence"], e["at"])
 
     def _apply_review(self, e, p, at):
+        current_rules = "walkthrough_version" in p
+        if current_rules:
+            require(
+                self.standalone_nfs_walkthrough()
+                and type(p["walkthrough_version"]) is int
+                and p["walkthrough_version"] == 2,
+                "Invalid walkthrough review version.",
+            )
         exact(
             p,
             (
@@ -626,6 +698,7 @@ class StorageNetworkSession:
                 "host",
                 "revision",
                 "base_digest",
+                *(("walkthrough_version",) if current_rules else ()),
                 "generations",
                 "observation_ids",
                 "expiry",
@@ -656,7 +729,13 @@ class StorageNetworkSession:
             "Wrong procedure reference.",
         )
         require(
-            not self.gate(p["action"], p["host"], at, p["recovery_issue"]),
+            not self.gate(
+                p["action"],
+                p["host"],
+                at,
+                p["recovery_issue"],
+                current_rules=current_rules,
+            ),
             "Action prerequisites not satisfied.",
         )
         self.receipts[e["id"]] = {
@@ -844,7 +923,11 @@ class StorageNetworkSession:
         )
         require(
             digest(p["expected"])
-            == digest(expected(self.plan, key) if key in CHECKS else {}),
+            == digest(
+                self.observation_expected(
+                    key, bind_client="client_fqdn" in p["expected"]
+                )
+            ),
             "Expected values must match plan.",
         )
         if key in CHECKS:
@@ -1140,6 +1223,8 @@ class StorageNetworkSession:
                 stamp(row["at"]),
                 method=row["method"],
             )
+            if "client_fqdn" in row["expected"]:
+                view.observations[bkey]["client_fqdn"] = row["expected"]["client_fqdn"]
         return view
 
     def freshness(self, row, now):
@@ -1220,6 +1305,11 @@ class StorageNetworkSession:
                 ref = self.observations.get(f"P04|{host}|{part}")
                 if (
                     not ref
+                    or (
+                        "client_fqdn" in row["expected"]
+                        and canonical_fqdn(ref["values"]["host_identity"])
+                        != canonical_fqdn(row["expected"]["client_fqdn"])
+                    )
                     or v[part + "_ref"] != ref["id"]
                     or self.result(f"P04|{host}|{part}", now)[0] != "PASS"
                 ):
@@ -1442,7 +1532,7 @@ class StorageNetworkSession:
             for x in self.existing_attempts
         )
 
-    def gate(self, action, host, now=None, recovery_issue=""):
+    def gate(self, action, host, now=None, recovery_issue="", *, current_rules=True):
         now = now or utcnow()
         require(action in ACTIONS and host in HOSTS, "Unknown action/host.")
         if self.plan is None:
@@ -1461,6 +1551,17 @@ class StorageNetworkSession:
             gaps.append("Current settled cycle required.")
         transient = action.startswith("host-") and self.transient(host, now)
         gaps += self.upstream_gaps(now, host if transient else "")
+        walkthrough = current_rules and self.standalone_nfs_walkthrough()
+        if (
+            walkthrough
+            and action.startswith("domain-")
+            and host != self.plan["storage"]["operation_host"]
+        ):
+            gaps.append("Select the Host to Use recorded in the storage plan.")
+        if walkthrough and action == "network-define" and self.object_exists("network"):
+            gaps.append(
+                "Inspect the existing network, cluster assignment and profile. Bind their IDs and collect SN05/SN06. Review a separate change only if required."
+            )
         owed = []
         if action == "domain-create":
             current = self.observations.get("SN01")
@@ -1482,6 +1583,7 @@ class StorageNetworkSession:
                 )
             if not self.plan["storage"]["unused_authorized"]:
                 gaps.append("Unused authorized allocation required.")
+            budget = self.base.b.nfs_budget(now) if walkthrough else None
             for h in HOSTS:
                 b = deepcopy(self.base.b)
                 b.select_stage("storage-attach", h, self.plan["storage"]["resource_id"])
@@ -1493,8 +1595,22 @@ class StorageNetworkSession:
                         + "|"
                         + self.plan["storage"]["resource_id"]
                     ):
+                        if walkthrough:
+                            gap = capacity_gap(row["values"]["capacity"], budget)
+                            if gap:
+                                gaps.append(h + ": " + gap)
+                        if walkthrough and canonical_fqdn(
+                            row["values"]["host_identity"]
+                        ) != canonical_fqdn(self.plan["hosts"][h]["fqdn"]):
+                            gaps.append(
+                                "Recollect hostname -f on the selected NFS client " + h
+                            )
                         if any(
-                            row["values"].get(f) != v
+                            (
+                                not matching_export(row["values"].get(f), v)
+                                if walkthrough and f == "server_export"
+                                else row["values"].get(f) != v
+                            )
                             for f, v in protocol_values(self.plan, h).items()
                         ):
                             gaps.append("Prepared protocol backing mismatch for " + h)
@@ -1520,6 +1636,15 @@ class StorageNetworkSession:
                 gaps.append("Activation requires a known qualified attachment.")
         elif action.startswith("host-"):
             mapping = self.plan["mappings"][host]
+            if (
+                walkthrough
+                and transient
+                and self.observations["SN04"]["values"][host + "_state"]
+                != "Maintenance"
+            ):
+                gaps.append(
+                    "Restore and freshly verify current Maintenance on this host before using Verify connectivity. Confirm the peer remains Up."
+                )
             if not mapping["maintenance_required"] or not transient:
                 gaps.append(
                     "Qualified observed maintenance is required by the native host-network procedure."
@@ -1540,6 +1665,12 @@ class StorageNetworkSession:
             issue = self.issues.get(recovery_issue)
             if not issue or issue["resolutions"]:
                 gaps.append("Unknown/closed recovery issue.")
+            elif walkthrough and not set(issue["keys"]).intersection(
+                affected(action, host)
+            ):
+                gaps.append(
+                    "Select an open recovery issue affecting this action and host."
+                )
             else:
                 exempt = set(issue["keys"]).intersection(affected(action, host)) - {
                     "SN09",
@@ -1548,6 +1679,16 @@ class StorageNetworkSession:
                     "SN03",
                 }
         for key in owed:
+            if walkthrough and key in ("SN02", "SN03"):
+                client = "host01" if key == "SN02" else "host02"
+                for part in ("prepare", "access"):
+                    row = self.observations.get(f"P04|{client}|{part}")
+                    if row and canonical_fqdn(
+                        row["values"]["host_identity"]
+                    ) != canonical_fqdn(self.plan["hosts"][client]["fqdn"]):
+                        gaps.append(
+                            "Recollect hostname -f on the selected NFS client " + client
+                        )
             if key not in exempt and self.result(key, now)[0] != "PASS":
                 gaps.append(key + ": " + self.result(key, now)[1])
         for iid, issue in self.issues.items():
