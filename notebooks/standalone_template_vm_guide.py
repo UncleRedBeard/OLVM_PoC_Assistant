@@ -369,7 +369,7 @@ def observation(check):
     )
 
 
-def action_steps(action, plan, scope):
+def action_steps(action, plan, scope, *, endpoint_check="TV10"):
     if action == "import-template":
         artifact = plan["artifact"]
         return (
@@ -415,7 +415,9 @@ def action_steps(action, plan, scope):
             e for e in plan["guest"]["endpoints"] if e["id"] == scope["endpoint_id"]
         )
         instructions = (
-            "<p><b>In guest Bash</b> use the TV10 route lookup below. Confirm the approved remote address, interface and source before sending. The selected destination is <b>"
+            "<p><b>In guest Bash</b> use the "
+            + escape(endpoint_check)
+            + " route lookup below. Confirm the approved remote address, interface and source before sending. The selected destination is <b>"
             + escape(endpoint["destination"])
             + "</b>. The reviewed success criterion is <b>"
             + escape(endpoint["expected"])

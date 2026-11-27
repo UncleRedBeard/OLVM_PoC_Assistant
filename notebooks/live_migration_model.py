@@ -7,7 +7,7 @@ from template_vm_catalog import validate, REF
 from template_vm_records import validate_payload as validate_seed
 from storage_network_records import validate_payload as validate_upstream
 from storage_network_model import all_origins
-from live_migration_catalog import RULESET, SOURCES, validate_event
+from live_migration_catalog import RULESET, STANDALONE_RULESET, SOURCES, validate_event
 from live_migration_adapters import (
     seed_certificate,
     reference_inventory,
@@ -20,8 +20,15 @@ from live_migration_assessment import Assessment
 
 class LiveMigrationSession(Operations, Assessment):
     @classmethod
-    def _empty(cls, seed, now, owner=None):
+    def _empty(cls, seed, now, owner=None, ruleset=None):
         s = cls()
+        standalone = seed.base.base.plan["topology"] == "standalone"
+        ruleset = ruleset or (STANDALONE_RULESET if standalone else RULESET)
+        require(
+            ruleset == RULESET or standalone,
+            "Standalone migration rules require standalone topology.",
+        )
+        s.strict_from = 1 if ruleset == STANDALONE_RULESET else None
         s.owner = owner or identifier()
         s.seed = deepcopy(seed)
         s.upstream = deepcopy(seed.base)
@@ -30,12 +37,16 @@ class LiveMigrationSession(Operations, Assessment):
             record_id=s.owner,
             created_at=now.isoformat(),
             base=seed.to_dict(),
-            live_migration=dict(ruleset=RULESET, sources=list(SOURCES), events=[]),
+            live_migration=dict(ruleset=ruleset, sources=list(SOURCES), events=[]),
         )
         s.certificate = seed_certificate(seed, now)
         from live_migration_catalog import CERTIFICATE
 
         validate(s.certificate, CERTIFICATE)
+        if ruleset == RULESET:
+            from template_vm_catalog import REFS
+
+            validate(s.certificate["dependency_refs"], REFS)
         s.ancestry_contexts = historical_dependencies(s.seed)
         s.ancestry_blockers = ancestry_gaps(
             s.seed, s.upstream, now, s.ancestry_contexts
@@ -220,7 +231,7 @@ class LiveMigrationSession(Operations, Assessment):
         self.seed.check_projection_bounds()
 
     def _apply(self, event):
-        validate_event(event)
+        validate_event(event, self.standalone_rules(len(self.events) + 1))
         p = event["payload"]
         kind = event["kind"]
         at = stamp(event["at"])
@@ -320,6 +331,13 @@ class LiveMigrationSession(Operations, Assessment):
             self.needs_cycle = True
             self.generation += 1
         elif kind == "reopen":
+            if "ruleset" in e:
+                require(
+                    self.strict_from is None
+                    and self.seed.base.base.plan["topology"] == "standalone",
+                    "Unexpected migration rules transition.",
+                )
+                self.strict_from = e["seq"]
             self.needs_cycle = True
         else:
             self._issue_event(e, at)
@@ -525,6 +543,13 @@ class LiveMigrationSession(Operations, Assessment):
         )
 
     def reopen(self, origin="administrator", now=None):
-        return self.append(
-            "reopen", dict(reason="Reopened; collect fresh current facts."), origin, now
-        )
+        payload = dict(reason="Reopened; collect fresh current facts.")
+        if (
+            self.strict_from is None
+            and self.seed.base.base.plan["topology"] == "standalone"
+        ):
+            payload["ruleset"] = STANDALONE_RULESET
+        return self.append("reopen", payload, origin, now)
+
+    def standalone_rules(self, seq):
+        return self.strict_from is not None and seq >= self.strict_from

@@ -158,6 +158,15 @@ result reject creation of an action-capable continuation. This is a certificate
 of a derived result, not a fabricated TV11 event. Pure historical previews need
 no certificate; LM01 must contain the validated certificate before action review.
 
+New three-node standalone records use `live-migration-standalone-2`. Their
+certificate can hold up to 2,500 distinct owner/event pairs across the source
+journals. Each pair must resolve against the retained snapshots. Individual
+observations retain their 100-reference limit and the file limit remains 4 MiB.
+The original migration ruleset retains its 100-reference certificate. Opening a
+saved standalone record for further work appends a reopen event identifying
+the new rules for subsequent evidence. Historical events replay at their original
+rules and timestamps. SHE retains its existing ruleset.
+
 ## Checks and exact evidence
 
 Current observations bind to the plan, current cycle and placement generation.
@@ -184,6 +193,16 @@ matched, current, qualified evidence derives PASS. There is no editable pass fie
 | LM10 | `{phase, endpoint_id, probe_ref, endpoint_values}`; exact TV10 values for this endpoint; depends same-phase LM09 and its qualified endpoint-probe/latest succeeded report. One row per required endpoint; no one-endpoint proxy. |
 | LM11 | `{monitor_ref, samples, ended_at, coverage, limitations}`; samples2–600 Sample values, coverage Comparison, limitations Text. Depends original qualified monitor, final succeeded report and LM05/06; window starts before migration start and ends after completion plus post-move positive sample. Missing scheduled samples or unbounded clock uncertainty fail coverage; record failures without concealing them. |
 | LM12 | Derived only; no observe event permitted. Qualified historical ancestry/start, completed qualified migration, current LM01–03/06 and destination LM07–10, historically qualified LM11 coverage, same boot, no unresolved blockers, all-history provenance. Source LM04/05 remain frozen at-start prerequisites, not current destination obligations. |
+
+On the current standalone path, LM02 adds one `host_facts` row per host with its
+ID, state, independent collection time and eligibility comparison. LM03 adds
+`direction_checks` for each direction. Each row binds source and peer IDs, local
+and peer addresses, interface, collection time and path comparison. Both rows
+must describe the same pair of distinct unicast addresses in opposite directions.
+The monitor interface must match the qualified source guest NIC. Its first
+positive reply, including measured latency and clock uncertainty, must precede
+both the migration review and actual start. LM10 applies the standalone guest
+route, address-family and service-response checks used by Task 20.
 
 After migration completion, create a **destination** cycle at the new generation,
 with fresh upstream horizons, before LM06 and destination LM07–10. LM01–03 may be

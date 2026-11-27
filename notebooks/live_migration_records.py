@@ -1,6 +1,7 @@
 """Strict transactional schema7 persistence with independent embedded budgets."""
 
 from copy import deepcopy
+from datetime import timedelta
 from html import escape
 import json
 from deployment_records import report_json
@@ -21,7 +22,7 @@ from template_vm_records import (
     historical_record as old_preview,
 )
 from storage_network_model import retained_ids
-from live_migration_catalog import RULESET, SOURCES
+from live_migration_catalog import RULESET, STANDALONE_RULESET, SOURCES
 
 
 def limits(value, depth=0):
@@ -141,7 +142,7 @@ def validate_payload(data, now=None):
         ext = data["live_migration"]
         exact(ext, ("ruleset", "sources", "events"))
         require(
-            ext["ruleset"] == RULESET
+            ext["ruleset"] in (RULESET, STANDALONE_RULESET)
             and isinstance(ext["sources"], list)
             and 1 <= len(ext["sources"]) <= 60
             and len(set(ext["sources"])) == len(ext["sources"])
@@ -151,7 +152,9 @@ def validate_payload(data, now=None):
         require(isinstance(ext["events"], list), "Invalid events.")
         owner_inventory(data)
         seed = validate_seed(data["base"], created, historical=True)
-        s = LiveMigrationSession._empty(seed, created, data["record_id"])
+        s = LiveMigrationSession._empty(
+            seed, created, data["record_id"], ext["ruleset"]
+        )
         s._data["base"] = deepcopy(data["base"])
         s._data["live_migration"]["sources"] = list(ext["sources"])
         for event in ext["events"]:
@@ -302,6 +305,62 @@ def report_html(session, now=None):
     )
     plan = session.plan or {}
     placement = f"Intended {plan.get('source_host_id','unselected')} → {plan.get('destination_host_id','unselected')}; observed {session.placement or 'unknown/in transit'}; generation {session.generation}"
+    outcome = ""
+    if session.strict_from is not None and session.migration():
+        move = session.migration()
+        report = session.operation_state(session.ref(move["id"]))["report"]
+        dest = session.current("LM06")
+        boot = ((dest or {}).get("values") or {}).get("boot_id")
+        boot_status = (
+            "Changed boot identity retained"
+            if session.continuity_broken
+            else (
+                "Same boot ID observed"
+                if boot == session.boot
+                else "Awaiting destination boot evidence"
+            )
+        )
+        outcome = (
+            "<h2>Migration outcome</h2><p>Native outcome: "
+            + esc(report["outcome"])
+            + ". Original boot: "
+            + esc(session.seed.binding["boot_id"])
+            + ". Destination boot: "
+            + esc(boot or "unobserved")
+            + ". "
+            + boot_status
+            + ".</p>"
+        )
+        series = (session.current("LM11") or {}).get("values")
+        if series:
+            from live_migration_catalog import coverage_result
+
+            samples = series["samples"]
+            monitor = session.resolve_ref(series["monitor_ref"], ("action",))
+            start, end = stamp(monitor["started_at"]), stamp(series["ended_at"])
+            if report["ended_at"] and session.plan:
+                protocol = session.plan["observation_protocol"]
+                metrics = coverage_result(
+                    protocol,
+                    start,
+                    end,
+                    samples,
+                    stamp(move["started_at"]),
+                    stamp(report["ended_at"]),
+                )
+                slots = 1 + (end - start) // timedelta(
+                    milliseconds=protocol["interval_ms"]
+                )
+                unobserved = max(
+                    0, slots - len({x["index"] for x in samples if x["index"] <= slots})
+                )
+                outcome += (
+                    f"<p>Samples supplied: {len(samples)}. Failed exchanges: {metrics['failures']}. "
+                    f"Explicitly missing: {metrics['missing']}. Scheduled slots without a row: {unobserved}. "
+                    f"Longest consecutive sampled failure span: {metrics['longest_failure_span_ms']} ms. "
+                    f"Clock uncertainty: {protocol['uncertainty_ms']} ms. "
+                    "Read LM11 below for coverage qualification.</p>"
+                )
     history = "".join(
         "<details><summary>"
         + esc(e["seq"])
@@ -325,7 +384,9 @@ def report_html(session, now=None):
         + architecture_html(session)
         + "<p>"
         + esc(placement)
-        + "</p><p>"
+        + "</p>"
+        + outcome
+        + "<p>"
         + esc(summary["limits"])
         + "</p><table><tr><th>Check</th><th>Result</th><th>Reason</th></tr>"
         + rows

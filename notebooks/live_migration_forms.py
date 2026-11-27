@@ -18,7 +18,7 @@ NUMBERS = set(INTEGER_FIELDS) | {
 
 
 class MigrationForm:
-    def __init__(self, schema, value, changed, label=""):
+    def __init__(self, schema, value, changed, label="", clock_hints=False):
         self.schema = schema
         self.children = {}
         self.items = []
@@ -39,6 +39,7 @@ class MigrationForm:
                 initial(schema.nullable) if value is None else value,
                 changed,
                 label,
+                clock_hints,
             )
             self.optional.observe(lambda c: changed(), names="value")
             self.view = w.VBox(
@@ -51,7 +52,9 @@ class MigrationForm:
         elif isinstance(schema, dict):
             value = value if isinstance(value, dict) else initial(schema)
             self.children = {
-                k: MigrationForm(sub, value.get(k, initial(sub)), changed, k)
+                k: MigrationForm(
+                    sub, value.get(k, initial(sub)), changed, k, clock_hints
+                )
                 for k, sub in schema.items()
             }
             self.view = w.VBox(
@@ -60,7 +63,7 @@ class MigrationForm:
             )
         elif hasattr(schema, "item_schema"):
             self.items = [
-                MigrationForm(schema.item_schema, v, changed, label)
+                MigrationForm(schema.item_schema, v, changed, label, clock_hints)
                 for v in value
                 if isinstance(value, list)
             ]
@@ -72,7 +75,11 @@ class MigrationForm:
                 require(len(self.items) < schema.maximum, "Collection limit reached.")
                 self.items.append(
                     MigrationForm(
-                        schema.item_schema, initial(schema.item_schema), changed, label
+                        schema.item_schema,
+                        initial(schema.item_schema),
+                        changed,
+                        label,
+                        clock_hints,
                     )
                 )
                 box.children = tuple(item.view for item in self.items)
@@ -121,6 +128,10 @@ class MigrationForm:
                 self.control = w.Text(value="" if value is None else str(value), **args)
             self.control.observe(lambda c: changed(), names="value")
             self.view = self.control
+            if clock_hints and label.endswith("_at"):
+                from standalone_live_migration_guide import CLOCK
+
+                self.view = w.VBox([self.control, w.HTML(CLOCK)])
 
     def value(self):
         if self.delegate:

@@ -21,7 +21,13 @@ from template_vm_catalog import (
     enum,
     validate,
 )
-from live_migration_catalog import SAMPLE, PROTOCOL, CERTIFICATE, SOURCES as LM_SOURCES
+from live_migration_catalog import SAMPLE, PROTOCOL, SOURCES as LM_SOURCES
+
+# Maintenance certifies the direct LM12 inputs. Its embedded migration record
+# retains the larger, transitive Task 20 certificate under its own contract.
+CERTIFICATE = dict(
+    owner=ID, cutoff_seq=integer, evaluated_at=time, dependency_refs=REFS
+)
 
 RULESET = "host-maintenance-1"
 SOURCES = [*LM_SOURCES, "S55", "S56", "S57", "S58", "S59"]

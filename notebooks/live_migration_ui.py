@@ -3,6 +3,7 @@
 from copy import deepcopy
 from datetime import timedelta
 from html import escape
+import json
 from pathlib import Path
 from deployment_records import report_json
 import ipywidgets as w
@@ -17,8 +18,9 @@ from template_vm_ui import (
 from template_vm_catalog import COMPARISON
 from storage_network_model import digest
 from live_migration_forms import MigrationForm
-from live_migration_catalog import PAYLOADS, VALUES, CHECKS, LABELS, PROTOCOL
+from live_migration_catalog import PAYLOADS, CHECKS, LABELS, observation_schema
 from live_migration_model import LiveMigrationSession
+import standalone_live_migration_guide as guide
 from live_migration_records import (
     load_record,
     save_record,
@@ -84,6 +86,9 @@ class LiveMigrationWorkbook:
         self.status = w.HTML()
         self.history = w.HTML()
         self.placement = w.HTML()
+        self.reviewed_steps = w.HTML()
+        self.sample_log = w.Textarea(description="Sample rows", layout=full_layout())
+        self.sample_log.observe(lambda c: self.mark("observe/LM11"), names="value")
         self.origin = w.Dropdown(
             options=("administrator", "synthetic"), description="Evidence origin"
         )
@@ -117,6 +122,7 @@ class LiveMigrationWorkbook:
             options=("monitor", "migrate", "file-probe", "endpoint-probe"),
             description="Action",
         )
+        self.action_selector.observe(lambda c: self.clear_steps(), names="value")
         self.event_selector = w.Dropdown(
             options=(
                 "action",
@@ -155,6 +161,7 @@ class LiveMigrationWorkbook:
             [
                 w.HTML(
                     "<h2>Live migration</h2><p>One test VM, one observed move, fresh destination checks. Native actions remain administrator-run.</p>"
+                    + guide.HANDOFF
                 ),
                 w.HBox(
                     [
@@ -214,9 +221,21 @@ class LiveMigrationWorkbook:
 
     def mark(self, group):
         if not self.updating:
+            self.clear_steps()
             self.dirty.add(group)
             if self.session:
                 self.session.pending = True
+
+    def clear_steps(self):
+        if hasattr(self, "reviewed_steps"):
+            self.reviewed_steps.value = ""
+
+    @property
+    def standalone(self):
+        return (
+            self.session
+            and self.session.seed.base.base.plan["topology"] == "standalone"
+        )
 
     def linked_pending(self):
         return bool(
@@ -258,6 +277,7 @@ class LiveMigrationWorkbook:
         self.session = session
         self.preview = None
         self.forms = {}
+        self.reset_sample_log()
         self.dirty.clear()
         session.pending = False
         self.linked_digest = digest(self.tv.session.to_dict()) if linked else None
@@ -293,7 +313,12 @@ class LiveMigrationWorkbook:
 
     def group_form(self, group, schema, value):
         if group not in self.forms:
-            self.forms[group] = MigrationForm(schema, value, lambda: self.mark(group))
+            self.forms[group] = MigrationForm(
+                schema,
+                value,
+                lambda: self.mark(group),
+                clock_hints=bool(self.standalone),
+            )
         return self.forms[group]
 
     def draft_panel(self, group, schema, value, submit):
@@ -332,6 +357,13 @@ class LiveMigrationWorkbook:
             clock="",
             uncertainty_ms=0,
         )
+        if self.standalone:
+            p["observation_protocol"].update(
+                method=self.session.seed.plan["guest"]["endpoints"][0]["method"],
+                interval_ms=5000,
+                max_samples=60,
+                max_duration_ms=300000,
+            )
         return p
 
     def render(self):
@@ -339,6 +371,12 @@ class LiveMigrationWorkbook:
             self.status.value = "<p>Continue a qualified template/VM record, or explore a labeled practice example.</p>"
             return
         s = self.session
+        # Defaults refer to the plan, cycle and placement that exist now. Only
+        # forms actually edited by the administrator retain their old bindings.
+        self.forms = {
+            key: form for key, form in self.forms.items() if key in self.dirty
+        }
+        self.clear_steps()
         self.stage_controls[0].children = (
             self.draft_panel(
                 "plan", PAYLOADS["plan"], self.plan_value(), lambda: self.submit("plan")
@@ -388,6 +426,15 @@ class LiveMigrationWorkbook:
             self.draft_panel(
                 "review", PAYLOADS["review"], review, lambda: self.submit("review")
             ),
+            *(
+                [
+                    self.button("Show reviewed steps", self.show_reviewed_steps),
+                    self.reviewed_steps,
+                    w.HTML(guide.REPORT_HELP),
+                ]
+                if self.standalone
+                else []
+            ),
             self.event_selector,
             self.report_source,
             self.button("Prepare actual report draft", self.prepare_report),
@@ -399,6 +446,20 @@ class LiveMigrationWorkbook:
             ),
         )
         self.stage_controls[5].children = (self.history,)
+        if self.standalone:
+            for index, text in enumerate(guide.STAGES):
+                help_html = "<p>" + escape(text) + "</p>"
+                if index == 0:
+                    help_html += guide.plan_help(s)
+                if index == 1:
+                    help_html += (
+                        "<p>Current upstream evidence horizon: "
+                        + escape(str(s.upstream.horizon()))
+                        + "</p>"
+                        + guide.CLOCK
+                    )
+                box = self.stage_controls[index]
+                box.children = (w.HTML(help_html), *box.children)
         self.show_observation()
         self.show_event()
 
@@ -408,7 +469,8 @@ class LiveMigrationWorkbook:
         s = self.session
         check = self.selector.value
         group = "observe/" + check
-        v = initial(VALUES[check])
+        shape = observation_schema(check, s.standalone_rules(len(s.events) + 1))
+        v = initial(shape)
         if check == "LM01":
             v.update(
                 upstream_ref=s.upstream_ref, seed_certificate=deepcopy(s.certificate)
@@ -436,16 +498,179 @@ class LiveMigrationWorkbook:
         schema = deepcopy(PAYLOADS["observe"])
         from template_vm_catalog import nullable
 
-        value_schema = deepcopy(VALUES[check])
+        value_schema = deepcopy(shape)
         if check == "LM01":
             value_schema.pop("seed_certificate")
             value_schema.pop("upstream_ref")
         schema["values"] = nullable(value_schema)
+        if self.standalone and s.plan and s.cycle:
+            self.bind_observation(check, payload)
         self.observation_box.children = (
+            *([w.HTML(guide.observation(s, check))] if self.standalone else []),
             self.draft_panel(
                 group, schema, payload, lambda: self.submit("observe", group)
             ),
         )
+        if self.standalone and check == "LM11":
+            self.observation_box.children += (
+                w.HTML(
+                    "<p>Alternatively paste just the JSON sample rows, one per line. Keep the header and footer for the operation times. This button uses the pasted series in place of the manual samples for this observation.</p>"
+                ),
+                self.sample_log,
+                self.button("Record LM11 using pasted samples", self.submit_sample_log),
+            )
+
+    def bind_observation(self, check, payload):
+        """Suggest record links only. Measurements and judgments are independent."""
+        s = self.session
+        v = payload["values"]
+        phase = s.cycle["phase"]
+        needed = {
+            "LM01": (),
+            "LM02": ("LM01",),
+            "LM03": ("LM01", "LM02"),
+            "LM04": ("LM01", "LM02", "LM03"),
+            "LM05": ("LM04",),
+            "LM06": ("LM01", "LM02", "LM03"),
+            "LM07": ("LM06" if phase == "destination" else "LM01",),
+            "LM08": ("LM07",),
+            "LM09": ("LM06" if phase == "destination" else "LM01",),
+            "LM10": ("LM09",),
+            "LM11": ("LM05", "LM06"),
+        }[check]
+        refs = [s.ref(row["id"]) for name in needed if (row := s.current(name))]
+        if check == "LM03":
+            v["host_checks"] = [
+                dict(host_id=h, **paths) for h, paths in s.host_refs().items()
+            ]
+        if check in ("LM02", "LM03") and s.standalone_rules(len(s.events) + 1):
+            hosts = s.plan["context"]["host_ids"]
+            key = "host_facts" if check == "LM02" else "direction_checks"
+            shape = observation_schema(check, True)[key].item_schema
+            for i, host in enumerate(hosts):
+                item = initial(shape)
+                if check == "LM02":
+                    item["host_id"] = host
+                else:
+                    item.update(from_host=host, to_host=hosts[1 - i])
+                v[key].append(item)
+        if check == "LM04":
+            if any(
+                e["kind"] in ("reopen", "upstream-refresh") for e in s.events.values()
+            ):
+                rows = [
+                    s.current(name, phase="baseline")
+                    for name in ("LM07", "LM08", "LM09")
+                ]
+                rows += [
+                    s.current("LM10", ep["id"], "baseline")
+                    for ep in s.seed.plan["guest"]["endpoints"]
+                ]
+                v["guest_refs"] = [s.ref(row["id"]) for row in rows if row]
+            else:
+                rows = [
+                    s.seed.current(name) for name in ("TV05", "TV06", "TV07", "TV08")
+                ]
+                rows += [
+                    s.seed.current("TV09", q["id"])
+                    for q in s.seed.plan["guest"]["dns_questions"]
+                ]
+                rows += [
+                    s.seed.current("TV10", ep["id"])
+                    for ep in s.seed.plan["guest"]["endpoints"]
+                ]
+                v["guest_refs"] = [s.seed.ref(row["id"]) for row in rows if row]
+        if check == "LM11" and (first := s.current("LM05")):
+            payload.update(
+                cycle_ref=first["cycle_ref"], binding=deepcopy(first["binding"])
+            )
+        targets = {
+            "LM05": ("monitor", "monitor_ref"),
+            "LM06": ("migrate", "migration_ref"),
+            "LM08": ("file-probe", "probe_ref"),
+            "LM10": ("endpoint-probe", "probe_ref"),
+            "LM11": ("monitor", "monitor_ref"),
+        }
+        if check in targets:
+            action, key = targets[check]
+            op = next(
+                (a for a in reversed(s.actions.values()) if a["action"] == action), None
+            )
+            if op:
+                ref = s.ref(op["id"])
+                v[key] = ref
+                refs += [ref, s.ref(s.operation_state(ref)["latest"]["id"])]
+                if check == "LM10":
+                    v["endpoint_id"] = op["scope"]["endpoint_id"]
+        payload["dependency_refs"] = []
+        for ref in refs:
+            if ref not in payload["dependency_refs"]:
+                payload["dependency_refs"].append(ref)
+
+    def show_reviewed_steps(self):
+        self.clear_steps()
+        self.settled()
+        self.check_link()
+        s = self.session
+        now = self.clock()
+        action = self.action_selector.value
+        receipt = next(
+            (r for r in reversed(s.receipts.values()) if r["action"] == action), None
+        )
+        require(receipt, "Record the review for this action first.")
+        scope = receipt["scope"]
+        gaps = s.gate(action, scope, now, receipt["recovery_of"])
+        require(not gaps, "Review blocked: " + "; ".join(gaps[:4]))
+        rows = [s.ref(r["id"]) for r in s.required_rows(action) if r]
+        require(
+            receipt["prerequisite_refs"] == rows
+            and receipt["cycle_ref"] == s.cycle_ref
+            and receipt["plan_ref"] == s.plan_ref,
+            "Current evidence differs. Record a fresh review.",
+        )
+        prospective = dict(
+            id=None,
+            seq=len(s.events) + 1,
+            action=action,
+            scope=scope,
+            receipt_ref=s.ref(receipt["id"]),
+            started_at=now.isoformat(),
+        )
+        require(
+            s.valid_at_start(prospective),
+            "This review has expired, was consumed or no longer covers the start. Recheck and record a fresh review.",
+        )
+        self.reviewed_steps.value = (
+            "<p>Reviewed scope at "
+            + escape(now.isoformat())
+            + ". Recheck immediately before acting. Review expires at "
+            + escape(receipt["expires_at"])
+            + ".</p>"
+            + guide.action_steps(s, action, scope)
+        )
+
+    def reset_sample_log(self):
+        self.updating = True
+        try:
+            self.sample_log.value = ""
+        finally:
+            self.updating = False
+
+    def submit_sample_log(self):
+        from template_vm_records import unique_object
+        from live_migration_catalog import SAMPLE, validate
+
+        raw = self.sample_log.value
+        require(len(raw.encode("utf-8")) <= 256 * 1024, "Sample text is too large.")
+        lines = raw.splitlines()
+        require(
+            2 <= len(lines) <= self.session.plan["observation_protocol"]["max_samples"],
+            "Paste the agreed number of sample rows.",
+        )
+        samples = [json.loads(line, object_pairs_hook=unique_object) for line in lines]
+        for sample in samples:
+            validate(sample, SAMPLE)
+        self.submit("observe", "observe/LM11", samples=samples)
 
     def show_event(self):
         if not self.session:
@@ -552,7 +777,7 @@ class LiveMigrationWorkbook:
         self.mark("review")
         self.render()
 
-    def submit(self, kind, group=None):
+    def submit(self, kind, group=None, samples=None):
         group = group or kind
         require(self.session is not None, "Open a migration record first.")
         self.check_link()
@@ -562,6 +787,16 @@ class LiveMigrationWorkbook:
         candidate = deepcopy(self.session)
         candidate.pending = False
         payload = self.forms[group].value()
+        if group == "observe/LM11" and self.sample_log.value:
+            require(
+                samples is not None,
+                "Use Record LM11 using pasted samples or clear the sample text before recording manual samples.",
+            )
+            require(
+                payload["values"] is not None,
+                "Select collected values before recording samples.",
+            )
+            payload["values"]["samples"] = samples
         if (
             kind == "observe"
             and payload["values"] is not None
@@ -572,6 +807,8 @@ class LiveMigrationWorkbook:
                 upstream_ref=candidate.upstream_ref,
             )
         ref = candidate.append(kind, payload, self.origin.value, self.clock())
+        if group == "observe/LM11":
+            self.reset_sample_log()
         self.session = candidate
         self.dirty.discard(group)
         self.forms.pop(group, None)
@@ -597,6 +834,8 @@ class LiveMigrationWorkbook:
                 self.dirty.discard(g)
             if group == "import":
                 self.import_path.value = ""
+            if group in ("observe", "observe/LM11"):
+                self.sample_log.value = ""
         finally:
             self.updating = False
         if self.session:

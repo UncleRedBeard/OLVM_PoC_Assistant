@@ -17,6 +17,7 @@ from template_vm_catalog import (
     QUALREF,
     text,
     integer,
+    ip,
     time,
     array,
     nullable,
@@ -25,6 +26,7 @@ from template_vm_catalog import (
 )
 
 RULESET = "live-migration-1"
+STANDALONE_RULESET = "live-migration-standalone-2"
 SOURCES = [
     "S19",
     "S27",
@@ -99,7 +101,12 @@ SAMPLE = dict(
     latency_ms=nullable(nonnegative),
 )
 CERTIFICATE = dict(
-    owner=ID, cutoff_seq=integer, evaluated_at=time, dependency_refs=REFS
+    owner=ID,
+    cutoff_seq=integer,
+    evaluated_at=time,
+    # This certificate spans the retained journals. Ordinary observations
+    # still use the 100-reference cap; the record keeps its 4 MiB budget.
+    dependency_refs=array(REF, 1, 2500, True),
 )
 PLAN = dict(
     context=CONTEXT,
@@ -285,7 +292,38 @@ PAYLOADS = {
 }
 
 
-def validate_event(event):
+def observation_schema(check, standalone):
+    schema = VALUES[check]
+    if standalone and check == "LM03":
+        return dict(
+            schema,
+            direction_checks=array(
+                dict(
+                    from_host=ID,
+                    to_host=ID,
+                    local_ip=ip,
+                    peer_ip=ip,
+                    interface=text,
+                    observed_at=time,
+                    path=COMPARISON,
+                ),
+                0,
+                2,
+            ),
+        )
+    if standalone and check == "LM02":
+        return dict(
+            schema,
+            host_facts=array(
+                dict(host_id=ID, state=text, observed_at=time, eligibility=COMPARISON),
+                0,
+                2,
+            ),
+        )
+    return schema
+
+
+def validate_event(event, standalone=False):
     validate(
         event,
         dict(
@@ -298,14 +336,17 @@ def validate_event(event):
         ),
     )
     p = event["payload"]
-    validate(p, PAYLOADS[event["kind"]])
+    schema = PAYLOADS[event["kind"]]
+    if event["kind"] == "reopen" and "ruleset" in p:
+        schema = dict(schema, ruleset=enum(STANDALONE_RULESET))
+    validate(p, schema)
     if event["kind"] == "observe":
         require(
             (p["values"] is None) == (p["outcome"] == "unavailable"),
             "Unavailable observations alone have null values.",
         )
         if p["values"] is not None:
-            validate(p["values"], VALUES[p["check"]])
+            validate(p["values"], observation_schema(p["check"], standalone))
         require(
             all(
                 p["binding"][k] is not None

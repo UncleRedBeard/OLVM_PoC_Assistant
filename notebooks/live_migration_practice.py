@@ -102,18 +102,41 @@ def values(s, check, at, endpoint=None):
             she_duties=cmp() if s.plan["context"]["she_engine_vm_id"] else None,
         )
     if check == "LM02":
-        return dict(
+        v = dict(
             source_state="Up",
             destination_state="Up",
             cluster_cpu=cmp(),
             capacity=cmp(),
             policies_devices=cmp(),
         )
+        if s.standalone_rules(len(s.events) + 1):
+            v["host_facts"] = [
+                dict(
+                    host_id=h, state="Up", observed_at=at.isoformat(), eligibility=cmp()
+                )
+                for h in s.plan["context"]["host_ids"]
+            ]
+        return v
     if check == "LM03":
-        return dict(
+        v = dict(
             host_checks=[dict(host_id=h, **refs) for h, refs in s.host_refs().items()],
             migration_path=cmp(),
         )
+        if s.standalone_rules(len(s.events) + 1):
+            hosts = s.plan["context"]["host_ids"]
+            v["direction_checks"] = [
+                dict(
+                    from_host=h,
+                    to_host=hosts[1 - i],
+                    local_ip="192.0.2." + str(10 + i),
+                    peer_ip="192.0.2." + str(11 - i),
+                    interface="synthetic0",
+                    observed_at=at.isoformat(),
+                    path=cmp(),
+                )
+                for i, h in enumerate(hosts)
+            ]
+        return v
     if check == "LM04":
         return dict(
             guest_refs=[

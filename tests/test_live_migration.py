@@ -112,7 +112,9 @@ class MigrationTests(unittest.TestCase):
             perform(s, "monitor", at, outcome="partial")
             observe(s, "LM05", at)
             scope = s.scope_for("migrate")
-            receipt = s.review("migrate", scope, at, "synthetic")
+            receipt = s.review(
+                "migrate", scope, at + timedelta(milliseconds=10), "synthetic"
+            )
             later = at + timedelta(seconds=1)
             if issue:
                 s.append(

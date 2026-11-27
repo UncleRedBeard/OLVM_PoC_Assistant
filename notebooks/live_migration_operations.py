@@ -1,5 +1,6 @@
 """Same-execution reporting and immutable action-specific identities."""
 
+from datetime import timedelta
 from readiness_model import stamp
 
 
@@ -259,6 +260,27 @@ class Operations:
                 gaps.append("Unresolved issue: " + issue["summary"])
         return gaps
 
+    def positive_before(self, row, instant, seq):
+        if not self.standalone_rules(seq):
+            return True
+        sample = row["values"]["first_sample"]
+        bound = self.resolve_ref(row["plan_ref"])["observation_protocol"][
+            "uncertainty_ms"
+        ]
+        if (
+            sample["result"] != "success"
+            or sample["observed_at"] is None
+            or sample["latency_ms"] is None
+        ):
+            return False
+        # Logs timestamp probe launch. The measured exchange and the independent
+        # collection of its reply must both precede the reviewed instant.
+        available_ms = (instant - stamp(sample["observed_at"])).total_seconds() * 1000
+        return (
+            sample["latency_ms"] + bound < available_ms
+            and (instant - stamp(row["observed_at"])).total_seconds() * 1000 > bound
+        )
+
     def gate(self, action, scope, now, recovery=None):
         gaps = self.upstream_gaps(now)
         if action in ("monitor", "migrate") and (
@@ -305,6 +327,35 @@ class Operations:
                     + (row["check"] if row else "observation")
                 )
         if action in ("monitor", "migrate"):
+            if self.standalone_rules(len(self.events) + 1):
+                baseline = self.current("LM04")
+                links = ((baseline or {}).get("values") or {}).get("guest_refs", [])
+                interface = None
+                for ref in links:
+                    if ref["owner"] == self.seed.owner:
+                        row = self.seed.resolve_ref(ref)
+                        current = self.seed.current("TV08")
+                        if (
+                            row.get("check") == "TV08"
+                            and current
+                            and row["id"] == current["id"]
+                        ):
+                            interface = (row["values"] or {}).get("interface")
+                    elif ref["owner"] == self.owner:
+                        row = self.resolve_ref(ref)
+                        current = self.current("LM09", phase="baseline")
+                        if (
+                            row.get("check") == "LM09"
+                            and current
+                            and row["id"] == current["id"]
+                        ):
+                            interface = (
+                                (row["values"] or {}).get("network_values") or {}
+                            ).get("interface")
+                if interface != self.plan["observation_protocol"]["interface"]:
+                    gaps.append(
+                        "Monitor interface must match the qualified source guest NIC."
+                    )
             if self.migration() or self.retained_attempts:
                 gaps.append("The one migration attempt is consumed.")
             if self.cycle["phase"] != "baseline":
@@ -321,8 +372,11 @@ class Operations:
                 not row
                 or not row["values"]
                 or not self.active_monitor(row["values"]["monitor_ref"], now)
+                or not self.positive_before(row, now, len(self.events) + 1)
             ):
-                gaps.append("Original qualified monitor must still be active.")
+                gaps.append(
+                    "Active qualified monitor and positive sample strictly before review, including clock uncertainty, required."
+                )
         if recovery is not None and not self.recovery_valid(recovery, action, scope):
             gaps.append("Recovery is restricted to the exact corrected terminal probe.")
         gaps += self.history_blockers(now, recovery, scope, action)
@@ -657,7 +711,11 @@ class Operations:
                 ),
                 None,
             )
-            if not row or not self.active_monitor(row["values"]["monitor_ref"], start):
+            if (
+                not row
+                or not self.active_monitor(row["values"]["monitor_ref"], start)
+                or not self.positive_before(row, start, action["seq"])
+            ):
                 return False
         return True
 

@@ -33,6 +33,26 @@ no Engine move, HA/failover or maintenance procedure.
 
 ## 1. Identify the intended move
 
+In **Template and test VM**, finish the ten guest and infrastructure checks and leave
+the test VM running. In **Live migration**, select **Continue qualified template/VM**.
+For a saved VM record, use **Record path → Open record → Continue qualified schema6 preview**.
+
+If only VM evidence is due, reopen the saved JSON in **Template and test VM**,
+open a fresh verification cycle and collect the due observations. The published
+Task 20 practice example retains an earlier file-probe issue. If its resolution
+is stale, select **Native reviews, outcomes and bindings → Recover ended probe**,
+choose the original file probe and issue, and review a fresh file probe with a new
+request ID. Record its actual result and new TV07 reading, then record the
+correction and resolve the same issue with the recheck. Collect fresh network
+and DNS readings, review the endpoint probe and record TV10. When all ten checks
+pass, continue the current record. Preserve the original creation, boot and action times.
+
+If earlier storage or deployment evidence has also expired, follow the notebook’s
+**My saved VM checks have expired** instructions using the matching saved ancestors.
+Reconciliation embeds additional history. The published practice record can exceed
+4 MiB on this route. If the workbook reports that limit, preserve the records and
+review the stop with your SC. Use actual collection times in a customer environment.
+
 **Purpose:** distinguish the actual running VM from a similarly named VM, and
 choose the peer host intentionally. In the Administration Portal, inspect the VM,
 its host, cluster and attached objects. Retain Engine/DC/cluster IDs, template and
@@ -87,12 +107,13 @@ Before reviewing migration, agree a bounded observation protocol: exact VM/boot,
 interface and endpoint, installed tool/version/options, sampling interval, maximum
 sample count/duration, clock source/offset uncertainty, result semantics and where
 the sanitized observation record will be retained. Use an existing qualified guest
-connectivity method (S45), not a new workload generator. No generic command is
-provided: installed options and measurement semantics must first be qualified.
+connectivity method (S45). The standalone notebook displays a guest-side, bounded
+ICMP or HTTPS example after the monitor review. Qualify the installed options,
+clock uncertainty and endpoint criterion before running it.
 The endpoint must be an agreed off-guest target; loopback or the guest's own address
-does not demonstrate traversal of the VM network. A practical project default is one sample per second for at most ten minutes, with
-at most600 samples, shortened if sufficient; it is not a support or availability
-threshold. Do not use an unbounded loop. Monitoring must start and show an initial
+does not demonstrate traversal of the VM network. The standalone example plans
+60 samples at five-second intervals over at most five minutes. Allow enough
+time inside the cap for the final probe to finish. Monitoring must start and show an initial
 positive sample before migration review; final monitoring evidence is not a
 prerequisite for that review.
 

@@ -45,6 +45,7 @@ def seed_certificate(seed, at):
         + "; ".join(summary["blockers"][:3]),
     )
     refs = {}
+    pending = []
 
     def collect(value):
         if isinstance(value, dict):
@@ -53,7 +54,9 @@ def seed_certificate(seed, at):
                 if key == (seed.owner, seed.owner):
                     return
                 require(key in inventory, "Unresolved certificate dependency.")
-                refs[key] = deepcopy(value)
+                if key not in refs:
+                    refs[key] = deepcopy(value)
+                    pending.append(key)
             else:
                 for child in value.values():
                     collect(child)
@@ -96,16 +99,8 @@ def seed_certificate(seed, at):
                 evidence = transition["evidence"]
                 preparation.observation(evidence)
                 collect(dict(owner=preparation_owner, id=evidence))
-    pending = list(refs)
-    done = set()
     while pending:
-        key = pending.pop()
-        if key in done:
-            continue
-        done.add(key)
-        if key in inventory:
-            collect(inventory[key])
-        pending.extend(k for k in refs if k not in done)
+        collect(inventory[pending.pop()])
     return dict(
         owner=seed.owner,
         cutoff_seq=len(seed.events),
@@ -138,10 +133,11 @@ class GuestView:
         return self.seed.current(check, obligation)
 
 
-def guest_compare(session, check, values, binding, phase, observed_at):
+def guest_compare(session, check, values, binding, phase, observed_at, seq):
     validate(values, VALUES[check])
     return GuestView(session, binding, phase).compare(
-        dict(check=check, values=values, observed_at=observed_at)
+        dict(check=check, values=values, observed_at=observed_at),
+        standalone_rules=session.standalone_rules(seq),
     )
 
 

@@ -343,7 +343,10 @@ class BoundaryTests(unittest.TestCase):
         monitor = perform(s, "monitor", at, outcome="partial")
         observe(s, "LM05", at)
         self.assertTrue(s.active_monitor(monitor, at))
-        self.assertFalse(s.gate("migrate", s.scope_for("migrate"), at))
+        self.assertTrue(s.gate("migrate", s.scope_for("migrate"), at))
+        self.assertFalse(
+            s.gate("migrate", s.scope_for("migrate"), at + timedelta(milliseconds=10))
+        )
 
     def test_reboot_or_guest_loss_cannot_be_healed_by_current_passing_rows(self):
         for kind, value in (("boot", "new-boot"), ("guest", "lost")):

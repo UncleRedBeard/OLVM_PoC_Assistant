@@ -1,6 +1,7 @@
 """Current destination evidence and historical continuity are separate claims."""
 
 from copy import deepcopy
+from ipaddress import ip_address
 from pathlib import PurePosixPath
 from readiness_model import stamp, utcnow
 from live_migration_catalog import CHECKS, PENDING, coverage_result
@@ -309,6 +310,17 @@ class Assessment:
             ok = v["source_state"] == v["destination_state"] == "Up" and matches(
                 v["cluster_cpu"], v["capacity"], v["policies_devices"]
             )
+            if self.standalone_rules(row["seq"]):
+                facts = v["host_facts"]
+                ok &= {h["host_id"] for h in facts} == set(
+                    self.plan["context"]["host_ids"]
+                )
+                ok &= all(
+                    h["state"] == "Up"
+                    and matches(h["eligibility"])
+                    and self.in_collection_window(h, row)
+                    for h in facts
+                )
         elif c == "LM03":
             expected = self.host_refs()
             ok = matches(v["migration_path"]) and {
@@ -320,6 +332,38 @@ class Assessment:
                     continue
                 for k in ("storage_refs", "network_refs"):
                     ok &= h[k] == expected[h["host_id"]][k]
+            if self.standalone_rules(row["seq"]):
+                directions = v["direction_checks"]
+                a, b = self.plan["context"]["host_ids"]
+                ok &= {(d["from_host"], d["to_host"]) for d in directions} == {
+                    (a, b),
+                    (b, a),
+                }
+                ok &= all(
+                    d["local_ip"] != d["peer_ip"]
+                    and matches(d["path"])
+                    and self.in_collection_window(d, row)
+                    for d in directions
+                )
+                if len(directions) == 2:
+                    first, second = directions
+                    local, peer = ip_address(first["local_ip"]), ip_address(
+                        first["peer_ip"]
+                    )
+                    ok &= (
+                        local.version == peer.version
+                        and local != peer
+                        and local == ip_address(second["peer_ip"])
+                        and peer == ip_address(second["local_ip"])
+                    )
+                    for address in (local, peer):
+                        address = getattr(address, "ipv4_mapped", None) or address
+                        ok &= not (
+                            address.is_loopback
+                            or address.is_unspecified
+                            or address.is_multicast
+                            or str(address) == "255.255.255.255"
+                        )
         elif c == "LM04":
             ok = matches(v["identity"]) and v["boot_id"] == self.seed.binding["boot_id"]
         elif c == "LM05":
@@ -345,7 +389,7 @@ class Assessment:
                 "LM10": ("TV10", "endpoint_values"),
             }[c]
             return guest_compare(
-                self, tv, v[key], row["binding"], phase, row["observed_at"]
+                self, tv, v[key], row["binding"], phase, row["observed_at"], row["seq"]
             )
         elif c == "LM09":
             ok = guest_compare(
@@ -355,13 +399,20 @@ class Assessment:
                 row["binding"],
                 phase,
                 row["observed_at"],
+                row["seq"],
             )[0]
             ok &= {q["question_id"] for q in v["dns_values"]} == {
                 q["id"] for q in self.seed.plan["guest"]["dns_questions"]
             } and len(v["dns_values"]) == len(self.seed.plan["guest"]["dns_questions"])
             ok &= all(
                 guest_compare(
-                    self, "TV09", q, row["binding"], phase, row["observed_at"]
+                    self,
+                    "TV09",
+                    q,
+                    row["binding"],
+                    phase,
+                    row["observed_at"],
+                    row["seq"],
                 )[0]
                 for q in v["dns_values"]
             )
@@ -371,6 +422,12 @@ class Assessment:
             "Exact supplied comparisons match."
             if ok
             else "Observed identity, eligibility or mapping does not match."
+        )
+
+    def in_collection_window(self, reading, row):
+        start = self.resolve_ref(row["cycle_ref"])["started_at"]
+        return (
+            stamp(start) <= stamp(reading["observed_at"]) <= stamp(row["observed_at"])
         )
 
     def host_refs(self):
@@ -431,6 +488,16 @@ class Assessment:
             and r["values"]
             and r["values"]["migration_ref"] == self.ref(migrate["id"])
         ]
+        if self.standalone_rules(migrate["seq"]):
+            receipt = self.resolve_ref(migrate["receipt_ref"], ("review",))
+            first = next(
+                (
+                    self.resolve_ref(ref)
+                    for ref in receipt["prerequisite_refs"]
+                    if self.resolve_ref(ref).get("check") == "LM05"
+                ),
+                None,
+            )
         if (
             not first
             or not destination
