@@ -30,6 +30,7 @@ CERTIFICATE = dict(
 )
 
 RULESET = "host-maintenance-1"
+STANDALONE_RULESET = "host-maintenance-standalone-2"
 SOURCES = [*LM_SOURCES, "S55", "S56", "S57", "S58", "S59"]
 ORIGINS = ("administrator", "synthetic")
 CHECKS = tuple(f"HM{i:02}" for i in range(1, 15))

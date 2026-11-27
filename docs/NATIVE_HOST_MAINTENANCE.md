@@ -11,6 +11,14 @@ changes and destructive cleanup are excluded. Scripts/handoff and live validatio
 remain deferred. The seventh notebook tab implements the [evidence contract](HOST_MAINTENANCE_WORKFLOW_DESIGN.md);
 local synthetic validation and hub acceptance are complete. No target execution is implied.
 
+## Continue the three-node standalone exercise
+
+With the saved guest running on host02, open **Host maintenance** and choose **Continue qualified live migration**. For a saved migration JSON use **Record path → Open record → Continue qualified schema7 preview**. Read the host IDs and guest boot in **Select host**. In **Compute → Hosts**, open each host’s **Virtual Machines** tab and select **Pinned to Host**. Reconcile all assignments before recording host01 as already clear. Record an unexpected assignment as a mismatch and retain its identity and evidence.
+
+Use the **Observation** picker for the command blocks and field-by-field capture instructions. During the baseline cycle record both hosts and the guest, then review two fresh monitors. Run the test observer inside the guest and the Manager observer on a separate management-side system. Use a separate action and original collector ID for each. Read **Show reviewed steps** immediately before performing a reviewed action.
+
+After the entry request, verify host01 in Maintenance with empty inventory and the same VM on host02. Record the maintenance cycle before reviewing normal Activate. When the Manager reports host01 Up, open the returned cycle and collect fresh host paths, guest boot, filesystem readback, network, DNS and endpoint evidence. Paste the original sample rows for each target under HM14. **Save JSON** and **Export HTML** preserve the current record. Reopening the JSON keeps the attempt and the coverage cutoff and requires new current observations.
+
 ## Sources and qualification
 
 See S55–S59 in [Sources](SOURCES.md#planned-host-maintenance-primary-sources),

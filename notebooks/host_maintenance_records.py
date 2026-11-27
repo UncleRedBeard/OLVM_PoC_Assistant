@@ -21,7 +21,7 @@ from live_migration_records import (
 )
 from storage_network_records import validate_payload as validate_storage
 from storage_network_model import retained_ids
-from host_maintenance_catalog import RULESET, SOURCES
+from host_maintenance_catalog import RULESET, STANDALONE_RULESET, SOURCES
 
 
 def limits(value, depth=0):
@@ -179,7 +179,7 @@ def validate_payload(data, now=None):
         ext = data["host_maintenance"]
         exact(ext, ("ruleset", "sources", "events"))
         require(
-            ext["ruleset"] == RULESET
+            ext["ruleset"] in (RULESET, STANDALONE_RULESET)
             and isinstance(ext["sources"], list)
             and 1 <= len(ext["sources"]) <= 70
             and all(
@@ -194,7 +194,9 @@ def validate_payload(data, now=None):
         # Pure schema7 validation recursively applies the original schema6/5 bounds
         # and certifies its history at this envelope's creation, not at import time.
         seed = validate_seed(data["base"], created)
-        candidate = HostMaintenanceSession._empty(seed, created, data["record_id"])
+        candidate = HostMaintenanceSession._empty(
+            seed, created, data["record_id"], ruleset=ext["ruleset"]
+        )
         candidate._data["created_at"] = data["created_at"]
         candidate._data["base"] = deepcopy(data["base"])
         candidate._data["host_maintenance"]["sources"] = list(ext["sources"])

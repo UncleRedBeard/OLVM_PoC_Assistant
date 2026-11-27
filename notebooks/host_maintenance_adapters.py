@@ -330,7 +330,28 @@ class GuestView:
 def guest_compare(session, check, values, binding, observed_at):
     validate(values, VALUES[check])
     return GuestView(session, binding).compare(
-        dict(check=check, values=values, observed_at=observed_at)
+        dict(check=check, values=values, observed_at=observed_at),
+        standalone_rules=getattr(session, "strict_clear", False),
+    )
+
+
+def sampled_response_received(sample, protocol, observed_by, *, different_clock=True):
+    """Compare durations in milliseconds without inventing an unstamped response."""
+    if (
+        not sample
+        or sample["result"] != "success"
+        or sample["observed_at"] is None
+        or sample["latency_ms"] is None
+    ):
+        return False
+    observed = stamp(sample["observed_at"])
+    offset_ms = (observed - stamp(sample["scheduled_at"])).total_seconds() * 1000
+    clock_ms = protocol["uncertainty_ms"]
+    available_ms = (observed_by - observed).total_seconds() * 1000
+    return (
+        abs(offset_ms) <= clock_ms
+        and sample["latency_ms"] <= protocol["interval_ms"] - offset_ms
+        and sample["latency_ms"] + (clock_ms if different_clock else 0) <= available_ms
     )
 
 

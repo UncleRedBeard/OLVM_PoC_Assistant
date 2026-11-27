@@ -1,6 +1,7 @@
 """Derived maintenance checks, current safety gates and frozen historical coverage."""
 
 from datetime import timedelta
+from pathlib import PurePosixPath
 import json
 
 from preparation_model import require
@@ -10,6 +11,7 @@ from host_maintenance_adapters import (
     coverage_metrics,
     guest_compare,
     manager_target_matches,
+    sampled_response_received,
     upstream_projection,
 )
 
@@ -300,6 +302,15 @@ class Assessment:
                     "Collect the postcheck strictly after all observed operation effects.",
                 )
             if check in ("HM11", "HM13"):
+                if self.strict_clear and cycle["phase"] == "returned":
+                    receipt = self.resolve_ref(action["receipt_ref"], ("review",))
+                    if receipt["cycle_ref"] != row["cycle_ref"] or stamp(
+                        action["started_at"]
+                    ) < stamp(cycle["started_at"]):
+                        return (
+                            "STALE",
+                            "Run a fresh guest probe under this returned cycle after Activate.",
+                        )
                 ok, reason = self._probe_binding(row, action, report)
                 if not ok:
                     return "FAIL", reason
@@ -490,6 +501,12 @@ class Assessment:
                 or not stamp(action["started_at"])
                 <= observed
                 <= stamp(row["observed_at"])
+                or (
+                    self.strict_clear
+                    and not sampled_response_received(
+                        sample, protocol, stamp(row["observed_at"])
+                    )
+                )
                 or stamp(sample["scheduled_at"]) != scheduled
                 or abs(observed - scheduled)
                 > timedelta(milliseconds=protocol["uncertainty_ms"])
@@ -805,6 +822,50 @@ class Assessment:
                 and values["endpoint_id"] != values[field]["endpoint_id"]
             ):
                 return False, "Outer endpoint obligation differs from supplied result."
+            if check == "HM10" and self.strict_clear:
+                device = PurePosixPath(values[field]["device"])
+                if (
+                    not device.is_relative_to("/dev")
+                    or len(device.parts) < 3
+                    or ".." in device.parts
+                    or str(device)
+                    in {
+                        "/dev/null",
+                        "/dev/zero",
+                        "/dev/full",
+                        "/dev/random",
+                        "/dev/urandom",
+                        "/dev/tty",
+                        "/dev/console",
+                        "/dev/ptmx",
+                        "/dev/stdin",
+                        "/dev/stdout",
+                        "/dev/stderr",
+                        "/dev/mapper/control",
+                    }
+                    or device.is_relative_to("/dev/pts")
+                    or device.is_relative_to("/dev/fd")
+                ):
+                    return (
+                        False,
+                        "HM10 needs the verified guest block device or its block-device alias.",
+                    )
+                original = self.seed.current("LM07")["values"]["storage_values"]
+                if any(
+                    values[field][key] != original[key]
+                    for key in (
+                        "disk_id",
+                        "domain_id",
+                        "serial",
+                        "filesystem_uuid",
+                        "mount",
+                        "filesystem_type",
+                    )
+                ):
+                    return (
+                        False,
+                        "Guest disk, domain, serial, mount or filesystem differs from the migrated boot disk mapping.",
+                    )
             return guest_compare(
                 self, tv, values[field], self.binding(), row["observed_at"]
             )
@@ -846,6 +907,8 @@ class Assessment:
             "file-probe": ("HM01", "HM02", "HM03", "HM04", "HM09", "HM10"),
             "endpoint-probe": ("HM01", "HM02", "HM03", "HM04", "HM09", "HM12"),
         }[action]
+        if self.strict_clear and action == "monitor" and scope["target"] == "test":
+            checks = (*checks, "HM12")
         refs = []
         for check in checks:
             row = self.current(check)
@@ -858,6 +921,12 @@ class Assessment:
                 row, now, projection, recovery=recovery, scope=scope, action=action
             )
             require(result["status"] == "PASS", check + ": " + result["reason"])
+            if self.strict_clear and action == "monitor" and check == "HM12":
+                require(
+                    self.protocol_for("test")["protocol"]["interface"]
+                    == row["values"]["network_values"]["interface"],
+                    "Guest monitor interface must match fresh HM12 for this guest and boot.",
+                )
             refs.append(self.ref(row["id"]))
         if projection == "normal-return":
             loss = self.return_loss_state(now)
@@ -1012,6 +1081,20 @@ class Assessment:
                 for p in self.plan["protocols"]
                 if p["target"] == coverage["target"]
             )
+            if self.strict_clear and any(
+                reading["result"] == "success"
+                and not sampled_response_received(
+                    reading,
+                    protocol,
+                    stamp(coverage["ended_at"]),
+                    different_clock=False,
+                )
+                for reading in coverage["samples"]
+            ):
+                return (
+                    "FAIL",
+                    "A claimed response lies outside its original slot or collector footer.",
+                )
             metrics = coverage_metrics(
                 protocol,
                 action["started_at"],

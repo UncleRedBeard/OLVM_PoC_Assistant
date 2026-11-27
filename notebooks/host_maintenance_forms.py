@@ -22,7 +22,7 @@ NUMBERS = set(INTEGER_FIELDS) | {
 class MaintenanceForm:
     """Use individual controls for every scalar, reference and collection member."""
 
-    def __init__(self, schema, value, changed, label=""):
+    def __init__(self, schema, value, changed, label="", clock_hints=False):
         schema = getattr(schema, "form_schema", schema)
         self.schema = schema
         self.children = {}
@@ -54,6 +54,7 @@ class MaintenanceForm:
                 value if isinstance(value, dict) else form_initial(REF),
                 changed,
                 "Earlier source or check reference",
+                clock_hints,
             )
             box = w.VBox()
 
@@ -86,6 +87,7 @@ class MaintenanceForm:
                 form_initial(schema.nullable) if value is None else value,
                 changed,
                 label,
+                clock_hints,
             )
             self.optional.observe(lambda c: changed(), names="value")
             self.view = w.VBox([heading, self.optional, self.inner.view])
@@ -93,7 +95,7 @@ class MaintenanceForm:
             value = value if isinstance(value, dict) else form_initial(schema)
             self.children = {
                 key: MaintenanceForm(
-                    sub, value.get(key, form_initial(sub)), changed, key
+                    sub, value.get(key, form_initial(sub)), changed, key, clock_hints
                 )
                 for key, sub in schema.items()
             }
@@ -103,7 +105,7 @@ class MaintenanceForm:
         elif hasattr(schema, "item_schema"):
             values = value if isinstance(value, list) else form_initial(schema)
             self.items = [
-                MaintenanceForm(schema.item_schema, item, changed, label)
+                MaintenanceForm(schema.item_schema, item, changed, label, clock_hints)
                 for item in values
             ]
             box = w.VBox([item.view for item in self.items])
@@ -124,6 +126,7 @@ class MaintenanceForm:
                                 form_initial(schema.item_schema),
                                 changed,
                                 label,
+                                clock_hints,
                             )
                         )
                     else:
@@ -167,6 +170,19 @@ class MaintenanceForm:
                 self.control = w.Text(value="" if value is None else str(value), **args)
             self.control.observe(lambda c: changed(), names="value")
             self.view = self.control
+            if clock_hints and label.endswith("_at"):
+                from standalone_template_vm_guide import clock_help
+
+                self.view = w.VBox(
+                    [
+                        self.control,
+                        w.HTML(
+                            clock_help(
+                                "Use the actual event or observation time, including its UTC offset."
+                            )
+                        ),
+                    ]
+                )
 
     def value(self):
         if self.qualification_kind:

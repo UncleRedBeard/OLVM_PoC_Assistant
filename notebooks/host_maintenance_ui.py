@@ -14,6 +14,7 @@ from poc_workbook import architecture
 from template_vm_ui import full_layout
 from template_vm_catalog import nullable
 from live_migration_ui import LiveMigrationWorkbook, PoCWorkbook as MigrationWorkbook
+import standalone_host_maintenance_guide as guide
 from host_maintenance_forms import MaintenanceForm, form_initial as initial
 
 STAGES = (
@@ -126,6 +127,22 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
         )
         self.endpoint = w.Text(description="Endpoint ID", layout=full_layout())
         self.artifact = w.Text(description="New artifact ID", layout=full_layout())
+        self.reviewed_steps = w.HTML()
+        for picker in (
+            self.action_selector,
+            self.target_selector,
+            self.endpoint,
+            self.artifact,
+        ):
+            picker.observe(lambda c: self.clear_steps(), names="value")
+        self.sample_logs = {
+            target: w.Textarea(
+                description=target + " sample rows", layout=full_layout()
+            )
+            for target in ("test", "manager")
+        }
+        for box in self.sample_logs.values():
+            box.observe(lambda c: self.mark("observe/HM14"), names="value")
         self.event_selector = w.Dropdown(
             options=EVENT_KINDS, description="Record event"
         )
@@ -161,6 +178,7 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
                 w.HTML(
                     '<h2>Planned host maintenance</h2><p>One selected-host cycle. No notebook control connects to a target or executes a native action.</p><p>Read the <a href="../docs/NATIVE_HOST_MAINTENANCE.md">native maintenance walkthrough</a> and <a href="../docs/HOST_MAINTENANCE_WORKFLOW_DESIGN.md">approved maintenance evidence design</a> before qualifying the installed build, route and stopping points.</p>'
                 ),
+                w.HTML(guide.HANDOFF),
                 self.button("Continue qualified live migration", self.start),
                 self.practice_route,
                 self.practice_engine,
@@ -205,6 +223,28 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
             ]
         )
         self.render()
+
+    @property
+    def standalone(self):
+        return bool(
+            self.session
+            and not self.session.template.plan["context"]["she_engine_vm_id"]
+        )
+
+    @property
+    def clear_route(self):
+        if not self.standalone:
+            return False
+        host01, host02 = self.session.seed.plan["context"]["host_ids"]
+        plan = self.session.plan
+        return self.session.seed.placement == host02 and (
+            not plan
+            or (
+                plan["route"] == "already-clear"
+                and plan["selected_host_id"] == host01
+                and plan["peer_host_id"] == host02
+            )
+        )
 
     def linked_pending(self):
         return bool(
@@ -285,7 +325,9 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
 
     def group_form(self, group, schema, value):
         if group not in self.forms:
-            self.forms[group] = MaintenanceForm(schema, value, lambda: self.mark(group))
+            self.forms[group] = MaintenanceForm(
+                schema, value, lambda: self.mark(group), clock_hints=self.clear_route
+            )
         return self.forms[group]
 
     def refresh_pristine_forms(self):
@@ -324,9 +366,36 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
                 max_duration_ms=600000,
                 uncertainty_ms=0,
             )
+        if self.clear_route:
+            from deployment_catalog import engine_target
+
+            occupied = s.binding()["host_id"]
+            value.update(
+                selected_host_id=next(host for host in hosts if host != occupied),
+                peer_host_id=occupied,
+                route="already-clear",
+            )
+            value["host_boots"] = [dict(host_id=h, boot_id="") for h in hosts]
+            manager = value["context"]["engine_id"]
+            e01 = s.upstream.base.observations[
+                "E01|" + engine_target(s.upstream.base.plan)
+            ]
+            value["manager_target"].update(id=manager, url=e01["values"]["portal"])
+            prior = s.seed.plan["observation_protocol"]
+            for row in value["protocols"]:
+                protocol = row["protocol"]
+                protocol.update(
+                    interval_ms=5000, max_samples=120, max_duration_ms=600000
+                )
+                if row["target"] == "test":
+                    for key in ("endpoint_id", "interface", "method"):
+                        protocol[key] = prior[key]
+                else:
+                    protocol.update(endpoint_id=manager, method="qualified-service")
         return value
 
     def render(self):
+        self.clear_steps()
         if not self.session:
             self.status.value = "<p>Continue qualified live migration or choose a labeled practice scenario before recording, saving or exporting maintenance evidence.</p>"
             return
@@ -334,6 +403,7 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
 
         s = self.session
         self.stage_controls[0].children = (
+            *((w.HTML(guide.plan_help(s)),) if self.clear_route else ()),
             self.draft_panel(
                 "plan", PAYLOADS["plan"], self.plan_value(), lambda: self.submit("plan")
             ),
@@ -346,6 +416,14 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
             generation=s.generation,
             upstream_ref=s.upstream_ref,
         )
+        if self.clear_route and s.plan:
+            if (
+                s.action_refs("activate")
+                and s.host_states[s.plan["selected_host_id"]] == "Up"
+            ):
+                cycle["phase"] = "returned"
+            elif s.host_states[s.plan["selected_host_id"]] == "Maintenance":
+                cycle["phase"] = "maintenance"
         self.stage_controls[1].children = (
             self.draft_panel(
                 "cycle", PAYLOADS["cycle"], cycle, lambda: self.submit("cycle")
@@ -372,6 +450,11 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
                 "review", PAYLOADS["review"], review, lambda: self.submit("review")
             ),
         )
+        if self.clear_route:
+            self.stage_controls[2].children += (
+                self.button("Show reviewed steps", self.show_reviewed_steps),
+                self.reviewed_steps,
+            )
         self.stage_controls[3].children = (
             self.event_selector,
             self.report_source,
@@ -384,6 +467,12 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
             ),
         )
         self.stage_controls[5].children = (self.history,)
+        if self.clear_route:
+            for controls, text in zip(self.stage_controls, guide.STAGES):
+                controls.children = (
+                    w.HTML("<p>" + escape(text) + "</p>"),
+                    *controls.children,
+                )
         self.show_observation()
         self.show_event()
 
@@ -403,6 +492,12 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
             values=initial(VALUES[check]),
             evidence_refs=[""],
         )
+        if self.clear_route:
+            endpoints = s.template.plan["guest"]["endpoints"]
+            endpoint = self.endpoint.value or next(
+                (ep["id"] for ep in endpoints if ep["required"]), ""
+            )
+            guide.bind_observation(s, payload, endpoint)
         value_schema = deepcopy(VALUES[check])
         if check == "HM01":
             value_schema.pop("seed_certificate")
@@ -410,9 +505,106 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
         schema = deepcopy(PAYLOADS["observe"])
         schema["values"] = nullable(value_schema)
         self.observation_box.children = (
+            *((w.HTML(guide.observation(check)),) if self.clear_route else ()),
             self.draft_panel(
                 group, schema, payload, lambda: self.submit("observe", group)
             ),
+        )
+
+        if self.clear_route and check == "HM14":
+            self.observation_box.children += (
+                *self.sample_logs.values(),
+                self.button("Record HM14 using pasted samples", self.submit_logs),
+            )
+
+    def submit_logs(self):
+        from live_migration_catalog import SAMPLE, validate
+        from template_vm_records import unique_object
+
+        samples = {}
+        for target, box in self.sample_logs.items():
+            raw = box.value
+            require(
+                len(raw.encode()) <= 256 * 1024,
+                "Sample text exceeds the bounded input size.",
+            )
+            lines = raw.splitlines()
+            require(
+                2
+                <= len(lines)
+                <= self.session.protocol_for(target)["protocol"]["max_samples"],
+                "Paste the original "
+                + target
+                + " sample rows without header or footer.",
+            )
+            samples[target] = [
+                json.loads(line, object_pairs_hook=unique_object) for line in lines
+            ]
+            for sample in samples[target]:
+                validate(sample, SAMPLE)
+        self.submit("observe", "observe/HM14", samples=samples)
+
+    def clear_logs(self):
+        self.updating = True
+        try:
+            for box in self.sample_logs.values():
+                box.value = ""
+        finally:
+            self.updating = False
+
+    def show_reviewed_steps(self):
+        self.clear_steps()
+        self.settled()
+        self.check_link()
+        s, action, now = self.session, self.action_selector.value, self.clock()
+        scope = s.scope_for(
+            action,
+            target=self.target_selector.value if action == "monitor" else None,
+            endpoint=self.endpoint.value or None,
+            artifact=self.artifact.value or None,
+        )
+        receipt = next(
+            (
+                r
+                for r in reversed(s.events.values())
+                if r["kind"] == "review"
+                and r["action"] == action
+                and r["scope"] == scope
+            ),
+            None,
+        )
+        require(receipt, "Record a review for this exact action and target first.")
+        ref = s.ref(receipt["id"])
+        require(
+            not any(a["receipt_ref"] == ref for a in s.actions.values()),
+            "This review has already been used.",
+        )
+        gaps = s.gate(action, scope, now, receipt["recovery_of"])
+        require(not gaps, "Review blocked: " + "; ".join(gaps[:4]))
+        require(
+            receipt["plan_ref"] == s.plan_ref
+            and receipt["cycle_ref"] == s.cycle_ref
+            and receipt["prerequisite_refs"]
+            == s.requirements(action, scope, now, receipt["recovery_of"])
+            and s.valid_at_start(
+                dict(
+                    id=None,
+                    seq=len(s.events) + 1,
+                    action=action,
+                    scope=scope,
+                    receipt_ref=ref,
+                    started_at=now.isoformat(),
+                )
+            ),
+            "Review expired or current evidence differs. Recheck and record a fresh review.",
+        )
+        self.reviewed_steps.value = (
+            "<p>Reviewed at "
+            + escape(now.isoformat())
+            + ". Recheck immediately before acting. Review expires at "
+            + escape(receipt["expires_at"])
+            + ".</p>"
+            + guide.action_steps(s, action, scope)
         )
 
     def show_event(self):
@@ -535,7 +727,7 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
         self.mark(kind)
         self.show_event()
 
-    def submit(self, kind, group=None):
+    def submit(self, kind, group=None, samples=None):
         group = group or kind
         require(self.session is not None, "Open maintenance evidence first.")
         self.check_link()
@@ -544,6 +736,16 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
         candidate = deepcopy(self.session)
         candidate.pending = False
         payload = self.forms[group].value()
+        if group == "observe/HM14" and any(
+            box.value for box in self.sample_logs.values()
+        ):
+            require(
+                samples and payload["values"],
+                "Use Record HM14 using pasted samples, or clear both pasted logs.",
+            )
+            for row in payload["values"]["coverage"]:
+                row["samples"] = samples[row["target"]]
+
         if (
             kind == "observe"
             and payload["check"] == "HM01"
@@ -555,6 +757,8 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
             )
         ref = candidate.append(kind, payload, self.origin.value, self.clock())
         self.session = candidate
+        if group == "observe/HM14":
+            self.clear_logs()
         self.dirty.discard(group)
         self.forms.pop(group, None)
         candidate.pending = bool(self.dirty)
@@ -584,6 +788,8 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
         self.refresh()
 
     def discard(self, group):
+        if group == "observe/HM14":
+            self.clear_logs()
         self.updating = True
         try:
             self.forms.pop(group, None)

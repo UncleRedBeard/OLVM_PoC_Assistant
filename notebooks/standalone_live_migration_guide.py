@@ -285,16 +285,20 @@ REPORT_HELP = """<p><b>Record what happened.</b> Select Record event → action,
 
 
 def monitor_steps(s, scope):
-    p = s.plan["observation_protocol"]
     ep = next(
         e for e in s.seed.plan["guest"]["endpoints"] if e["id"] == scope["endpoint_id"]
     )
+    return guest_monitor_steps(
+        s.plan["observation_protocol"], s.seed.plan["guest"], ep, "the move"
+    )
+
+
+def collector_setup(p, ep, addresses, method, path=None, dns_name=None):
     interval, count, cap = (
         p[k] for k in ("interval_ms", "max_samples", "max_duration_ms")
     )
     if interval < 2000 or (count - 1) * interval + 1600 > cap:
         return "<p>This example needs ≥2000 ms intervals and 1600 ms inside the duration cap after the last slot. Qualify a suitable protocol before launching a monitor. Re-record changed intent and obtain fresh reviews.</p>"
-    method = "icmp" if p["method"] == "icmp" else "https"
     script = (
         Path(__file__)
         .with_name("standalone_migration_monitor.py")
@@ -302,20 +306,11 @@ def monitor_steps(s, scope):
         .rstrip()
     )
     invocation = f'python3 -u "$work/monitor.py" {method} {quote(p["interface"])} "$dst" {interval} {count} {cap}'
-    try:
-        addresses = [str(ip_address(ep["destination"]))]
-    except ValueError:
-        addresses = [
-            a
-            for question in s.seed.plan["guest"]["dns_questions"]
-            if question["name"].rstrip(".").lower()
-            == ep["destination"].rstrip(".").lower()
-            and question["type"] == ("A" if ep["family"] == "ipv4" else "AAAA")
-            for a in question["expected_answers"]
-        ]
-    if not addresses:
+    if not addresses and not dns_name:
         return "<p>Qualify the same-family DNS answers for the reviewed endpoint before using this collector.</p>"
     invocation += "".join(" --allowed-ip " + quote(ip) for ip in addresses)
+    if dns_name:
+        invocation += ' --allowed-ip "$dst"'
     if method == "https":
         invocation += f' --name {quote(ep["destination"])} --port {ep["port"]} --path "$urlpath" --status "$status"'
     setup = """work=$(mktemp -d) && (
@@ -324,13 +319,45 @@ def monitor_steps(s, scope):
   printf 'Keep this directory: %s\\n' "$work"
   cat > "$work/monitor.py" <<'OLVM_MONITOR'
 """ + script + "\nOLVM_MONITOR\n"
-    if method == "https":
+    if dns_name:
+        setup += (
+            "  getent ahosts "
+            + quote(dns_name)
+            + """ | awk '{print $1}' | grep -Fx -- "$dst" >/dev/null || exit 1
+"""
+        )
+    if path is not None:
+        setup += (
+            "  urlpath="
+            + quote(path)
+            + "\n  read -r -p 'Reviewed HTTP status: ' status\n"
+        )
+    elif method == "https":
         setup += """  read -r -p 'Reviewed HTTPS path beginning with /: ' urlpath
   read -r -p 'Exact reviewed HTTP response code: ' status
 """
     setup += f"""  nohup {invocation} </dev/null >"$work/samples.jsonl" 2>"$work/errors.log" &
   printf 'Collector PID: %s\\n' "$!"
 )"""
+    return commands(setup)
+
+
+def guest_monitor_steps(p, guest, ep, before):
+    method = "icmp" if p["method"] == "icmp" else "https"
+    try:
+        addresses = [str(ip_address(ep["destination"]))]
+    except ValueError:
+        addresses = [
+            a
+            for question in guest["dns_questions"]
+            if question["name"].rstrip(".").lower()
+            == ep["destination"].rstrip(".").lower()
+            and question["type"] == ("A" if ep["family"] == "ipv4" else "AAAA")
+            for a in question["expected_answers"]
+        ]
+    setup = collector_setup(p, ep, addresses, method)
+    if not setup.startswith("<pre"):
+        return setup
     return (
         "<p><b>Inside this VM’s Bash console</b> verify the boot and resolve the reviewed destination "
         + escape(ep["destination"])
@@ -342,12 +369,14 @@ def monitor_steps(s, scope):
             if method == "https"
             else ""
         )
-        + "Capture the first successful slot before reviewing the move.</p>"
+        + "Capture the first successful slot before reviewing "
+        + escape(before)
+        + ".</p>"
         + commands(tv.PATH.strip())
-        + details("Start the reviewed guest monitor in the same shell", commands(setup))
+        + details("Start the reviewed guest monitor in the same shell", setup)
         + "<p>The private directory and nohup allow reconnection to this guest. For a new console set work to the printed directory. Run:</p>"
         + commands('cat -- "$work/samples.jsonl"\ncat -- "$work/errors.log"')
-        + "<p>The header supplies started_at and PID. Each row gives its scheduled time, actual probe start, result and latency (ICMP round trip or HTTPS transaction milliseconds). A probe failure and an unobserved slot are different. The collector stops at the agreed sample cap. Keep its footer as the actual end, even if the move is still running. If a process is suspended or killed, retain gaps and qualify coverage accordingly. Sanitize the retained evidence.</p>"
+        + "<p>The header supplies started_at and PID. Each row gives its scheduled time, actual probe start, result and latency (ICMP round trip or HTTPS transaction milliseconds). A probe failure and an unobserved slot are different. The collector stops at the agreed sample cap. Keep its footer as the actual end, even if the operation is still running. If a process is suspended or killed, retain gaps and qualify coverage accordingly. Sanitize the retained evidence.</p>"
     )
 
 
@@ -368,17 +397,24 @@ def action_steps(s, action, scope):
         return tv.action_steps(
             "guest-connectivity-probe", s.seed.plan, scope, endpoint_check="LM10"
         )
-    artifact = scope["artifact_id"]
+    return file_probe_steps(s.seed.plan["guest"], scope["artifact_id"], "LM07", "LM08")
+
+
+def file_probe_steps(guest, artifact, mapping_check, probe_check):
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,120}", artifact or ""):
         return "<p>The example accepts a simple reviewed basename. Qualify the file path before performing this probe.</p>"
-    if s.seed.plan["guest"]["probe_bytes"] != 23:
+    if guest["probe_bytes"] != 23:
         return "<p>Use the site-qualified marker of the reviewed byte count on the mapped filesystem. The following built-in marker requires 23 bytes.</p>"
     parts = {
-        "REVIEWED_PARENT": quote(s.seed.plan["guest"]["test_directory"]),
+        "REVIEWED_PARENT": quote(guest["test_directory"]),
         '"$dir/probe.txt"': '"$dir"/' + quote(artifact),
     }
     script = re.sub("|".join(map(re.escape, parts)), lambda m: parts[m[0]], tv.MARKER)
     return (
-        "<p><b>Inside the guest</b> confirm the VM, current host, boot ID and LM07 filesystem. Write and read this new reviewed marker, keep the printed private path and copy the times, digest and byte count to the action report and LM08.</p>"
+        "<p><b>Inside the guest</b> confirm the VM, current host, boot ID and "
+        + mapping_check
+        + " filesystem. Write and read this new reviewed marker, keep the printed private path and copy the times, digest and byte count to the action report and "
+        + probe_check
+        + ".</p>"
         + commands(script)
     )

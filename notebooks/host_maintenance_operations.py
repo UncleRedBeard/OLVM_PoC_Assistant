@@ -7,6 +7,7 @@ from preparation_model import require
 from readiness_model import stamp
 from live_migration_operations import report_conflict, terminal
 from host_maintenance_catalog import SCOPE, validate
+from host_maintenance_adapters import sampled_response_received
 
 MUTATIONS = ("migrate-test", "enter", "activate")
 PROBES = ("file-probe", "endpoint-probe")
@@ -263,6 +264,13 @@ class Operations:
         ):
             return False
         protocol = self.protocol_for(a["scope"]["target"])["protocol"]
+        if self.strict_clear and not all(
+            sampled_response_received(
+                r["latest_sample"], protocol, stamp(r["observed_at"])
+            )
+            for r in (status, latest)
+        ):
+            return False
         observed = stamp(sample["observed_at"])
         return bool(
             stamp(a["started_at"])
@@ -349,6 +357,10 @@ class Operations:
                 )
             if any(state != "Up" for state in self.host_states.values()):
                 gaps.append("Both intended hosts must be Up before evacuation/entry.")
+        if action == "enter" and not self.first_responses_received(now):
+            gaps.append(
+                "Both first successful responses must have arrived before entry review, allowing for clock uncertainty."
+            )
         if action == "migrate-test" and (
             self.plan["route"] != "manual"
             or self.action_refs("enter")
@@ -396,6 +408,22 @@ class Operations:
             }:
                 gaps.append("Endpoint is outside original GuestIntent.")
         return list(dict.fromkeys(gaps))
+
+    def first_responses_received(self, at):
+        if not self.strict_clear:
+            return True
+        row = self.current("HM06")
+        if not row or not row["values"]:
+            return False
+        observed = stamp(row["observed_at"])
+        lead_ms = (at - observed).total_seconds() * 1000
+        for monitor in row["values"]["monitors"]:
+            protocol = self.protocol_for(monitor["target"])["protocol"]
+            if lead_ms <= protocol["uncertainty_ms"] or not sampled_response_received(
+                monitor["first_sample"], protocol, observed
+            ):
+                return False
+        return True
 
     def review_horizon(self, action, scope=None, now=None):
         end = stamp(self.horizon())
@@ -814,6 +842,8 @@ class Operations:
         # Exact frozen prerequisites remain qualified at actual start. The prefix
         # contains no future success or this operation's own effects.
         view = self.historical_view(r["seq"])
+        if action["action"] == "enter" and not view.first_responses_received(start):
+            return False
         if action["action"] == "activate":
             loss = self.return_loss_state(start)
             if not loss["valid"]:

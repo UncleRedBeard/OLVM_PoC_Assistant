@@ -555,8 +555,9 @@ def start_practice(
     )
     s = HostMaintenanceSession.from_migration(seed, at)
     s.append("plan", practice_plan(s, route, engine_selected), "synthetic", at)
-    refresh_phase(s, "baseline", at)
-    observe(s, "HM05", at)
+    at = refresh_phase(s, "baseline", at, guest=s.strict_clear)
+    if not s.strict_clear:
+        observe(s, "HM05", at)
     return s, at
 
 
@@ -575,6 +576,8 @@ def complete_practice(
     )
     for target in ("test", "manager"):
         perform(s, "monitor", at, target=target, outcome="partial")
+    if s.strict_clear:
+        at += timedelta(milliseconds=100)
     observe(s, "HM06", at)
     at += timedelta(seconds=1)
     for target in ("test", "manager"):
@@ -631,6 +634,8 @@ def complete_practice(
                 stop_monitor(s, target, at, "succeeded")
         return s, at
     cutoff = at
+    if s.strict_clear:
+        at += timedelta(milliseconds=100)
     coverage = []
     for target in ("test", "manager"):
         monitor = action(s, "monitor", target)

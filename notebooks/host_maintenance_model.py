@@ -9,7 +9,12 @@ from storage_network_records import validate_payload as validate_upstream
 from live_migration_records import validate_payload as validate_seed
 from live_migration_adapters import reference_inventory
 from template_vm_catalog import REF, validate
-from host_maintenance_catalog import RULESET, SOURCES, validate_event
+from host_maintenance_catalog import (
+    RULESET,
+    STANDALONE_RULESET,
+    SOURCES,
+    validate_event,
+)
 from host_maintenance_operations import Operations
 from host_maintenance_assessment import Assessment
 
@@ -17,7 +22,14 @@ from host_maintenance_assessment import Assessment
 class HostMaintenanceSession(Operations, Assessment):
     @classmethod
     def _empty(
-        cls, seed, now, owner=None, _certificate=None, _shared=False, _base=None
+        cls,
+        seed,
+        now,
+        owner=None,
+        _certificate=None,
+        _shared=False,
+        _base=None,
+        ruleset=None,
     ):
         from host_maintenance_adapters import seed_certificate
 
@@ -26,12 +38,19 @@ class HostMaintenanceSession(Operations, Assessment):
         s.seed = seed if _shared else deepcopy(seed)
         s.template = s.seed.seed
         s.upstream = deepcopy(seed.upstream)
+        standalone = not s.template.plan["context"]["she_engine_vm_id"]
+        if ruleset is None:
+            ruleset = STANDALONE_RULESET if standalone else RULESET
+        require(
+            standalone or ruleset == RULESET,
+            "Standalone maintenance rules require a standalone Manager.",
+        )
         s._data = dict(
             schema=8,
             record_id=s.owner,
             created_at=now.isoformat(),
             base=_base if _base is not None else seed.to_dict(),
-            host_maintenance=dict(ruleset=RULESET, sources=list(SOURCES), events=[]),
+            host_maintenance=dict(ruleset=ruleset, sources=list(SOURCES), events=[]),
         )
         s.certificate = (
             deepcopy(_certificate)
@@ -146,6 +165,16 @@ class HostMaintenanceSession(Operations, Assessment):
         cache[key] = list(dict.fromkeys(gaps))
         return list(cache[key])
 
+    @property
+    def strict_clear(self):
+        return (
+            self._data["host_maintenance"]["ruleset"] == STANDALONE_RULESET
+            and self.plan is not None
+            and self.plan["route"] == "already-clear"
+            and self.plan["selected_host_id"] == self.plan["context"]["host_ids"][0]
+            and self.seed.placement == self.plan["context"]["host_ids"][1]
+        )
+
     def binding(self):
         binding = deepcopy(self.template.binding)
         binding["host_id"] = self.positions[binding["vm_id"]]
@@ -258,6 +287,7 @@ class HostMaintenanceSession(Operations, Assessment):
                 self.certificate,
                 _shared=True,
                 _base=self._data["base"],
+                ruleset=self._data["host_maintenance"]["ruleset"],
             )
             view._trusted_prefix = True
             for event in self._data["host_maintenance"]["events"][:seq]:
@@ -428,6 +458,25 @@ class HostMaintenanceSession(Operations, Assessment):
             "Cycle must fit current dependency horizon.",
         )
         self.phase_allowed(e["phase"])
+        if self.strict_clear and e["phase"] in ("maintenance", "returned"):
+            name = "enter" if e["phase"] == "maintenance" else "activate"
+            state = self.action_state(self.action_refs(name)[0])
+            report = state["report"]
+            boundary = max(
+                stamp(report["ended_at"]),
+                *(
+                    stamp(value)
+                    for effect in report["effects"]
+                    for value in (effect["observed_at"], effect["effective_at"])
+                    if value
+                )
+            )
+            require(
+                stamp(e["started_at"]) > boundary,
+                "Open this cycle after observed terminal "
+                + name
+                + " completion and all host effects.",
+            )
         self.cycle, self.cycle_ref = e, self.ref(e["id"])
         self.needs_cycle = False
 
