@@ -4,6 +4,7 @@ from datetime import timedelta
 from pathlib import PurePosixPath
 import json
 
+from template_vm_assessment import block_device_path
 from preparation_model import require
 from readiness_model import stamp, utcnow
 from host_maintenance_adapters import (
@@ -546,7 +547,6 @@ class Assessment:
                 "Guest observation must describe this exact probe execution window.",
             )
         if row["check"] == "HM11":
-            from pathlib import PurePosixPath
 
             if (
                 supplied["disk_id"] != scope["disk_id"]
@@ -823,29 +823,7 @@ class Assessment:
             ):
                 return False, "Outer endpoint obligation differs from supplied result."
             if check == "HM10" and self.strict_clear:
-                device = PurePosixPath(values[field]["device"])
-                if (
-                    not device.is_relative_to("/dev")
-                    or len(device.parts) < 3
-                    or ".." in device.parts
-                    or str(device)
-                    in {
-                        "/dev/null",
-                        "/dev/zero",
-                        "/dev/full",
-                        "/dev/random",
-                        "/dev/urandom",
-                        "/dev/tty",
-                        "/dev/console",
-                        "/dev/ptmx",
-                        "/dev/stdin",
-                        "/dev/stdout",
-                        "/dev/stderr",
-                        "/dev/mapper/control",
-                    }
-                    or device.is_relative_to("/dev/pts")
-                    or device.is_relative_to("/dev/fd")
-                ):
+                if not block_device_path(values[field]["device"]):
                     return (
                         False,
                         "HM10 needs the verified guest block device or its block-device alias.",

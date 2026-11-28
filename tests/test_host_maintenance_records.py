@@ -355,6 +355,11 @@ class ReplayTests(unittest.TestCase):
         self.assertIn(architecture(self.topology), markup)
 
     def test_synthetic_issue_taints_an_administrator_labeled_history(self):
+        from deployment_model import (
+            preparation_digest,
+            preparation_updates,
+            updated_preparation,
+        )
         from host_maintenance_model import HostMaintenanceSession
         from host_maintenance_records import validate_payload
         from live_migration_records import validate_payload as validate_seed
@@ -364,6 +369,28 @@ class ReplayTests(unittest.TestCase):
 
         def relabel(value):
             if isinstance(value, dict):
+                if value.get("schema") == 4:
+                    # Updating fixture origins also changes the digests on its
+                    # compact SHE preparation history. Replay the original
+                    # deltas before changing labels, then rebuild each binding.
+                    previous = value["preparation"]
+                    for event in value["deployment"]["events"]:
+                        if event["kind"] != "preparation":
+                            continue
+                        payload = event["payload"]
+                        if "record" in payload:
+                            previous = payload["record"]
+                            continue
+                        current = updated_preparation(previous, payload)
+                        before, after = deepcopy(previous), deepcopy(current)
+                        relabel(before)
+                        relabel(after)
+                        event["payload"] = dict(
+                            previous=preparation_digest(before),
+                            result=preparation_digest(after),
+                            updates=preparation_updates(before, after),
+                        )
+                        previous = current
                 if "origin" in value:
                     value["origin"] = "administrator-supplied"
                 for child in value.values():

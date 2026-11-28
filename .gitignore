@@ -60,6 +60,7 @@
 
 !/notebooks/template_vm_catalog.py
 !/notebooks/template_vm_model.py
+!/notebooks/she_template_vm.py
 !/notebooks/template_vm_operations.py
 !/notebooks/template_vm_assessment.py
 !/notebooks/template_vm_records.py
@@ -132,3 +133,4 @@
 !/notebooks/she_guide.py
 !/tests/test_she_guide.py
 !/tests/test_she_storage_network.py
+!/tests/test_she_template_vm.py

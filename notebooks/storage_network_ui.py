@@ -403,7 +403,18 @@ class StorageNetworkWorkbook:
         )
         candidate = deepcopy(self.session)
         candidate.pending = False
-        candidate.reconcile(self.d.session, self.origin.value)
+        try:
+            candidate.reconcile(self.d.session, self.origin.value)
+        except ValueError as exc:
+            if candidate.she_nfs_rules and str(exc).startswith(
+                "Aggregate observations limit exceeded"
+            ):
+                raise ValueError(
+                    "Aggregate observations limit exceeded (1,000). Stop before template import. "
+                    "Keep the original JSON and save the renewed upstream records separately. "
+                    "Review the retained history with your SC before starting a separate PoC."
+                ) from exc
+            raise
         self.install(candidate, True)
         self.message.value = "<p>Reconciled the linked deployment. Review the storage and network checks that need new observations.</p>"
 

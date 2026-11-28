@@ -12,6 +12,8 @@ from readiness_model import stamp
 
 RULESET = "olvm-template-vm-2026-11-20.1"
 STANDALONE_RULESET = "olvm-template-vm-standalone-2"
+MARKER_SHA256 = "3cbb49387d3ad08654866095b395410d6d767a62625e1331cf9f4635a744ac33"
+SHE_RULESET = "olvm-template-vm-she-nfs-1"
 SOURCES = "oracle-2026-11-20-template-vm-1"
 ORIGINS = ("administrator-supplied", "synthetic")
 CHECKS = tuple(f"TV{i:02}" for i in range(1, 11))
@@ -701,8 +703,32 @@ PAYLOADS = {
 }
 
 
-def validate_plan(plan):
-    validate(plan, PLAN)
+def plan_schema(she=False):
+    if not she:
+        return PLAN
+    guest = dict(
+        GUEST,
+        network_isolation=nullable(
+            dict(
+                vm_network_id=ID,
+                management_network=text,
+                guest_routing_domain=text,
+                management_routing_domain=text,
+                reviewer=text,
+                evidence_ref=text,
+            )
+        ),
+        marker=dict(
+            kind=enum("worked-marker", "qualified-custom"),
+            expected_sha256=digest,
+            qualification_ref=nullable(text),
+        ),
+    )
+    return dict(PLAN, guest=guest)
+
+
+def validate_plan(plan, she=False):
+    validate(plan, plan_schema(she))
     c, a, g = plan["context"], plan["artifact"], plan["guest"]
     require(
         a["staging_host_id"] in c["host_ids"], "Staging host outside intended hosts."
@@ -780,9 +806,49 @@ def validate_binding(binding, context):
         )
 
 
-def validate_payload(kind, payload):
+def observation_schema(check, she=False):
+    if she and check == "TV02":
+        return dict(
+            VALUES[check],
+            manager_owner=enum("host01", "host02"),
+            manager_memory_bytes=POS,
+        )
+    if she and check == "TV06":
+        return dict(
+            VALUES[check], device_is_block=BOOL, device_maj_min=text, mount_maj_min=text
+        )
+    if she and check == "TV03":
+        return dict(VALUES[check], network_id=ID, profile_id=ID)
+    if she and check == "TV10":
+        host_view = dict(
+            client_fqdn=hostname,
+            portal_state=text,
+            owner=enum("host01", "host02"),
+            manager_vm_id=ID,
+            engine_domain_id=ID,
+            healthy_current=BOOL,
+            local_maintenance=BOOL,
+            global_maintenance=BOOL,
+            collected_at=time,
+        )
+        return dict(VALUES[check], host01=host_view, host02=host_view)
+    return VALUES[check]
+
+
+def validate_payload(kind, payload, *, she=False):
     require(kind in PAYLOADS, "Unknown event kind.")
     schema = PAYLOADS[kind]
+    if kind == "plan" and she:
+        schema = dict(schema, plan=plan_schema(True))
+    if kind == "upstream-reconcile" and she:
+        schema = dict(
+            events=lambda v: require(
+                isinstance(v, list), "Expected storage event suffix."
+            ),
+            previous_ref=nullable(REF),
+            previous_digest=digest,
+            new_digest=digest,
+        )
     if kind == "observe" and "obligation_id" in payload:
         require(
             payload.get("check") in ("TV09", "TV10")
@@ -793,7 +859,7 @@ def validate_payload(kind, payload):
         schema = dict(schema, obligation_id=ID)
     validate(payload, schema)
     if kind == "plan":
-        validate_plan(payload["plan"])
+        validate_plan(payload["plan"], she)
     if kind in ("action", "review"):
         validate(
             payload["scope"],
@@ -809,7 +875,7 @@ def validate_payload(kind, payload):
             "Missing observed values.",
         )
         if payload["values"] is not None:
-            validate(payload["values"], VALUES[payload["check"]])
+            validate(payload["values"], observation_schema(payload["check"], she))
     if kind in ("action", "action-progress"):
         require(
             payload["ended_at"] is not None

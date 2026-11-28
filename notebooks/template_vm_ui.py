@@ -14,9 +14,10 @@ from readiness_model import utcnow, stamp
 from storage_network_model import digest
 from storage_network_ui import PoCWorkbook as StorageWorkbook
 from template_vm_catalog import (
-    PLAN,
+    plan_schema,
+    MARKER_SHA256,
     BINDING,
-    VALUES,
+    observation_schema,
     PAYLOADS,
     ORIGINS,
     CHECKS,
@@ -410,7 +411,7 @@ class TemplateVMWorkbook:
         if not self._updating:
             was_dirty = group in self.dirty
             self.dirty.add(group)
-            if self.standalone:
+            if self.guided:
                 self.reviewed_steps.value = ""
             if not was_dirty:
                 self.refresh_status()
@@ -515,26 +516,40 @@ class TemplateVMWorkbook:
         return control
 
     @property
-    def standalone(self):
-        return (
-            self.session is not None
-            and self.session.base.base.plan["topology"] == "standalone"
+    def guided(self):
+        return self.session is not None and (
+            self.session.base.base.plan["topology"] == "standalone"
+            or self.session.she_walkthrough
         )
 
+    def observation_help(self, check):
+        hosts = (
+            self.session.base.plan["hosts"] if self.session.she_walkthrough else None
+        )
+        return guide.observation(check, hosts)
+
+    def new_plan_form(self):
+        s = self.session
+        schema = plan_schema(s.she_walkthrough)
+        plan = deepcopy(s.plan) if s.plan else initial(schema)
+        if not s.plan:
+            plan["context"] = s.expected_context()
+            if s.she_walkthrough:
+                plan["guest"]["marker"]["expected_sha256"] = MARKER_SHA256
+                plan["guest"]["probe_bytes"] = 23
+        return TypedForm(schema, plan, lambda: self.mark("plan"))
+
     def guide_widgets(self, markup):
-        return [w.HTML(markup)] if self.standalone else []
+        return [w.HTML(markup)] if self.guided else []
 
     def render(self):
         self._updating = True
         s = self.session
         for i, stage in enumerate(self.stages.children):
-            steps = guide.STAGE_STEPS[i] if self.standalone else GUIDANCE[i]
+            steps = guide.STAGE_STEPS[i] if self.guided else GUIDANCE[i]
             stage.value = f"<h3>{i + 1} · {STAGES[i]}</h3><p>{escape(steps)}</p>"
         self.reviewed_steps = w.HTML()
-        plan = deepcopy(s.plan) if s.plan else initial(PLAN)
-        if not s.plan:
-            plan["context"] = s.expected_context()
-        self.plan_form = TypedForm(PLAN, plan, lambda: self.mark("plan"))
+        self.plan_form = self.new_plan_form()
         self.plan_effect = self.field("Actual plan effective time", "plan")
         self.cycle_name = self.field("Cycle name", "lifecycle")
         self.cycle_start = self.field("Cycle start", "lifecycle")
@@ -608,7 +623,8 @@ class TemplateVMWorkbook:
         self.action.observe(self.action_changed, names="value")
         self.endpoint = w.Dropdown(
             options=[
-                (e["name"], e["id"]) for e in (s.plan or plan)["guest"]["endpoints"]
+                (e["name"], e["id"])
+                for e in (s.plan["guest"]["endpoints"] if s.plan else [])
             ],
             description="Endpoint scope",
             style=STYLE,
@@ -666,7 +682,7 @@ class TemplateVMWorkbook:
         panels = [
             w.VBox(
                 [
-                    *self.guide_widgets(guide.plan_help()),
+                    *self.guide_widgets(guide.plan_help(s.she_walkthrough)),
                     self.plan_form.view,
                     self.plan_effect,
                     *self.guide_widgets(
@@ -785,7 +801,7 @@ class TemplateVMWorkbook:
             "TV09": ("dns_questions", "question_id"),
             "TV10": ("endpoints", "endpoint_id"),
         }
-        scoped = self.standalone and check in groups and self.session.plan is not None
+        scoped = self.guided and check in groups and self.session.plan is not None
         self.check_scope.layout.display = "" if scoped else "none"
         if scoped:
             group, field = groups[check]
@@ -799,10 +815,11 @@ class TemplateVMWorkbook:
                 selected if selected in dict(choices).values() else choices[0][1]
             )
         row = self.session.current(check, self.check_scope.value if scoped else None)
+        schema = observation_schema(check, self.session.she_walkthrough)
         v = (
             deepcopy(row["values"])
             if row and row["values"] is not None
-            else initial(VALUES[check])
+            else initial(schema)
         )
         if check == "TV02" and not (row and row["values"]):
             for key in ("host_available_memory_bytes", "host_required_memory_bytes"):
@@ -811,15 +828,13 @@ class TemplateVMWorkbook:
                 }
         if scoped:
             v[field] = self.check_scope.value
-        self.observation_form = TypedForm(
-            VALUES[check], v, lambda: self.mark("observation")
-        )
+        self.observation_form = TypedForm(schema, v, lambda: self.mark("observation"))
         if scoped:
             self.observation_form.children[field].control.disabled = True
         self.method.options = METHODS[check]
         self.method.value = METHODS[check][0]
         self.observation_box.children = (
-            *self.guide_widgets(guide.observation(check)),
+            *self.guide_widgets(self.observation_help(check)),
             w.HTML(
                 "<p>Supply exact actual facts; retained values may be copied for a recheck, but collection time is blank. PASS is derived. Native guidance is above.</p>"
             ),
@@ -1022,7 +1037,7 @@ class TemplateVMWorkbook:
             candidate.pending = bool(self.dirty - {"review"}) or self.linked_pending()
             now = self.clock()
             gaps = candidate.gate(self.action.value, scope, now, self.recovery.value)
-            if self.standalone and not gaps and not self.dirty:
+            if self.guided and not gaps and not self.dirty:
                 self.check_link()
                 self.reviewed_steps.value = self.current_action_steps(scope, now)
             self.review_gate.value = (
@@ -1125,7 +1140,7 @@ class TemplateVMWorkbook:
             if self.outcome.value == "unavailable"
             else self.observation_form.value()
         )
-        scoped = self.standalone and check in ("TV09", "TV10")
+        scoped = self.guided and check in ("TV09", "TV10")
         selected = self.check_scope.value if scoped else None
         if scoped and v is not None:
             field = "question_id" if check == "TV09" else "endpoint_id"
@@ -1160,7 +1175,7 @@ class TemplateVMWorkbook:
             self.session.origins() == {"synthetic"},
             "Synthetic assistance is available only in an entirely synthetic record.",
         )
-        scoped = self.standalone and self.check.value in ("TV09", "TV10")
+        scoped = self.guided and self.check.value in ("TV09", "TV10")
         v = practice_values(
             self.session,
             self.check.value,
@@ -1168,13 +1183,15 @@ class TemplateVMWorkbook:
             self.check_scope.value if scoped else None,
         )
         self.observation_form = TypedForm(
-            VALUES[self.check.value], v, lambda: self.mark("observation")
+            observation_schema(self.check.value, self.session.she_walkthrough),
+            v,
+            lambda: self.mark("observation"),
         )
         if scoped:
             field = "question_id" if self.check.value == "TV09" else "endpoint_id"
             self.observation_form.children[field].control.disabled = True
         self.observation_box.children = (
-            *self.guide_widgets(guide.observation(self.check.value)),
+            *self.guide_widgets(self.observation_help(self.check.value)),
             self.observation_form.view,
         )
         self.mark("observation")
@@ -1293,18 +1310,21 @@ class TemplateVMWorkbook:
                 self.event_forms.pop(group, None)
                 self.render_event()
             elif group == "plan":
-                plan = (
-                    deepcopy(self.session.plan) if self.session.plan else initial(PLAN)
-                )
-                if not self.session.plan:
-                    plan["context"] = self.session.expected_context()
-                self.plan_form = TypedForm(PLAN, plan, lambda: self.mark("plan"))
+                self.plan_form = self.new_plan_form()
                 self.plan_effect.value = ""
                 self.accordion.children = (
                     w.VBox(
                         [
+                            *self.guide_widgets(
+                                guide.plan_help(self.session.she_walkthrough)
+                            ),
                             self.plan_form.view,
                             self.plan_effect,
+                            *self.guide_widgets(
+                                guide.clock_help(
+                                    "When the recorded plan actually took effect."
+                                )
+                            ),
                             self.button("Record qualified plan", self.submit_plan),
                         ]
                     ),
@@ -1365,10 +1385,13 @@ class TemplateVMWorkbook:
                 current = self.endpoint.value
                 endpoints = self.session.plan["guest"]["endpoints"]
                 self.endpoint.options = [(e["name"], e["id"]) for e in endpoints]
-                if current in {e["id"] for e in endpoints}:
-                    self.endpoint.value = current
+                self.endpoint.value = (
+                    current
+                    if current in {e["id"] for e in endpoints}
+                    else endpoints[0]["id"]
+                )
             if (
-                self.standalone
+                self.guided
                 and self.session.plan
                 and self.check.value in ("TV09", "TV10")
                 and "observation" not in self.dirty
@@ -1401,7 +1424,7 @@ class TemplateVMWorkbook:
                 )
                 + "</pre></details>"
             )
-            if self.standalone:
+            if self.guided:
                 gaps = self.session.upstream_gaps(self.clock())
                 if gaps:
                     self.context.value += (
@@ -1440,6 +1463,11 @@ class TemplateVMWorkbook:
             return
         self.settled()
         self.install(candidate)
+        self.message.value = (
+            "<p>Reopened "
+            + escape(self.path.value)
+            + ". Review the retained history, open a fresh verification cycle and collect current evidence.</p>"
+        )
 
     def continue_history(self):
         self.settled()

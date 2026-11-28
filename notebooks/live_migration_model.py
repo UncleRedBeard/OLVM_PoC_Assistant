@@ -43,7 +43,7 @@ class LiveMigrationSession(Operations, Assessment):
         from live_migration_catalog import CERTIFICATE
 
         validate(s.certificate, CERTIFICATE)
-        if ruleset == RULESET:
+        if ruleset == RULESET and not seed.she_walkthrough:
             from template_vm_catalog import REFS
 
             validate(s.certificate["dependency_refs"], REFS)

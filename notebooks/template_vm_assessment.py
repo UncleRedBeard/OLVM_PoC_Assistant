@@ -7,6 +7,33 @@ from readiness_model import stamp, utcnow
 from template_vm_catalog import CHECKS, REQUIRES, REQUIRED_ACTION, EFFECTS, PENDING
 
 
+def block_device_path(path):
+    """Reject paths that cannot identify a guest filesystem block device."""
+    device = PurePosixPath(path)
+    return not (
+        not device.is_relative_to("/dev")
+        or len(device.parts) < 3
+        or ".." in device.parts
+        or str(device)
+        in {
+            "/dev/null",
+            "/dev/zero",
+            "/dev/full",
+            "/dev/random",
+            "/dev/urandom",
+            "/dev/tty",
+            "/dev/console",
+            "/dev/ptmx",
+            "/dev/stdin",
+            "/dev/stdout",
+            "/dev/stderr",
+            "/dev/mapper/control",
+        }
+        or device.is_relative_to("/dev/pts")
+        or device.is_relative_to("/dev/fd")
+    )
+
+
 def match(comparison, expected=None):
     return comparison["result"] == "match" and (
         expected is None or comparison["expected"] == expected
@@ -69,9 +96,8 @@ class Assessment:
                     "Relevant evidence or binding changed; original facts retained.",
                 )
             if change["sequence"] <= row["sequence"] and check in change["checks"]:
-                if change["effective_at"] is None or stamp(row["observed_at"]) < stamp(
-                    change["effective_at"]
-                ):
+                cutoff = change.get("collect_after", change["effective_at"])
+                if cutoff is None or stamp(row["observed_at"]) < stamp(cutoff):
                     return (
                         "UNQUALIFIED",
                         "Collection predates a required fact or its effective time is unknown.",

@@ -1,18 +1,67 @@
 """Read-only adapters over the accepted schema6 evidence contract."""
 
 from copy import deepcopy
+from deployment_model import updated_preparation
 from preparation_model import require
 from readiness_model import stamp
 from template_vm_assessment import Assessment
-from template_vm_catalog import VALUES, validate
+from template_vm_catalog import SHE_RULESET, VALUES, validate
 
 
 def reference_inventory(data):
     """Index retained event/row IDs by record owner, never by display name."""
     result = {}
 
+    def visit_she_seed(seed):
+        # Compact events belong to their upstream journal even when stored
+        # inside an outer reconciliation. Index each one under its real owner.
+        storage = seed["base"]
+        deployment = storage["base"]
+        preparation = deployment["preparation"]
+        visit(preparation)
+
+        def visit_deployment(event):
+            nonlocal preparation
+            if event["kind"] == "preparation":
+                p = event["payload"]
+                preparation = (
+                    p["record"]
+                    if "record" in p
+                    else updated_preparation(preparation, p)
+                )
+                visit(preparation)
+            visit_event(event, deployment["record_id"], "preparation")
+
+        def visit_storage(event):
+            if event["kind"] == "base-reconcile":
+                for item in event["payload"]["events"]:
+                    visit_deployment(item)
+            visit_event(event, storage["record_id"], "base-reconcile")
+
+        for event in deployment["deployment"]["events"]:
+            visit_deployment(event)
+        for event in storage["storage_networking"]["events"]:
+            visit_storage(event)
+        for event in seed["template_vm"]["events"]:
+            if event["kind"] == "upstream-reconcile":
+                for item in event["payload"]["events"]:
+                    visit_storage(item)
+            visit_event(event, seed["record_id"], "upstream-reconcile")
+
+    def visit_event(event, owner, nested_kind):
+        if event["kind"] == nested_kind:
+            result[(owner, event["id"])] = event
+        else:
+            visit(event, owner)
+
     def visit(value, owner=None):
         if isinstance(value, dict):
+            if (
+                value.get("schema") == 6
+                and value.get("template_vm", {}).get("ruleset") == SHE_RULESET
+            ):
+                visit_she_seed(value)
+                return
             if "schema" in value and "record_id" in value:
                 owner = value["record_id"]
                 if value["schema"] == 3:
@@ -157,13 +206,17 @@ def historical_dependencies(seed):
             contexts.append((action, 0, set()))
             continue
         receipt = seed.resolve_ref(action["receipt_ref"], ("review",))
-        snapshot = seed.to_dict()["base"]
+        snapshot = seed._data["base"]
+        count = len(snapshot["storage_networking"]["events"])
         for event in seed.events.values():
             if (
                 event["sequence"] < receipt["sequence"]
                 and event["kind"] == "upstream-reconcile"
             ):
-                snapshot = event["record"]
+                if "events" in event:
+                    count += len(event["events"])
+                else:
+                    count = len(event["record"]["storage_networking"]["events"])
         owner = snapshot["record_id"]
         keys = set()
         seen = set()
@@ -197,7 +250,7 @@ def historical_dependencies(seed):
                     "Historical upstream reference is not an observation.",
                 )
                 keys.add(value)
-        contexts.append((action, len(snapshot["storage_networking"]["events"]), keys))
+        contexts.append((action, count, keys))
     return contexts
 
 

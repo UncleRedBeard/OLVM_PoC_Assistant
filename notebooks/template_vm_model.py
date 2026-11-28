@@ -3,11 +3,13 @@
 from copy import deepcopy
 from preparation_model import identifier, require
 from readiness_model import utcnow, stamp
-from storage_network_model import all_origins
+from she_template_vm import evidence_gap, validate_guest_plan
+from storage_network_model import all_origins, digest, retained_ids
 from storage_network_records import validate_payload as validate_storage
 from template_vm_catalog import (
     RULESET,
     STANDALONE_RULESET,
+    SHE_RULESET,
     SOURCES,
     ORIGINS,
     GENERATIONS,
@@ -20,7 +22,11 @@ from template_vm_assessment import Assessment
 
 class TemplateVMSession(Operations, Assessment):
     def compare(self, row):
-        return super().compare(row, standalone_rules=self.current_rules)
+        passed, reason = super().compare(row, standalone_rules=self.current_rules)
+        if not passed or not self.she_walkthrough:
+            return passed, reason
+        gap = evidence_gap(self, row)
+        return (False, gap) if gap else (passed, reason)
 
     @classmethod
     def _empty(cls, storage, now, owner=None, ruleset=None):
@@ -29,9 +35,10 @@ class TemplateVMSession(Operations, Assessment):
             ruleset = (
                 STANDALONE_RULESET
                 if storage.base.plan["topology"] == "standalone"
-                else RULESET
+                else SHE_RULESET if storage.she_host_walkthrough() else RULESET
             )
-        s.current_rules = ruleset == STANDALONE_RULESET
+        s.she_walkthrough = ruleset == SHE_RULESET
+        s.current_rules = ruleset in (SHE_RULESET, STANDALONE_RULESET)
         s.owner = owner or identifier()
         s._data = dict(
             schema=6,
@@ -286,9 +293,20 @@ class TemplateVMSession(Operations, Assessment):
         )
 
     def reconcile(self, storage, origin, now=None):
+        raw = storage.to_dict()
+        payload = dict(record=raw)
+        if self.she_walkthrough:
+            before = self.base.to_dict()
+            prior = before["storage_networking"]["events"]
+            events = raw["storage_networking"]["events"]
+            payload = dict(
+                events=events[len(prior) :],
+                previous_digest=digest(before),
+                new_digest=digest(raw),
+            )
         return self.append(
             "upstream-reconcile",
-            dict(record=storage.to_dict(), previous_ref=self.upstream_ref),
+            dict(**payload, previous_ref=self.upstream_ref),
             origin,
             now,
         )
@@ -348,7 +366,7 @@ class TemplateVMSession(Operations, Assessment):
         require(event["origin"] in ORIGINS, "Invalid or missing event origin.")
         kind = event["kind"]
         p = event["payload"]
-        validate_payload(kind, p)
+        validate_payload(kind, p, she=self.she_walkthrough)
         e = dict(
             **deepcopy(p),
             id=event["id"],
@@ -364,6 +382,8 @@ class TemplateVMSession(Operations, Assessment):
             )
             if p["effective_at"] is not None:
                 require(stamp(p["effective_at"]) <= at, "Future plan effect.")
+            if self.she_walkthrough:
+                validate_guest_plan(p["plan"], self.base)
             for ref in p["plan"]["qualification_refs"]:
                 if isinstance(ref, dict):
                     require(
@@ -417,12 +437,16 @@ class TemplateVMSession(Operations, Assessment):
                 ):
                     checks.update(CHECKS[4:])
                     gens += ["boot"]
-                if any(og[k] != ng[k] for k in ("test_directory", "probe_bytes")):
+                if any(
+                    og.get(k) != ng.get(k)
+                    for k in ("test_directory", "probe_bytes", "marker")
+                ):
                     checks.update(("TV06", "TV07"))
                     gens += ["storage"]
                 if any(
-                    og[k] != ng[k]
+                    og.get(k) != ng.get(k)
                     for k in (
+                        "network_isolation",
                         "addressing",
                         "dns_servers",
                         "dns_questions",
@@ -465,8 +489,22 @@ class TemplateVMSession(Operations, Assessment):
             require(
                 p["previous_ref"] == self.upstream_ref, "Wrong upstream previous ref."
             )
-            new = validate_storage(p["record"], at)
             old = self.base.to_dict()
+            if self.she_walkthrough:
+                raw = self.base.to_dict()
+                raw["storage_networking"]["events"].extend(p["events"])
+                require(
+                    digest(old) == p["previous_digest"]
+                    and digest(raw) == p["new_digest"],
+                    "Storage continuation must preserve the exact owner, base and prior history.",
+                )
+                require(
+                    self.owner not in retained_ids(raw),
+                    "Outer owner collides with storage identity.",
+                )
+            else:
+                raw = p["record"]
+            new = validate_storage(raw, at)
             raw = new.to_dict()
             require(
                 all(
@@ -481,13 +519,28 @@ class TemplateVMSession(Operations, Assessment):
                 incoming[: len(prior)] == prior,
                 "Upstream history is not an exact prefix.",
             )
-            for ev in incoming[len(prior) :]:
-                effective = ev["payload"].get("effective_at")
-                if ev["kind"] == "observe":
-                    effective = ev["payload"]["observed_at"]
-                if ev["kind"] == "cycle":
-                    effective = ev["payload"]["start"]
-                self._change(CHECKS[1:], effective, event, ("upstream",))
+            if self.she_walkthrough:
+                # Use schema 5's actual changes. Reviews alone have no physical
+                # effect; reopen, cycle and host observations have known times.
+                for change in new.changes:
+                    seq = change["sequence"]
+                    if seq <= len(prior) or not change["keys"]:
+                        continue
+                    ev = incoming[seq - 1]
+                    cutoff = change["effective_at"]
+                    self._change(CHECKS[1:], cutoff, event, ("upstream",))
+                    times = ev["payload"].get("effective_times") or [cutoff]
+                    self.changes[-1]["collect_after"] = max(
+                        (t or ev["at"] for t in times), key=stamp
+                    )
+            else:
+                for ev in incoming[len(prior) :]:
+                    effective = ev["payload"].get("effective_at")
+                    if ev["kind"] == "observe":
+                        effective = ev["payload"]["observed_at"]
+                    if ev["kind"] == "cycle":
+                        effective = ev["payload"]["start"]
+                    self._change(CHECKS[1:], effective, event, ("upstream",))
             self.base = new
             self._upstream_cache = {}
             self.upstream_ref = self.ref(e["id"])
@@ -497,6 +550,12 @@ class TemplateVMSession(Operations, Assessment):
                 "Binding requires current plan.",
             )
             validate_binding(p["binding"], self.plan["context"])
+            if self.she_walkthrough:
+                require(
+                    p["binding"]["template_id"]
+                    != self.plan["context"]["she_engine_vm_id"],
+                    "The Manager VM cannot be bound as a template.",
+                )
             if p["effective_at"] is not None:
                 require(stamp(p["effective_at"]) <= at, "Future binding effect.")
             for ref in p["action_refs"]:

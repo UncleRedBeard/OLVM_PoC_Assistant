@@ -20,6 +20,7 @@ from deployment_model import count_preparation_updates
 from template_vm_catalog import (
     RULESET,
     STANDALONE_RULESET,
+    SHE_RULESET,
     SOURCES,
     exact,
     identifier,
@@ -174,7 +175,7 @@ def validate_payload(data, now=None, *, historical=False):
             fields.append("legacy_events")
         exact(ext, fields, "schema6 extension")
         require(
-            ext["ruleset"] in (RULESET, STANDALONE_RULESET)
+            ext["ruleset"] in (RULESET, STANDALONE_RULESET, SHE_RULESET)
             and ext["sources"] == SOURCES,
             "Unsupported rules/source revision.",
         )
@@ -189,15 +190,19 @@ def validate_payload(data, now=None, *, historical=False):
         embedded_ids = retained_ids(data["base"])
         for event in ext["events"]:
             if event.get("kind") == "upstream-reconcile":
-                embedded_ids.update(retained_ids(event["payload"]["record"]))
+                embedded_ids.update(retained_ids(event["payload"]))
         require(
             data["record_id"] not in embedded_ids,
             "Outer owner collides with retained embedded identity.",
         )
         base = validate_storage(data["base"], created)
         require(
-            ext["ruleset"] == RULESET or base.base.plan["topology"] == "standalone",
-            "Standalone rules require a standalone deployment.",
+            ext["ruleset"] == RULESET
+            or ext["ruleset"] == STANDALONE_RULESET
+            and base.base.plan["topology"] == "standalone"
+            or ext["ruleset"] == SHE_RULESET
+            and base.she_host_walkthrough(),
+            "Template rules must match the upstream deployment and storage.",
         )
         s = TemplateVMSession._empty(
             base, created, data["record_id"], RULESET if prefix else ext["ruleset"]

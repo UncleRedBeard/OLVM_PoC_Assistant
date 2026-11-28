@@ -1,4 +1,4 @@
-"""Display-only standalone OVA and guest walkthrough for the schema 6 workbook."""
+"""Display-only OLVM OVA and guest walkthrough for the schema 6 workbook."""
 
 from html import escape
 from shlex import quote
@@ -7,7 +7,7 @@ from standalone_field_help import NOW, details, table
 from standalone_guide import commands
 
 HANDOFF = (
-    "<p>Continuing the three-node walkthrough? Finish both hosts in <b>Storage and networks</b>, "
+    "<p>Continuing the standalone or two-host SHE walkthrough? Finish both hosts in <b>Storage and networks</b>, "
     "settle its drafts, then select <b>Continue Storage and networks</b> here. For a saved storage JSON, "
     "paste its full JSON path in <b>Local record path</b>, click <b>Open / preview record</b>, then "
     "<b>Continue saved storage record</b>. A saved template/VM JSON opens directly.</p>"
@@ -19,6 +19,9 @@ HANDOFF = (
     "Recollect the due host/domain/network rows under <b>Verify independent observations</b> and check the current summary. "
     "Return to this same Template and test VM record, click <b>Verification cycle → Reconcile Storage and networks</b>, then open its fresh cycle. "
     "Keep the earlier receipt and actual operation times.</p>"
+    "<p>On the long two-host SHE practice record, renewing A, B and deployment can reach the 1,000-observation limit "
+    "at <b>Reconcile deployment</b>. If that happens, stop before import. Keep the original JSON, save the renewed "
+    "upstream records separately and review the handoff with your SC. A separate PoC starts with its own plan and current evidence.</p>"
 )
 
 STAGE_STEPS = (
@@ -39,7 +42,7 @@ STAGE_STEPS = (
 PLAN = (
     (
         "Context",
-        "Expand Selected topology and intended resources. Compare Engine, data center, cluster, both host IDs, NFS backing and VM-data domain, network and vNIC profile with Task 19. Keep their original IDs. If a check is due, renew the affected host’s evidence in Storage and networks, then use Verification cycle → Reconcile Storage and networks on this record.",
+        "Expand Selected topology and intended resources. Compare Engine, data center, cluster, both host IDs, NFS backing and VM-data domain, network and vNIC profile with the storage and networking handoff. Keep their original IDs. If a check is due, renew the affected host’s evidence in Storage and networks, then use Verification cycle → Reconcile Storage and networks on this record.",
     ),
     (
         "Artifact",
@@ -76,10 +79,87 @@ def clock_help(note):
     )
 
 
-def plan_help():
+SHE_PLAN = (
+    (
+        "Manager VM and Engine domain",
+        "In Compute → Virtual Machines open HostedEngine and read its VM ID and Host. In Storage → Domains read the dedicated Engine domain ID. Compare both with Context. Reserve those objects for the Manager.",
+    ),
+    (
+        "VM data and VM network",
+        "Open the separate Active NFS VM-data domain. Match its backing export and ID. Under Network → Networks → the VM network → vNIC Profiles match the profile ID. Use these for the template and the new VM.",
+    ),
+    (
+        "Network isolation and marker",
+        "Use an unused guest IP. Leave network isolation uncollected for shared or unverified address space. VLAN alone cannot establish isolation. For verified isolation record both routing domains, VM network ID, management network, network reviewer and evidence. Confirm DHCP exclusions and check the actual lease. Use the supplied worked marker (23 bytes including newline) or qualify a custom marker’s byte count, trusted SHA-256 and source before testing.",
+    ),
+    (
+        "Execution locations",
+        "Manager package checks run inside the Manager VM. Stage the OVA on the selected physical host. Run HA commands independently on host01 and host02. Open the distinct test VM’s Console for guest checks. Identify each shell with hostname -f.",
+    ),
+)
+
+
+def staging_help():
+    return (
+        "<h4>Stage the OVA on the enrolled import host</h4><p>On the selected KVM host, sign in as the approved transfer account. "
+        "Enter the existing approved staging parent and keep the new directory path.</p>"
+        + commands("""hostname -f
+printf 'Absolute approved staging parent: ' && read -r parent
+if [[ "$parent" == /* && -d "$parent" && -w "$parent" ]]; then
+  mktemp -d -- "$parent/olvm-ova.XXXXXXXX"
+else
+  printf '%s\\n' 'Stop and verify the staging parent.'
+fi""")
+        + "<p>Download the selected Oracle OLVM OVA on the workstation. In macOS Terminal or Linux Bash supply the SSH account, enrolled host and new directory. Confirm the SSH host identity.</p>"
+        + commands("""printf 'Absolute local OVA path: ' && read -r archive
+printf 'SSH user@staging-host: ' && read -r target
+printf 'New remote directory: ' && read -r stage
+if [[ "$archive" == /*.ova && -f "$archive" && -n "$target" && "$target" != -* && "$stage" == /*/olvm-ova.* ]]; then
+  scp -- "$archive" "$target:$stage/"
+else
+  printf '%s\\n' 'Stop and check the filename, host and directory.'
+fi""")
+        + "<p>On the staging host, the owner may use this POSIX ACL procedure if the site has approved it and existing ancestors already permit traversal. "
+        "Grant only the qualified importer search on the new private directory and read on this OVA. Enter the approved paths and the actual importer account.</p>"
+        + commands(r"""(
+  set -e
+  read -r -p 'New private staging directory (absolute): ' stage
+  read -r -p 'Exact staged OVA filename (basename): ' name
+  read -r -p 'Qualified importer account: ' importer
+  [[ "$stage" == /*/olvm-ova.* && -d "$stage" && ! -L "$stage" && -O "$stage" ]] || {
+    printf '%s\n' 'Stop: enter the new private directory owned by the staging account.' >&2
+    exit 1
+  }
+  [[ -n "$name" && "$name" != */* && "$name" == *.ova && -n "$importer" ]] || {
+    printf '%s\n' 'Stop: enter an OVA basename and the qualified importer account.' >&2
+    exit 1
+  }
+  ova="$stage/$name"
+  [[ -f "$ova" && ! -L "$ova" && -O "$ova" ]] || {
+    printf '%s\n' 'Stop: the staged OVA must be a regular file owned by the staging account.' >&2
+    exit 1
+  }
+  uid=$(id -u -- "$importer")
+  namei -l -- "$ova"
+  setfacl -m "u:$uid:--x" -- "$stage"
+  setfacl -m "u:$uid:r--" -- "$ova"
+  getfacl -n -- "$stage" "$ova"
+  sudo -u "$importer" -- test -r "$ova"
+  printf '%s\n' 'Importer can traverse the path and read the OVA.'
+)""")
+        + "<p>Stop on an empty entry, failed check, unsupported ACL, inaccessible ancestor or unexpected owner. Keep the current ACL evidence and ask the staging owner to qualify the path. Repeat TV01 using the staged file.</p>"
+    )
+
+
+def plan_help(she=False):
     return details(
         "Plan the OVA and guest with your SC",
-        table(("Plan field", "Where the value comes from"), PLAN) + SOURCES,
+        table(
+            ("Plan field", "Where the value comes from"),
+            PLAN + (SHE_PLAN if she else ()),
+        )
+        + (staging_help() if she else "")
+        + SOURCES,
     )
 
 
@@ -97,6 +177,17 @@ DISK = """read -r -p 'Existing approved guest test parent (absolute path): ' par
 findmnt -T "$parent" -o TARGET,SOURCE,FSTYPE,OPTIONS,UUID
 lsblk -bp -o NAME,TYPE,PKNAME,SERIAL,WWN,SIZE,FSTYPE,UUID,MOUNTPOINT
 df -B1 --output=avail -- "$parent" """
+
+BLOCK_DEVICE = """read -r -p 'Approved test parent on the guest filesystem: ' parent
+read -r -p 'Filesystem block device or its /dev alias: ' dev
+if [ -b "$dev" ]; then
+  printf 'Block device: %s\\n' "$dev"
+  readlink -e -- "$dev"
+  findmnt -T "$parent" -o TARGET,SOURCE,MAJ:MIN,UUID,FSTYPE
+  lsblk -bps -o NAME,TYPE,MAJ:MIN,SERIAL,WWN,SIZE,UUID -- "$dev"
+else
+  printf 'Unverified: %s does not resolve to a block device.\\n' "$dev"
+fi"""
 
 MARKER = r"""(
   set -e -o pipefail -C
@@ -119,6 +210,32 @@ MARKER = r"""(
   cat -- "$file"
   [[ "${expected%% *}" = "${observed%% *}" ]]
   printf '%s\n' 'Digests match'
+  date -u '+%Y-%m-%dT%H:%M:%S+00:00'
+)"""
+
+CUSTOM_MARKER = r"""(
+  set -e -o pipefail -C
+  umask 077
+  parent=REVIEWED_PARENT
+  expected=TRUSTED_SHA
+  size=QUALIFIED_SIZE
+  read -r -p 'Absolute guest path to the qualified source marker: ' source
+  [[ -d "$parent" && "$source" == /* && -f "$source" && ! -L "$source" && -r "$source" ]] || {
+    printf '%s\n' 'Stop: check the approved parent and the source marker.' >&2
+    exit 1
+  }
+  [[ $(stat -Lc '%s' -- "$source") == "$size" ]] || { printf '%s\n' 'Source marker size differs.' >&2; exit 1; }
+  source_digest=$(head -c "$((size + 1))" -- "$source" | sha256sum)
+  [[ ${source_digest%% *} == "$expected" ]] || { printf '%s\n' 'Source marker digest differs.' >&2; exit 1; }
+  date -u '+%Y-%m-%dT%H:%M:%S+00:00'
+  dir=$(mktemp -d --tmpdir="$parent" olvm-poc.XXXXXXXX)
+  file="$dir/probe.txt"
+  printf 'New file: %s\n' "$file"
+  head -c "$size" -- "$source" > "$file"
+  observed=$(sha256sum -- "$file")
+  bytes=$(wc -c < "$file")
+  printf 'Expected: %s\nObserved: %s\nBytes: %s\n' "$expected" "$observed" "$bytes"
+  [[ $bytes -eq $size && ${observed%% *} == "$expected" ]] || { printf '%s\n' 'Readback differs.' >&2; exit 1; }
   date -u '+%Y-%m-%dT%H:%M:%S+00:00'
 )"""
 
@@ -204,7 +321,7 @@ STEPS = {
             ),
             (
                 "contained vms / route / access",
-                "Compute → Templates → Import → select the Task 19 data center, Virtual Appliance (OVA), staging host and File Path → Load. Inspect the verified file’s source object list before submitting anything. Require one appliance, one boot disk and one NIC. Record count, direct-template-import, tested importer access and qualification refs.",
+                "Compute → Templates → Import → select the retained data center, Virtual Appliance (OVA), staging host and File Path → Load. Inspect the verified file’s source object list before submitting anything. Require one appliance, one boot disk and one NIC. Record count, direct-template-import, tested importer access and qualification refs.",
             ),
             (
                 "availability label / stopped label / running label / guest compatibility",
@@ -355,8 +472,52 @@ STEPS = {
 }
 
 
-def observation(check):
+def she_checks(check, hosts):
+    if check == "TV02":
+        return (
+            "<p><b>SHE capacity</b> · In Compute → Virtual Machines → HostedEngine read allocated memory and actual Host. "
+            "In Compute → Hosts → each physical host → General compare available memory and CPU with the agreed guest placement and failover budget. "
+            "Read the current Host on HostedEngine and compare both host reports in SN04. Enter manager owner and copy its configured memory in bytes into manager memory bytes. Compare with the bootstrap P01 Manager RAM (GiB × 1073741824). On the current owner the Manager already consumes memory. On the peer add its full allocation to the guest budget. "
+            "Under Capacity use both actual host IDs for available and required bytes. Include the test guest, any additional Engine reserve and site headroom "
+            "in each required figure. Use CPU policy for the comparison and evidence. Select SHE reserve qualified after both hosts can meet their budgets.</p>"
+        )
+    if check == "TV06":
+        return (
+            commands(BLOCK_DEVICE)
+            + "<p>Set device is block only when the block-device test succeeds. Copy lsblk MAJ:MIN for the filesystem device into device maj min. Copy findmnt MAJ:MIN for the test parent into mount maj min. A qualified alias resolves to the same device. Retain the portal serial or attachment mapping through its parent disk.</p>"
+        )
+    if check == "TV03":
+        return "<p>In Compute → Templates → selected version → Network Interfaces, copy the VM network ID into network id and the vNIC profile ID into profile id. Compare each disk’s domain with Context → data domain id.</p>"
+    if check == "TV05":
+        return "<p>In Compute → Virtual Machines open the new VM by its recorded VM ID. Record its Host independently of HostedEngine’s current owner. Use its Console for every guest command.</p>"
+    if check == "TV10":
+        parts = [
+            "<h4>Verify the SHE pair after the endpoint probe</h4><p>In Compute → Hosts record each host’s State. In Compute → Virtual Machines open HostedEngine and compare its ID and current Host. Check its dedicated domain ID under Storage → Domains.</p>"
+        ]
+        for role in ("host01", "host02"):
+            parts.append(
+                f"<p><b>{role} · {escape(hosts[role]['fqdn'])}</b> · Open Bash on this physical host and run</p>"
+            )
+            parts.append(
+                commands(
+                    "hostname -f\nsudo hosted-engine --vm-status\ndate --iso-8601=seconds"
+                )
+            )
+        parts.append(
+            "<p>In each host’s group paste its hostname into client fqdn, and copy its portal state. Locate the single up/good Engine entry among current participant records and select its matching owner. "
+            "Enter the confirmed Manager VM ID and Engine domain ID. Record healthy current and both maintenance flags as observed. Paste the final date line into that reporter’s collected at. "
+            "Set New collection time after both readings. If the hosts disagree, retain both readings and investigate with your SC before closing the guest check.</p>"
+        )
+        return "".join(parts)
+    return ""
+
+
+def observation(check, hosts=None):
     intro, blocks, example, rows = STEPS[check]
+    if hosts and check == "TV02":
+        intro = intro.replace(
+            "standalone Manager", "Manager VM (use its own Bash shell)"
+        )
     return (
         f"<h4>{check} · Collect the evidence</h4><p>{escape(intro)}</p>"
         + "".join(commands(block.strip()) for block in blocks)
@@ -364,6 +525,7 @@ def observation(check):
         + escape(example)
         + "</samp></p>"
         + table(("Field in New observation", "Output or portal value to enter"), rows)
+        + (she_checks(check, hosts) if hosts else "")
         + "<p>Enter the actual collection time, method, reviewer, rationale and sanitized evidence references. "
         "Select Record observation. For TV09 or TV10 select the specific Question or endpoint first, including when the reading is unavailable. If a value is unknown, record unavailable and the reason.</p>"
     )
@@ -386,7 +548,7 @@ def action_steps(action, plan, scope, *, endpoint_check="TV10"):
             "<p><b>In Manager</b> open Compute → Virtual Machines → New VM (New on some builds). "
             "Choose the intended cluster, registered template and exact version. Set Name to <b>"
             + escape(plan["vm_name"])
-            + "</b>, choose the qualified Oracle Linux x64 OS and select the Task 19 vNIC profile for nic1. "
+            + "</b>, choose the qualified Oracle Linux x64 OS and select the verified VM-network vNIC profile for nic1. "
             "In Show Advanced Options verify System CPU/memory, firmware and boot from disk. Under Resource Allocation "
             "review thin provision or clone, the actual storage allocation and disk profile. Under Initial Run "
             "enter the planned hostname, addressing, DNS and authorized authentication in the native secure fields. "
@@ -400,6 +562,20 @@ def action_steps(action, plan, scope, *, endpoint_check="TV10"):
             "Open Console and use the qualified noVNC or native viewer. Bind the guest’s observed boot ID and actual host to this start event before TV05.</p>"
         )
     if action == "guest-file-probe":
+        marker = plan["guest"].get("marker")
+        if marker and marker["kind"] == "qualified-custom":
+            return (
+                "<p>In the new guest’s Bash console use the independently qualified source marker from <b>"
+                + escape(marker["qualification_ref"])
+                + "</b>. Verify the TV06 filesystem and current VM and boot. The block checks the source against the reviewed count and digest before creating one private file. Record its actual path, byte count, Expected and Observed values and both timestamps in TV07.</p>"
+                + commands(
+                    CUSTOM_MARKER.replace(
+                        "QUALIFIED_SIZE", str(plan["guest"]["probe_bytes"])
+                    )
+                    .replace("TRUSTED_SHA", marker["expected_sha256"])
+                    .replace("REVIEWED_PARENT", quote(plan["guest"]["test_directory"]))
+                )
+            )
         if plan["guest"]["probe_bytes"] != 23:
             return "<p>The example marker requires 23 bytes. Use a separately agreed marker of exactly the reviewed size on the verified filesystem.</p>"
         parent = plan["guest"]["test_directory"]

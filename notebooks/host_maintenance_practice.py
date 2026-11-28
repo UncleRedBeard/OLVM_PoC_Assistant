@@ -4,7 +4,7 @@ from copy import deepcopy
 from datetime import timedelta
 from functools import lru_cache
 from readiness_model import utcnow, stamp
-from template_vm_practice import comparison
+from template_vm_practice import guest_check_values, comparison
 from live_migration_practice import complete_practice as migration_practice
 
 
@@ -267,7 +267,7 @@ def values(s, check, at, endpoint=None):
     if check == "HM09":
         return dict(binding=s.binding(), identity=cmp(), state="Up")
     if check == "HM10":
-        return dict(storage_values=deepcopy(s.template.current("TV06")["values"]))
+        return dict(storage_values=guest_check_values(s.template, "TV06"))
     if check == "HM12":
         return dict(
             network_values=deepcopy(s.template.current("TV08")["values"]),
@@ -292,7 +292,7 @@ def values(s, check, at, endpoint=None):
             ended_at=report["ended_at"],
         )
         return dict(probe_ref=s.ref(probe["id"]), storage_probe_values=value)
-    value = deepcopy(s.template.current("TV10", endpoint)["values"])
+    value = guest_check_values(s.template, "TV10", endpoint)
     value.update(started_at=probe["started_at"], ended_at=report["ended_at"])
     return dict(
         endpoint_id=endpoint, probe_ref=s.ref(probe["id"]), endpoint_values=value

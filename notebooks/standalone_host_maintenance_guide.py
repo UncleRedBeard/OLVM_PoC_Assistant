@@ -128,16 +128,7 @@ FIELDS = {
         ),
     ],
 }
-BLOCK_DEVICE = """read -r -p 'Approved test parent on the guest filesystem: ' parent
-read -r -p 'Filesystem block device or its /dev alias: ' dev
-if [ -b "$dev" ]; then
-  printf 'Block device: %s\\n' "$dev"
-  readlink -e -- "$dev"
-  findmnt -T "$parent" -o TARGET,SOURCE,MAJ:MIN,UUID,FSTYPE
-  lsblk -bps -o NAME,TYPE,MAJ:MIN,SERIAL,WWN,SIZE,UUID -- "$dev"
-else
-  printf 'Unverified: %s does not resolve to a block device.\\n' "$dev"
-fi"""
+BLOCK_DEVICE = guest.BLOCK_DEVICE
 
 READINGS = {
     "HM02": (HOST_ID,),

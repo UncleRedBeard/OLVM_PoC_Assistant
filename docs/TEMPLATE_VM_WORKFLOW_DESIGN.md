@@ -37,6 +37,12 @@ In standalone rules revision 2 a service probe requires at least one successful 
 
 The schema number remains 6. New standalone journals use `olvm-template-vm-standalone-2`. Readers replay original journals using their recorded rules. Opening an older standalone journal preserves its existing events and rechecks current eligibility under the revised rules. Its next saved revision records the length of its legacy prefix in `legacy_events` and validates subsequent events under revision 2. Previously saved migration records replay their embedded seed under the rules in effect when it was accepted. A new migration continuation requires the current assessment.
 
+### Two-host SHE with NFS VM-data
+
+A new schema 6 continuation from the guided SHE NFS record uses the SHE evidence revision. TV03 records the imported template’s VM network and vNIC profile IDs. Each endpoint observation includes independent post-probe host and HA readbacks. Both physical hosts must be Up, report one healthy Manager on the same owner and identify the intended Engine domain. The test guest’s actual host is bound separately at startup. The SHE continuation shares the scoped DNS, endpoint and import-review rules with the standalone walkthrough.
+
+Storage reconciliation records the newly appended storage events and digests of the prior and resulting storage records. Replay rebuilds the full validated storage record from the retained seed and the ordered additions. The existing byte and aggregate bounds still apply. Earlier record revisions keep their original evidence contract.
+
 ## Plan and value contracts
 
 These are project contracts, not Oracle product requirements. The approved bounded defaults are:
@@ -397,7 +403,7 @@ cannot erase a synthetic history. Missing origin is never inferred as real.
 | --- | --- |
 | `plan` | `{plan, previous_ref, effective_at}`; plan uses contract above, previous_ref null only for initial plan otherwise prior plan Ref; effective_at Time or null for unknown. Compare semantic dependencies and increment relevant generations. |
 | `cycle` | `{name, start, expiry, reviewer, rationale}`; start/expiry Time, start<=event.at<expiry, start no earlier than the previous cycle start and expiry no later than current upstream horizon; opens a new verification cycle, preserves old evidence and requires new observations for completion. |
-| `upstream-reconcile` | `{record, previous_ref}`; complete schema5 snapshot and prior reconcile Ref or null for seed. Same record owner/creation and immutable base; previous events must be an exact prefix. Validate at event.at. Derive change timing by replay, never trust a supplied change map. |
+| `upstream-reconcile` | On the two-host SHE VM-data walkthrough use `{events, previous_digest, new_digest, previous_ref}`. Append the schema 5 event suffix to the retained storage record and verify the digest before and after. Earlier rulesets use `{record, previous_ref}` with a complete schema 5 snapshot. Both forms verify the same owner, creation time, base, exact event prefix and prior reconciliation reference (null for the first). Replay at the event time to derive changes. |
 | `bind` | `{binding, plan_ref, action_refs, evidence_refs, reviewer, rationale, effective_at}`; explicit observed/current object mapping. Prior action refs may be empty for verified existing state; no implied historical creation. Validate expected and actual mappings independently; mismatches remain visible. |
 | `observe` | Exact observation payload defined above, check TV01–TV10 only. Type/resource/chronology validation then derived assessment. |
 | `review` | `{action, request_id, plan_ref, binding_ref, scope, cycle_ref, prerequisite_refs, generations, expiry, recovery_of, reviewer, rationale}`; scope uses the exact per-action contract above, other refs are earlier only. recovery_of is null except the explicitly qualified fresh-probe route, where it references the earlier same-kind original probe action and matching issue is among prerequisite_refs; new probe request IDs are unique within the lineage. binding_ref may be null exactly when no target binding exists yet, as before first import; required earlier objects/checks must still exist for the selected action. expiry equals the earliest current schema6/schema5/deployment/preparation cycle expiry, computed by replay; store generation vector computed by replay; reject a supplied vector not equal to replay. Refuse if required evidence/qualification or non-exempt history blockers remain. |
@@ -478,8 +484,8 @@ different owners require fully qualified refs; no global name shortcut.
 Static inspection of the accepted schema5 code found root-depth24 and 4 MiB limits
 applied before schema dispatch. Another depth24 wrapper cannot accept every valid
 schema5 subtree. **The approved design uses a separate schema6 reader with root-depth29**, preserving
-all old validators unchanged. The seed starts at depth1; an `upstream-reconcile`
-snapshot at `template_vm.events[n].payload.record` starts at depth5. Its allowed
+all old validators unchanged. The seed starts at depth 1. For full-snapshot rulesets an `upstream-reconcile`
+snapshot at `template_vm.events[n].payload.record` starts at depth 5. Its allowed
 old depth24 therefore needs29. Schema6-in-schema6 recursion is forbidden. All other
 schema6 shapes must also fit29; explicit parsing rejects excessive nesting.
 

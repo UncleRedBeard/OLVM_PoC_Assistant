@@ -181,6 +181,10 @@ class Operations:
                 bool(
                     ret["template_id"]
                     and ret["template_version"]
+                    and (
+                        not self.she_walkthrough
+                        or ret["template_id"] != plan["context"]["she_engine_vm_id"]
+                    )
                     and len(ret["disk_ids"]) == 1
                 )
                 and ret["vm_id"] is None

@@ -4,7 +4,11 @@ from copy import deepcopy
 from datetime import timedelta
 from functools import lru_cache
 from readiness_model import utcnow
-from template_vm_practice import complete_practice as template_practice, comparison
+from template_vm_practice import (
+    guest_check_values,
+    complete_practice as template_practice,
+    comparison,
+)
 from live_migration_model import LiveMigrationSession
 
 
@@ -170,9 +174,7 @@ def values(s, check, at, endpoint=None):
         )
     phase = s.cycle["phase"]
     if check == "LM07":
-        return dict(
-            phase=phase, storage_values=deepcopy(s.seed.current("TV06")["values"])
-        )
+        return dict(phase=phase, storage_values=guest_check_values(s.seed, "TV06"))
     if check == "LM09":
         return dict(
             phase=phase,
@@ -205,7 +207,7 @@ def values(s, check, at, endpoint=None):
         return dict(
             phase=phase, probe_ref=s.ref(action["id"]), storage_probe_values=value
         )
-    value = deepcopy(s.seed.current("TV10", endpoint)["values"])
+    value = guest_check_values(s.seed, "TV10", endpoint)
     value.update(started_at=action["started_at"], ended_at=report["ended_at"])
     return dict(
         phase=phase,

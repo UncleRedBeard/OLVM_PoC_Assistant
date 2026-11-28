@@ -5,7 +5,7 @@ from datetime import timedelta
 from readiness_model import utcnow
 from storage_network_practice import complete_storage_practice
 from template_vm_model import TemplateVMSession
-from template_vm_catalog import REQUIRES, REQUIRED_ACTION
+from template_vm_catalog import MARKER_SHA256, REQUIRES, REQUIRED_ACTION
 
 
 def comparison(expected, observed=None):
@@ -34,7 +34,11 @@ def practice_plan(s):
             expected_sha256="a" * 64,
             expected_bytes=1024,
             staging_host_id=c["host_ids"][0],
-            staging_path="/var/tmp/synthetic.ova",
+            staging_path=(
+                "/var/tmp/synthetic-OL8.ova"
+                if s.she_walkthrough
+                else "/var/tmp/synthetic.ova"
+            ),
             route="direct-template-import",
             qualification_ref="Synthetic direct-template route and README conflict reviewed",
         ),
@@ -48,6 +52,18 @@ def practice_plan(s):
             disk_profile_id="synthetic-disk-profile",
         ),
         guest=dict(
+            **(
+                dict(
+                    network_isolation=None,
+                    marker=dict(
+                        kind="worked-marker",
+                        expected_sha256=MARKER_SHA256,
+                        qualification_ref=None,
+                    ),
+                )
+                if s.she_walkthrough
+                else {}
+            ),
             hostname="testvm.example.test",
             initialization="cloud-init",
             auth_method="key",
@@ -176,10 +192,25 @@ def values(s, check, at, obligation=None):
             expected_digest=a["expected_sha256"],
             observed_digest=a["expected_sha256"],
             readable=True,
-            evidence_manifest=comparison("Trusted synthetic publisher manifest")
+            evidence_manifest=comparison("Trusted synthetic publisher manifest"),
         )
     if check == "TV02":
+        she = {}
+        required = {h: 16 * 1024**3 for h in c["host_ids"]}
+        if s.she_walkthrough:
+            owner = s.base.observations["SN04"]["values"]["host01_owner"]
+            gib = s.base.base.b.observations["she-first-deploy|P01|host01||software"][
+                "values"
+            ]["guest_ram"]
+            she = dict(manager_owner=owner, manager_memory_bytes=gib * 1024**3)
+            for role, host_id in zip(("host01", "host02"), c["host_ids"], strict=True):
+                required[host_id] = (
+                    p["sizing"]["memory_bytes"]
+                    + (she["manager_memory_bytes"] if role != owner else 0)
+                    + 1024**3
+                )
         return dict(
+            **she,
             engine_build="Synthetic qualified Engine build",
             host_builds=[
                 dict(host_id=h, build="Synthetic qualified host build")
@@ -199,7 +230,7 @@ def values(s, check, at, obligation=None):
                 domain_available_bytes=1024**4,
                 domain_required_bytes=40 * 1024**3,
                 host_available_memory_bytes={h: 64 * 1024**3 for h in c["host_ids"]},
-                host_required_memory_bytes={h: 16 * 1024**3 for h in c["host_ids"]},
+                host_required_memory_bytes=required,
                 cpu_policy=comparison("CPU and reservations qualified"),
                 she_reserve_qualified=True if c["she_engine_vm_id"] else None,
             ),
@@ -210,6 +241,11 @@ def values(s, check, at, obligation=None):
         )
     if check == "TV03":
         return dict(
+            **(
+                dict(network_id=c["network_id"], profile_id=c["vnic_profile_id"])
+                if s.she_walkthrough
+                else {}
+            ),
             template_id=b["template_id"],
             version=b["template_version"],
             status="OK",
@@ -256,6 +292,11 @@ def values(s, check, at, obligation=None):
         )
     if check == "TV06":
         return dict(
+            **(
+                dict(device_is_block=True, device_maj_min="8:2", mount_maj_min="8:2")
+                if s.she_walkthrough
+                else {}
+            ),
             disk_id=b["disks"][0]["disk_id"],
             domain_id=c["data_domain_id"],
             device="/dev/sda2",
@@ -283,8 +324,12 @@ def values(s, check, at, obligation=None):
             directory=file.rsplit("/", 1)[0],
             file_path=file,
             byte_count=g["probe_bytes"],
-            expected_digest="b" * 64,
-            observed_digest="b" * 64,
+            expected_digest=(
+                g["marker"]["expected_sha256"] if s.she_walkthrough else "b" * 64
+            ),
+            observed_digest=(
+                g["marker"]["expected_sha256"] if s.she_walkthrough else "b" * 64
+            ),
             write_ok=True,
             read_ok=True,
             started_at=action["started_at"],
@@ -298,7 +343,7 @@ def values(s, check, at, obligation=None):
             mtu=g["mtu"],
             routes=[route()],
             dns_servers=g["dns_servers"],
-            route_comparison=comparison(g["route_policy"])
+            route_comparison=comparison(g["route_policy"]),
         )
     if check == "TV09":
         q = next(
@@ -323,7 +368,24 @@ def values(s, check, at, obligation=None):
             and a["scope"]["endpoint_id"] == ep["id"]
         )
         report = s.operation_state(s.ref(action["id"]))["report"]
+        reports = {}
+        if s.she_walkthrough:
+            # Fictional values for an explicitly synthetic record.
+            owner = s.base.observations["SN04"]["values"]["host01_owner"]
+            for role in ("host01", "host02"):
+                reports[role] = dict(
+                    client_fqdn=s.base.plan["hosts"][role]["fqdn"],
+                    portal_state="Up",
+                    owner=owner,
+                    manager_vm_id=c["she_engine_vm_id"],
+                    engine_domain_id=c["she_domain_id"],
+                    healthy_current=True,
+                    local_maintenance=False,
+                    global_maintenance=False,
+                    collected_at=at.isoformat(),
+                )
         return dict(
+            **reports,
             endpoint_id=ep["id"],
             destination=ep["destination"],
             source_address="192.0.2.101",
@@ -339,6 +401,14 @@ def values(s, check, at, obligation=None):
             ended_at=report["ended_at"],
         )
     raise ValueError("Unknown practice check.")
+
+
+def guest_check_values(source, check, obligation=None):
+    """Project a guest reading onto the fields used in migration and maintenance practice."""
+    from template_vm_catalog import VALUES
+
+    reading = source.current(check, obligation)["values"]
+    return {field: deepcopy(reading[field]) for field in VALUES[check]}
 
 
 def observe(s, check, at, supplied=None, obligation=None):

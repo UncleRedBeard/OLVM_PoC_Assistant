@@ -13,6 +13,18 @@ two-host SHE. SHE additionally protects the Engine VM, its separate storage and
 current management availability. A working guest on one host does not demonstrate
 live migration, peer-host guest operation or the planned maintenance cycle.
 
+## Continue a two-host SHE record
+
+1. Open **Template and test VM**. For an active storage session select **Continue Storage and networks**. For a saved storage JSON enter the absolute path under **Local record path**, select **Open / preview record**, then **Continue saved storage record**. Expand **Selected topology and intended resources**. Match the Manager VM and Engine domain to their saved IDs, and locate the separate Active NFS VM-data domain, both host IDs, the VM network and vNIC profile.
+2. Open **Intended plan → Plan the OVA and guest with your SC**. Use the catalog row and README for the selected OLVM OVA. Stage the file on the enrolled import host. **New observation → TV01** shows the importer access, file size and SHA-256 commands. Record any mismatch, then repeat with the corrected file. In **TV02** check the Engine package inside the Manager VM and run the host commands separately on both KVM hosts. Budget for the new VM and enough capacity for the Manager to run on either host.
+3. Record the **import-template** review. The notebook shows the exact **Compute → Templates → Import** clicks for this plan. Inspect the disk destination and vNIC mapping before submitting. Follow the same task through completion. In **TV03** bind the returned template/version, verify its disk on VM-data and capture its VM network and profile IDs.
+4. Review **create-test-vm**, create the VM from the bound template/version, then bind and verify the new VM while stopped. Review **start-test-vm** before clicking **Run**. In its **Console**, collect **TV05–TV10** against the observed VM, host and boot. Each check shows the command, expected evidence and destination field. Include the new private file write/readback, configured DNS and approved remote endpoint.
+5. After the guest probe, open a separate shell on each KVM host. Compare both HA views with **Compute → Hosts** and the **HostedEngine** VM in Manager. Each reporter supplies its own FQDN, collection time, host state, Manager identity and owner. In **Review** verify the retained results, select **Save new record** for JSON, then **Export HTML**. Reopening the JSON retains the original VM and operation history and starts a new verification obligation.
+
+Check the current evidence window before beginning. When the saved record is still current, continue directly in **Template and test VM**. If only storage needs renewal, open the same JSON in **Storage and networks**, begin a fresh cycle and recollect the due VM-data and network checks independently on each host. In the existing template session select **Verification cycle → Reconcile Storage and networks**, then open a fresh template cycle. Use the recorded tasks and the running VM to recheck current facts.
+
+If readiness, preparation and deployment have also expired, renew those checks in order using actual collection times. The long Task 24 practice record already carries 941 observations against a 1,000-observation limit. One full renewal reached 1,007 when **Reconcile deployment** tried to append the new evidence to storage. If this limit appears, stop before import, retain the saved JSON, save the renewed upstream work separately, and review the record with your SC. A separate PoC can start from a fresh plan with its own current evidence.
+
 ## Evidence and approved simple path
 
 Sources were inspected on 20 November 2026; see S38–S48 and the S36 refresh in
