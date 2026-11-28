@@ -12,7 +12,7 @@ from preparation_records import limits, read_payload, safe_path, MAX_BYTES
 from preparation_model import require, bounded_text
 from poc_workbook import write_new
 from readiness_model import stamp, utcnow
-from storage_network_catalog import RULESET, SOURCES, exact
+from storage_network_catalog import RULESET, SHE_NFS_RULESET, SOURCES, exact
 from storage_network_model import StorageNetworkSession, retained_ids, record_owners
 
 
@@ -34,7 +34,7 @@ def validate_payload(data, now=None):
         ext = data["storage_networking"]
         exact(ext, ("ruleset", "sources", "events"), "extension")
         require(
-            ext["ruleset"] == RULESET and ext["sources"] == SOURCES,
+            ext["ruleset"] in (RULESET, SHE_NFS_RULESET) and ext["sources"] == SOURCES,
             "Unsupported rules/source revision.",
         )
         require(
@@ -56,7 +56,7 @@ def validate_payload(data, now=None):
             data["record_id"] not in retained_ids(seed.to_dict()),
             "Duplicate seed/envelope identity.",
         )
-        s = StorageNetworkSession.from_deployment(seed, created)
+        s = StorageNetworkSession.from_deployment(seed, created, ruleset=ext["ruleset"])
         s.ids.discard(s._data["record_id"])
         s._data["record_id"] = data["record_id"]
         s.ids.add(data["record_id"])

@@ -5,6 +5,7 @@ from preparation_model import canonical_export, require, bounded_text
 from preparation_catalog import ORIGINS
 
 RULESET = "olvm-storage-network-2026-11-19.1"
+SHE_NFS_RULESET = "olvm-she-nfs-network-2026-11-28.1"
 SOURCES = {
     "id": "oracle-2026-11-19-storage-network-1",
     "references": ["S07", "S11", "S26", "S32", "S33", "S34", "S35", "S36", "S37"],
@@ -362,6 +363,24 @@ for key in ("SN09", "SN10"):
         engine_available=bool,
         recovery_ref=str,
     )
+
+
+# Each reporter independently identifies the Manager and its dedicated storage.
+SHE_HA_FIELDS = {
+    f"{host}_{name}": kind
+    for host in HOSTS
+    for name, kind in (
+        ("client_fqdn", str),
+        ("owner", str),
+        ("vm_id", str),
+        ("engine_domain_id", str),
+        ("healthy_current", bool),
+        ("eligible_capacity", bool),
+        ("local_maintenance", bool),
+        ("global_maintenance", bool),
+        ("ha_time", str),
+    )
+}
 
 
 def affected(action, host):

@@ -5,7 +5,7 @@ from html import escape
 from storage_network_catalog import canonical_protocol
 
 from standalone_field_help import NOW, details, table, time_help
-from preparation_model import standalone_nfs as applies
+from preparation_model import vm_data_nfs as applies
 from standalone_guide import commands, where
 
 HANDOFF = """<h3>Continue with shared VM storage</h3>
@@ -18,6 +18,56 @@ both sets of checks into the current deployment. Recheck any stale Engine, place
 the portal using the original action IDs. Once both distinct hosts show Up, open <b>Storage and networks →
 Continue current deployment</b>. If you already continued this record, click <b>Reconcile deployment</b>
 instead. Check the displayed Engine, data center, cluster and both host IDs against Deploy and verify.</p>"""
+
+SHE_HANDOFF = """<h4>Continue the saved two-host SHE deployment</h4>
+<p>In <b>Storage and networks</b> enter your saved deployment JSON path, click <b>Open / preview record</b>,
+then <b>Continue historical deployment</b>. The linked A, B and deployment tabs show the same
+two hosts, the Manager VM and its dedicated Engine domain. Compare their IDs with the saved report.
+In a later session, review the expiry in each tab. Begin a current cycle in A for expired dependencies,
+recollect the due host, Manager VM and plan rows, refresh A in B, then review each required B check.
+Use the original precheck run and its boot witness when reconciling an earlier installation.
+Reconcile preparation in Deploy and verify and begin a current deployment cycle if prompted. Recollect
+E01–E05 from the portal and both hosts, using the original completed action IDs. For E04 select each host’s
+own fresh Engine-domain P04 preparation and managed access IDs. Click <b>Reconcile deployment</b>
+in Storage and networks, begin a fresh storage/network cycle when due and collect new observations.
+The original bootstrap and enrollment each happened once.</p>"""
+
+SHE_WINDOW = """<p><b>To prepare the selected host</b>, start with both hosts Up, both domain paths working and
+access to each independent recovery console. In <b>Compute → Hosts → peer → General</b> check available CPU and memory
+against <b>Compute → Virtual Machines → HostedEngine → General</b>. Confirm that the peer is an eligible
+SHE participant on the qualified release, has working HA services, Engine storage and migration network, and can absorb the Manager and any running workload.
+Record the normal SN04 and both SN09/SN10 observations. Stop if either HA view is old, the owners disagree, the peer lacks capacity,
+or Manager or console access is uncertain. The sample initially runs the Manager on host01.</p>
+<p>With the SC and site change owner, select <b>Compute → Hosts → selected host → Management → Maintenance → OK</b>.
+Watch Tasks/Events and the actual HostedEngine host. When the selected host reaches Maintenance, repeat the
+two HA reads and confirm one healthy Engine on the Up peer. Record a new SN04 for that window.
+Use <b>Capture prerequisite review</b> only when the observed identities and owner agree. After mapping and
+Activate, wait for Up and repeat both HA reads, management and storage checks. Observe the actual owner again
+before host02. For the host02 window, verify that host01 can carry the Manager, then wait for both HA views
+to show it healthy on host01 before applying host02's mapping.</p>"""
+
+
+def she_ha_evidence(plan):
+    parts = [
+        "<p><b>Manager portal</b> · Open Compute → Data Centers, Clusters and Hosts. Copy both object IDs and both host states. "
+        "In Compute → Virtual Machines → HostedEngine confirm the Manager VM UUID and its current host. In Storage → Domains verify the dedicated Engine domain UUID and state. "
+        "Use authorized read-only Manager object details/API for UUIDs if the portal hides them. Record the actual VM-data UUID separately in SN01.</p>"
+    ]
+    for host in ("host01", "host02"):
+        parts += [
+            where(plan, host),
+            commands(
+                "sudo hosted-engine --vm-status\nsystemctl is-active ovirt-ha-agent ovirt-ha-broker\nfindmnt -rn -t nfs,nfs4 -o TARGET,SOURCE,OPTIONS\ndate --iso-8601=seconds"
+            ),
+            f"<p>Fill the <b>{host}</b> fields from this terminal. Client FQDN comes from hostname -f. Match the single up/good VM entry’s hostname to host01 or host02 for owner. "
+            "Match its identity and Engine-domain backing to the portal UUIDs. Select healthy current only when both participant records are up to date, exactly one VM is up/good and the portal confirms its placement. "
+            "Read local maintenance for this participant and global maintenance for the cluster. Verify peer eligibility, available capacity and HA service state for this host. Paste the last date output into its HA time field.</p>",
+        ]
+    return (
+        "".join(parts)
+        + "<p>In normal operation use cause none, affected hosts empty, sequence ref and exit condition none, maintenance ref/time empty. During a window select cause maintenance, enter only the affected host, its Maintenance event time, actual sequence/task reference, the matching planned maintenance reference and exit condition. Observe Manager and peer availability. Set New collection time after both host readbacks.</p>"
+    )
+
 
 CLIENT = """rpm -q nfs-utils
 id -u vdsm
@@ -126,6 +176,13 @@ nc -vz -w 3 "$server_ip" "$port" """.strip())
         )
     return (
         body
+        + (
+            where(plan, host)
+            + "<p>Back on this KVM host, use its own client identity and observation time. "
+            "Keep the dedicated Engine export and UUID separate from the VM-data export and UUID.</p>"
+            if plan["topology"] == "she"
+            else ""
+        )
         + table(
             ("Field", "Where the value comes from"),
             PREP_FIELDS if part == "prepare" else ACCESS_FIELDS,
@@ -159,9 +216,27 @@ def preparation(session, key):
     return (
         where(session.plan, host)
         + "<p>"
+        + (
+            (
+                "Use the original host01 bootstrap P01. In DNF history inspect the kernel and appliance transactions separately. "
+                "Copy their End times into kernel preparation and installation respectively, the boot ID from /proc, and boot time from uptime -s with the host offset. "
+                "An unchanged boot retains its original ID and time. "
+                if check == "P01" and host == "host01"
+                else ""
+            )
+            if session.plan["topology"] == "she"
+            else ""
+        )
         + text[check]
         + "</p>"
-        + commands(shell[check])
+        + commands(
+            shell[check]
+            + (
+                "\nuptime -s\ndate +%:z\nread -r -p 'DNF transaction ID: ' tx\ndnf history info \"$tx\""
+                if check == "P01" and session.plan["topology"] == "she"
+                else ""
+            )
+        )
         + "<p>Click <b>Record and evaluate check</b>. Keep the original host preparation and enrollment actions in history.</p>"
     )
 
@@ -180,10 +255,10 @@ Finish when SN01–SN10 all pass and issues are resolved. Save the record and ex
 <a href="https://www.ovirt.org/documentation/administration_guide/">Upstream Administration Guide</a></p>"""
 
 
-def plan_card():
+def plan_card(topology="standalone"):
     return details(
         "Enter the storage and network plan by hand",
-        "<p><b>Fictional standalone example.</b> Use this example only for practice. For a customer, "
+        f"<p><b>Fictional {'two-node SHE' if topology == 'she' else 'standalone'} example.</b> Use this example only for practice. For a customer, "
         "read the allocations with the storage and switch owners; confirm that both hosts' switch ports carry the approved tag. "
         "Check each current management path and independent recovery console before planning a change.</p>"
         + table(
@@ -254,6 +329,22 @@ def evidence(plan, key):
             host_mapping(plan, host)
             + "<p>Copy host ID and network ID from the matching Manager objects. Enter the physical NIC, members (one per line) and bond mode if applicable, VLAN, MTU and addressing. Confirm synchronized, persistent and operational independently. Keep a wrong observed VLAN even if the plan shows the expected tag.</p>"
         )
+    if plan["topology"] == "she":
+        if key == "SN04":
+            return she_ha_evidence(plan)
+        if key in ("SN09", "SN10"):
+            return (
+                where(plan, host)
+                + commands(
+                    LINK.strip() + "\n" + MOUNT + "\nsudo hosted-engine --vm-status"
+                )
+                + (
+                    "<p>Match the client FQDN, Manager VM UUID and host UUID against the portal. Enter the management route and interface from ip route get and confirm Manager communication. "
+                    "Log in through this host’s independent recovery console. Compare its VM-data SOURCE and dedicated Engine backing separately to the two domain UUIDs and latest E04. "
+                    "For SAN Engine storage use its qualified E04 device paths. Inspect Events for each domain and host, test Manager portal access, "
+                    "confirm peer Up and one healthy Manager in both HA reports. Set each flag from its own observation and copy the tested recovery reference.</p>"
+                )
+            )
     if key in ("SN09", "SN10"):
         return (
             where(plan, host)
@@ -298,7 +389,7 @@ def review_card(session, action, host, gaps):
         if action.startswith("host-") and gaps == [
             "Qualified observed maintenance is required by the native host-network procedure."
         ]:
-            message += HOST_PREP
+            message += SHE_WINDOW if session.she_host_walkthrough() else HOST_PREP
         return message + ACTION_FIELDS
     return (
         "<p>Enter the review owner and rationale, then click <b>Capture prerequisite review</b> to see the reviewed portal steps.</p>"
@@ -306,7 +397,7 @@ def review_card(session, action, host, gaps):
     )
 
 
-def action_card(action, host, *, existing_profile=False):
+def action_card(action, host, *, existing_profile=False, she=False):
     if action == "domain-create":
         return """<p><b>Manager · Storage → Domains → New Domain</b>. After capturing the review, enter
         the approved name and data center, choose Data, NFS, the selected Host to Use and the exact
@@ -317,8 +408,13 @@ def action_card(action, host, *, existing_profile=False):
         risks consuming the backing again. Bind the returned domain ID in Plan and collect SN01, both hosts’
         post-create P04 prepare and access, SN02/SN03 and normal SN04 before reviewing network creation.</p>"""
     if action == "network-define":
-        return """<p><b>Manager · Network → Networks → New</b>. In General select the approved data center,
-        enter the name, set VM Network, VLAN and MTU to the recorded plan. In Cluster set Attach and Required as approved.
+        roles = (
+            "In Cluster select Attach and leave Required clear. Leave Default Route clear."
+            if she
+            else "In Cluster set Attach and Required as approved."
+        )
+        return f"""<p><b>Manager · Network → Networks → New</b>. In General select the approved data center,
+        enter the name, set VM Network, VLAN and MTU to the recorded plan. {roles}
         In the fictional example VM Network and Attach are selected, VLAN is 120, MTU is 1500 bytes and Required is clear. Preserve the existing management
         and default-route roles. Inspect the vNIC Profiles selection and intended profile policy.
         After review click OK and inspect the actual network, cluster assignment and profile.

@@ -55,6 +55,12 @@ class StandaloneNfsTests(TestCase):
         values = simulated_values(sn.session, key, self.enroll.at)
         if key.startswith("P04|"):
             values["host_identity"] = key.split("|")[1] + ".example.test"
+        if key == "SN04" and sn.session.she_host_walkthrough():
+            if changed.get("cause") == "maintenance":
+                (selected,) = changed["affected_hosts"]
+                self.owner = "host02" if selected == "host01" else "host01"
+                values[selected + "_local_maintenance"] = True
+            values.update(host01_owner=self.owner, host02_owner=self.owner)
         values.update(changed)
         fill(sn.evidence_fields, values)
         sn.reviewer.value, sn.rationale.value, sn.method.value = (
@@ -387,6 +393,10 @@ class StandaloneNfsTests(TestCase):
         self.enroll.click(sn.view, "Continue current deployment")
         self.assertIsNotNone(sn.session, sn.message.value)
         sn.origin.value = "synthetic"
+        return self.map_storage_and_networks(book, equivalent, r16)
+
+    def map_storage_and_networks(self, book, equivalent, r16):
+        sn = self.sn
         fields = sn.plan_fields
         fill(
             fields["storage"],
@@ -501,6 +511,7 @@ class StandaloneNfsTests(TestCase):
             ("host02", "SN03", "SN08", "SN10"),
         ):
             self.assertTrue(sn.session.gate("host-network-apply", host))
+            self.tick()
             self.observe(
                 "SN04",
                 cause="maintenance",
@@ -511,6 +522,12 @@ class StandaloneNfsTests(TestCase):
                 maintenance_observed_at=self.enroll.at.isoformat(),
                 **{host + "_state": "Maintenance"},
             )
+            if sn.session.she_host_walkthrough():
+                self.assertTrue(sn.session.transient(host, self.enroll.at))
+                for h in ("host01", "host02"):
+                    bad = deepcopy(sn.session)
+                    bad.observations["SN04"]["values"][h + "_owner"] = host
+                    self.assertTrue(bad.gate("host-network-apply", host))
             self.action("host-network-apply", host)
             for key in (f"P04|{host}|access", storage, "SN04"):
                 self.assertEqual(
@@ -538,6 +555,7 @@ class StandaloneNfsTests(TestCase):
                 pre_review = sn.accordion.children[2].children[2].value
                 self.assertIn("To prepare the selected host", pre_review)
                 self.click("Discard unfinished edits")
+                self.tick()
                 self.observe(
                     "SN04",
                     cause="maintenance",
@@ -625,4 +643,4 @@ class StandaloneNfsTests(TestCase):
                     {**plan, "resources": [{"id": "vm-data", "protocol": protocol}]}
                 )
             )
-        self.assertFalse(guide.applies({**plan, "topology": "she"}))
+        self.assertTrue(guide.applies({**plan, "topology": "she"}))

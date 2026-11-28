@@ -215,10 +215,20 @@ class StandaloneGuideTests(unittest.TestCase):
             if b.session.stage == "storage-attach":
                 if "|P01|" in key:
                     enrolled = b.session.observations[
-                        key.replace("storage-attach", "host-enroll")
+                        key.replace(
+                            "storage-attach",
+                            (
+                                "she-first-deploy"
+                                if b.session.plan["topology"] == "she"
+                                and b.session.target == "host01"
+                                else "host-enroll"
+                            ),
+                        )
                     ]["values"]
                     for name in ("installed_at", "boot_at", "boot_id"):
                         values[name] = enrolled[name]
+                    if "kernel_prepared_at" in values:
+                        values["kernel_prepared_at"] = enrolled["kernel_prepared_at"]
                 if "|P04|" in key:
                     values["server_export"] = values["identity"]
                     values["host_identity"] = b.session.target + ".example.test"

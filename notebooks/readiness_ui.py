@@ -292,6 +292,12 @@ class ReadinessWorkbook:
             "Topology changed. Previous evidence remains historical; confirm the new plan and collect fresh observations."
         )
 
+    def show_saved_session(self, session):
+        self.session = session
+        self._load_plan_controls()
+        self._navigation()
+        self._render()
+
     def _load_plan_controls(self) -> None:
         self._updating = True
         try:

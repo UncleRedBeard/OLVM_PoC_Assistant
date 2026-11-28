@@ -172,6 +172,24 @@ def values(s, key, at):
             row["domain"] = s.plan["storage"]["domain_id"]
         return row
     v = expected(s.plan, key)
+    if key == "SN04" and s.she_host_walkthrough():
+        for host in HOSTS:
+            v.update(
+                {
+                    host + "_" + k: value
+                    for k, value in dict(
+                        client_fqdn=s.plan["hosts"][host]["fqdn"],
+                        owner="host01",
+                        vm_id=s.plan["engine_id"],
+                        engine_domain_id=s.base.choices["domain_id"],
+                        healthy_current=True,
+                        eligible_capacity=True,
+                        local_maintenance=False,
+                        global_maintenance=False,
+                        ha_time=at.isoformat(),
+                    ).items()
+                }
+            )
     if key in ("SN02", "SN03"):
         host = "host01" if key == "SN02" else "host02"
         for part in ("prepare", "access"):

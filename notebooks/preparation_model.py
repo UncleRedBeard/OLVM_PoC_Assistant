@@ -73,7 +73,11 @@ def require(condition: bool, message: str) -> None:
 
 
 def standalone_nfs(plan):
-    return plan["topology"] == "standalone" and any(
+    return plan["topology"] == "standalone" and vm_data_nfs(plan)
+
+
+def vm_data_nfs(plan):
+    return any(
         r["id"] == "vm-data" and r["protocol"] == "NFS" for r in plan["resources"]
     )
 
@@ -84,7 +88,7 @@ def storage_client(plan, key):
         "storage-attach",
         "P04",
         "vm-data",
-    ) and standalone_nfs(plan):
+    ) and vm_data_nfs(plan):
         return next(t["fqdn"] for t in plan["targets"] if t["id"] == host)
     if (
         plan["topology"] == "she"
@@ -1403,7 +1407,16 @@ class PreparationSession:
                     # original P01 observation that actually witnessed the prepared boot.
                     install = software["values"]
                     if not any(
-                        row["key"] == software["key"]
+                        (
+                            row["key"] == software["key"]
+                            or (
+                                self.plan["topology"] == "she"
+                                and target == "host01"
+                                and stage in ("storage-attach", "host-storage-complete")
+                                and row["key"]
+                                == "she-first-deploy|P01|host01||software"
+                            )
+                        )
                         and row["binding"]["snapshot_id"] == o["binding"]["snapshot_id"]
                         and row["values"].get("kernel_prepared_at")
                         == install["kernel_prepared_at"]
@@ -1929,6 +1942,23 @@ def fill_synthetic_stage(s: PreparationSession, now: datetime):
                     kernel_prepared_at=(now - timedelta(minutes=3)).isoformat(),
                     boot_at=(now - timedelta(minutes=2)).isoformat(),
                 )
+            if s.plan["topology"] == "she" and stage in (
+                "storage-attach",
+                "host-storage-complete",
+            ):
+                prior_stage = (
+                    "she-first-deploy" if target == "host01" else "host-enroll"
+                )
+                enrolled = s.observations.get(f"{prior_stage}|P01|{target}||software")
+                if enrolled:
+                    for name in (
+                        "kernel_prepared_at",
+                        "boot_at",
+                        "installed_at",
+                        "boot_id",
+                    ):
+                        if name in values and name in enrolled["values"]:
+                            values[name] = enrolled["values"][name]
             previous = s.observations.get(key)
             if previous:
                 for field in ("installed_at", "boot_at", "kernel_prepared_at"):
@@ -2003,7 +2033,7 @@ def fill_synthetic_stage(s: PreparationSession, now: datetime):
             r = next(r for r in s.plan["resources"] if r["id"] == rid)
             values.update(identity=r["identity"], protocol=r["protocol"])
             if storage_client(s.plan, key) is not None or (
-                rid == "vm-data" and standalone_nfs(s.plan)
+                rid == "vm-data" and vm_data_nfs(s.plan)
             ):
                 values["host_identity"] = next(
                     t["fqdn"] for t in s.plan["targets"] if t["id"] == target

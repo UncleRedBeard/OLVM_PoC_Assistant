@@ -1,6 +1,7 @@
 """Append-only supplied deployment events; deterministic replay, never target execution."""
 
 from copy import deepcopy
+from hashlib import sha256
 import json
 import re
 from ipaddress import ip_address
@@ -28,6 +29,7 @@ from preparation_model import (
     bounded_text,
     validate_fields,
     matching_export,
+    vm_data_nfs,
 )
 from preparation_records import validate_payload as validate_b, limits, MAX_BYTES
 from readiness_model import stamp, utcnow, canonical_fqdn
@@ -148,6 +150,158 @@ def validate_preparation_chronology(record, enclosing_at):
             bounded(snapshots[row["snapshot_id"]], ("created_at",), stamp(row["at"]))
             if row["attempt"]:
                 bounded(row["attempt"], ("start", "end"))
+
+
+def preparation_digest(record):
+    return sha256(
+        json.dumps(
+            record,
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+            allow_nan=False,
+        ).encode("utf-8")
+    ).hexdigest()
+
+
+def preparation_updates(before, after):
+    """Store changed B fields and new rows once, retaining every earlier snapshot."""
+    changes = []
+
+    def compare(left, right, path):
+        if left == right:
+            return
+        if (
+            isinstance(left, dict)
+            and isinstance(right, dict)
+            and left.keys() <= right.keys()
+            and (not path or path[-1] in ("current_a", "observations"))
+        ):
+            for key in sorted(right):
+                value = right[key]
+                if key in left:
+                    compare(left[key], value, [*path, key])
+                else:
+                    changes.append(dict(path=[*path, key], value=value))
+        elif (
+            isinstance(left, list)
+            and isinstance(right, list)
+            and right[: len(left)] == left
+        ):
+            tail = right[len(left) :]
+            if path[-1] == "history":
+                scope = before if len(path) == 1 else before[path[0]]
+                prior = {
+                    preparation_digest(v): k for k, v in scope["observations"].items()
+                }
+                tail = [
+                    (
+                        {"prior_observation": prior[preparation_digest(row)]}
+                        if preparation_digest(row) in prior
+                        else row
+                    )
+                    for row in tail
+                ]
+            changes.append(dict(path=path, append=tail))
+        else:
+            changes.append(dict(path=path, value=right))
+
+    compare(before, after, [])
+    return changes
+
+
+def preparation_update_path(item):
+    require(
+        isinstance(item, dict) and set(item) in ({"path", "append"}, {"path", "value"}),
+        "Invalid preparation update.",
+    )
+    path = item["path"]
+    require(
+        isinstance(path, list)
+        and 1 <= len(path) <= 3
+        and all(isinstance(key, str) and key for key in path),
+        "Invalid preparation field path.",
+    )
+    if "append" in item:
+        require(isinstance(item["append"], list), "Invalid appended preparation rows.")
+    return path
+
+
+def count_preparation_updates(updates, totals):
+    """Charge the collection wrappers lifted out of the serialized B continuation.
+
+    The ordinary recursive counter still visits each supplied row’s nested fields.
+    References moving an unchanged current observation into history store no new row.
+    """
+    categories = {
+        "observations": "observations",
+        "history": "observations",
+        "snapshots": "snapshots",
+        "issues": "issues",
+        "actions": "actions",
+        "transitions": "transitions",
+    }
+    require(
+        isinstance(updates, list) and len(updates) <= 1000,
+        "Invalid preparation updates.",
+    )
+    for item in updates:
+        path = preparation_update_path(item)
+        if len(path) > 1 and path[-2] == "observations":
+            totals["observations"] += 1
+        elif path[-1] in categories:
+            rows = item.get("append", item.get("value"))
+            require(isinstance(rows, (list, dict)), "Invalid preparation collection.")
+            count = len(rows)
+            if path[-1] == "history":
+                count -= sum(
+                    isinstance(row, dict) and set(row) == {"prior_observation"}
+                    for row in rows
+                )
+            totals[categories[path[-1]]] += count
+
+
+def updated_preparation(previous, payload):
+    require(
+        set(payload) == {"previous", "result", "updates"}
+        and preparation_digest(previous) == payload["previous"]
+        and isinstance(payload["updates"], list)
+        and len(payload["updates"]) <= 1000,
+        "Invalid preparation continuation or previous digest.",
+    )
+    current = deepcopy(previous)
+    for item in payload["updates"]:
+        path = preparation_update_path(item)
+        parent = current
+        for key in path[:-1]:
+            require(isinstance(parent.get(key), dict), "Unknown preparation binding.")
+            parent = parent[key]
+        key = path[-1]
+        if "append" in item:
+            require(
+                isinstance(parent.get(key), list) and isinstance(item["append"], list),
+                "Invalid appended preparation rows.",
+            )
+            tail = item["append"]
+            if key == "history":
+                scope = previous if len(path) == 1 else previous[path[0]]
+                tail = [
+                    (
+                        scope["observations"][row["prior_observation"]]
+                        if isinstance(row, dict) and set(row) == {"prior_observation"}
+                        else row
+                    )
+                    for row in tail
+                ]
+            parent[key].extend(deepcopy(tail))
+        else:
+            parent[key] = deepcopy(item["value"])
+    require(
+        preparation_digest(current) == payload["result"]
+        and preparation_updates(previous, current) == payload["updates"],
+        "Preparation continuation does not reconstruct its bound result.",
+    )
+    return current
 
 
 def preparation_change_times(previous, current, entered_at):
@@ -324,6 +478,7 @@ class DeploymentSession:
                 "events": [],
             },
         }
+        s.preparation_versions = [raw]
         s.receipts, s.actions, s.history, s.issues = [], [], [], []
         s.event_changes = {}
         s.observations = {}
@@ -386,11 +541,7 @@ class DeploymentSession:
             len(self._data["deployment"]["events"]) <= 2500,
             "Journal limit reached; preserve a continuation.",
         )
-        records = [self._data["preparation"]] + [
-            e["payload"]["record"]
-            for e in self._data["deployment"]["events"]
-            if e["kind"] == "preparation"
-        ]
+        records = self.preparation_versions
         require(
             len(self.b._data["current_a"]["observations"]) <= 200
             and len(self.b.observations) <= 200,
@@ -666,7 +817,27 @@ class DeploymentSession:
         return self._event("choices", dict(values=values), origin, now)
 
     def sync_b(self, b, origin, now=None):
-        return self._event("preparation", dict(record=b.to_dict()), origin, now)
+        raw = b.to_dict()
+        payload = dict(record=raw)
+        if (
+            self.plan["topology"] == "she"
+            and vm_data_nfs(self.plan)
+            and (
+                b.stage == "storage-attach"
+                or any(key.startswith("storage-attach|") for key in b.observations)
+                or any(
+                    e["kind"] == "preparation" and "updates" in e["payload"]
+                    for e in self._data["deployment"]["events"]
+                )
+            )
+        ):
+            previous = self.b.to_dict()
+            payload = dict(
+                previous=preparation_digest(previous),
+                result=preparation_digest(raw),
+                updates=preparation_updates(previous, raw),
+            )
+        return self._event("preparation", payload, origin, now)
 
     def begin_cycle(self, name, start, expiry, origin, now=None):
         return self._event(
@@ -875,12 +1046,19 @@ class DeploymentSession:
                 change_times = ()
             self.choices = deepcopy(p["values"])
         elif kind == "preparation":
-            require(set(p) == {"record"}, "Invalid preparation fields.")
-            b = validate_b(p["record"])
-            validate_preparation_chronology(p["record"], at)
+            if set(p) == {"record"}:
+                raw = p["record"]
+            else:
+                require(
+                    self.plan["topology"] == "she" and vm_data_nfs(self.plan),
+                    "Preparation continuation requires a SHE NFS source.",
+                )
+                raw = updated_preparation(self.b._data, p)
+            b = validate_b(raw)
+            validate_preparation_chronology(raw, at)
             other_ids = {e["id"] for e in events if e["kind"] != "action"}
             require(
-                not embedded_ids(p["record"]) & other_ids,
+                not embedded_ids(raw) & other_ids,
                 "Preparation identity collides with deployment evidence.",
             )
             require(
@@ -908,9 +1086,10 @@ class DeploymentSession:
                     b._data["baseline"] == self.b._data["baseline"],
                     "Accepted baseline receipts are immutable.",
                 )
-            change_times = preparation_change_times(self.b.to_dict(), p["record"], at)
+            change_times = preparation_change_times(self.b.to_dict(), raw, at)
             if change_times:
                 self._invalidate(set(bindings(self.plan)) | set(bindings(b.plan)), at)
+            self.preparation_versions.append(raw)
             self.b = b
         elif kind == "cycle":
             require(

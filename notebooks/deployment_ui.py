@@ -28,7 +28,7 @@ from deployment_records import (
     continue_b,
 )
 from deployment_practice import practice_choices
-from preparation_model import require, synthetic_preparation
+from preparation_model import require, restore_a, synthetic_preparation
 from preparation_ui import PoCWorkbook as PreparationWorkbook, Entry
 from preparation_catalog import Field
 from readiness_model import utcnow, stamp
@@ -151,7 +151,7 @@ class DeploymentWorkbook:
             "Reconcile changed preparation first.",
         )
 
-    def commit(self, candidate):
+    def commit(self, candidate, *, restore_links=False):
         validate_payload(candidate.to_dict())
         self._updating = True
         try:
@@ -159,6 +159,9 @@ class DeploymentWorkbook:
             self.session = candidate
             self.b.session = deepcopy(candidate.b)
             self.b._dirty.clear()
+            if restore_links:
+                self.b.a.show_saved_session(restore_a(candidate.b._data["current_a"]))
+                self.b.link_a()
             self.b.render()
             self._linked = self.b.session.to_dict()
             self._dirty.clear()
@@ -522,7 +525,13 @@ class DeploymentWorkbook:
                             )
                             + (
                                 sn_guide.HANDOFF
-                                if key == "E03|host02" and sn_guide.applies(s.plan)
+                                + (
+                                    sn_guide.SHE_HANDOFF
+                                    if s.plan["topology"] == "she"
+                                    else ""
+                                )
+                                if key in ("E03|host02", "E05|host02")
+                                and sn_guide.applies(s.plan)
                                 else (
                                     she_guide.guest_repositories(s.plan)
                                     if key == "E01|engine-vm"
@@ -712,7 +721,11 @@ class DeploymentWorkbook:
         )
         self.guard_linked_drafts()
         if isinstance(candidate, DeploymentSession):
-            self.commit(candidate)
+            self.commit(
+                candidate,
+                restore_links=candidate.plan["topology"] == "she"
+                and sn_guide.applies(candidate.plan),
+            )
             self.message.value = "Reopened as stale historical evidence. Begin a new cycle and recollect observations."
         else:
             self.historical = candidate

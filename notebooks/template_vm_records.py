@@ -16,6 +16,7 @@ from storage_network_records import (
     validate_payload as validate_storage,
     historical_record as old_preview,
 )
+from deployment_model import count_preparation_updates
 from template_vm_catalog import (
     RULESET,
     STANDALONE_RULESET,
@@ -46,6 +47,10 @@ def counts(data):
                         totals["events"] += len(x)
                         for e in x:
                             kind = e["kind"]
+                            if kind == "preparation" and "updates" in e["payload"]:
+                                count_preparation_updates(
+                                    e["payload"]["updates"], totals
+                                )
                             totals["actions"] += kind in (
                                 "action",
                                 "review",

@@ -4,12 +4,14 @@ from copy import deepcopy
 from hashlib import sha256
 import json
 
+from deployment_model import count_preparation_updates
 from deployment_catalog import bindings as deployment_bindings
 from deployment_records import validate_payload as validate_deployment
 from preparation_catalog import specs, all_specs
 from preparation_model import (
     capacity_gap,
     matching_export,
+    vm_data_nfs,
     PreparationSession,
     identifier,
     require,
@@ -19,6 +21,7 @@ from preparation_records import limits, MAX_BYTES
 from readiness_model import canonical_fqdn, stamp, utcnow
 from storage_network_catalog import (
     RULESET,
+    SHE_NFS_RULESET,
     SOURCES,
     HOSTS,
     CHECKS,
@@ -27,6 +30,7 @@ from storage_network_catalog import (
     PENDING,
     ACTIONS,
     FIELDS,
+    SHE_HA_FIELDS,
     ORIGINS,
     exact,
     text,
@@ -127,7 +131,7 @@ def deployment_change_times(previous, current):
         "Reconciliation cannot rewrite or drop deployment history.",
     )
     return [
-        t.isoformat()
+        t.isoformat() if t is not None else None
         for e in new_events[len(old_events) :]
         for t in current.event_changes[e["id"]]
     ]
@@ -144,19 +148,26 @@ class PreparationView(PreparationSession):
 
 class StorageNetworkSession:
     @classmethod
-    def from_deployment(cls, deployment, now=None):
+    def from_deployment(cls, deployment, now=None, *, ruleset=None):
         now = now or utcnow()
         s = cls()
         raw = deployment.to_dict()
         s.base = validate_deployment(raw, now)
         record_owners(raw)
+        she_nfs = deployment.plan["topology"] == "she" and vm_data_nfs(deployment.plan)
+        if ruleset is None:
+            ruleset = SHE_NFS_RULESET if she_nfs else RULESET
+        require(
+            ruleset == RULESET or (ruleset == SHE_NFS_RULESET and she_nfs),
+            "Storage/network rules do not match the source deployment.",
+        )
         s._data = dict(
             schema=5,
             record_id=identifier(),
             created_at=now.isoformat(),
             base=raw,
             storage_networking=dict(
-                ruleset=RULESET, sources=deepcopy(SOURCES), events=[]
+                ruleset=ruleset, sources=deepcopy(SOURCES), events=[]
             ),
         )
         s.plan = None
@@ -246,12 +257,21 @@ class StorageNetworkSession:
     def reconcile(self, deployment, origin, now=None):
         now = now or utcnow()
         raw = deployment.to_dict()
-        # Keep complete snapshots: prior observations cannot disappear from provenance.
+        # Keep the immutable seed once. The ordered suffix reconstructs the exact
+        # next deployment and both digests bind it to the retained history.
         times = deployment_change_times(self.base, deployment)
         return self._event(
             "base-reconcile",
             dict(
-                record=raw,
+                **(
+                    {
+                        "events": raw["deployment"]["events"][
+                            len(self.base._data["deployment"]["events"]) :
+                        ]
+                    }
+                    if self.she_nfs_rules
+                    else {"record": raw}
+                ),
                 previous_digest=self.base_digest,
                 new_digest=digest(raw),
                 effective_times=times,
@@ -261,13 +281,29 @@ class StorageNetworkSession:
             now,
         )
 
-    def standalone_nfs_walkthrough(self):
+    @property
+    def she_nfs_rules(self):
+        return self._data["storage_networking"]["ruleset"] == SHE_NFS_RULESET
+
+    def nfs_walkthrough(self):
         return bool(
             self.plan
-            and self.plan["topology"] == "standalone"
+            and (self.plan["topology"] == "standalone" or self.she_nfs_rules)
             and self.plan["storage"]["protocol"] == "NFS"
-            and self.plan["storage"]["mode"] == "new"
+            and (self.she_nfs_rules or self.plan["storage"]["mode"] == "new")
         )
+
+    def she_host_walkthrough(self):
+        return bool(
+            self.she_nfs_rules
+            and self.plan
+            and self.plan["storage"]["protocol"] == "NFS"
+        )
+
+    def evidence_schema(self, key):
+        if key == "SN04" and self.she_host_walkthrough():
+            return {**FIELDS[key], **SHE_HA_FIELDS}
+        return FIELDS[key]
 
     def object_exists(self, kind):
         obj = self.plan[kind]
@@ -302,15 +338,21 @@ class StorageNetworkSession:
                 return True
         return False
 
-    def observation_expected(self, key, bind_client):
+    def observation_expected(self, key, bind_client, at=None):
         facts = expected(self.plan, key) if key in CHECKS else {}
         if (
             bind_client
-            and self.standalone_nfs_walkthrough()
+            and self.nfs_walkthrough()
             and key in (*P04_KEYS, "SN02", "SN03")
         ):
             host = {"SN02": "host01", "SN03": "host02"}.get(key) or key.split("|")[1]
             facts["client_fqdn"] = self.plan["hosts"][host]["fqdn"]
+            if (
+                self.she_host_walkthrough()
+                and key in P04_KEYS
+                and key.endswith("|prepare")
+            ):
+                facts["r16_budget"] = self.base.b.nfs_budget(at or utcnow())
         return facts
 
     def capture_review(
@@ -327,8 +369,8 @@ class StorageNetworkSession:
                 revision=self.revision,
                 base_digest=self.base_digest,
                 **(
-                    {"walkthrough_version": 2}
-                    if self.standalone_nfs_walkthrough()
+                    {"walkthrough_version": 3 if self.she_nfs_rules else 2}
+                    if self.nfs_walkthrough()
                     else {}
                 ),
                 generations=deepcopy(self.generation),
@@ -409,7 +451,7 @@ class StorageNetworkSession:
                 + bool(self.observation_changes(key, values, origin, outcome)),
                 cycle_id=self.cycle["id"],
                 base_digest=self.base_digest,
-                expected=self.observation_expected(key, bind_client=True),
+                expected=self.observation_expected(key, bind_client=True, at=now),
                 reviewer=reviewer,
                 rationale=rationale,
                 method=method,
@@ -646,20 +688,39 @@ class StorageNetworkSession:
         self._invalidate(p["keys"], p["effective_at"], e["sequence"], e["at"])
 
     def _apply_base_reconcile(self, e, p, at):
+        suffix = "events" in p
+        require(
+            suffix == self.she_nfs_rules,
+            "Deployment reconciliation representation does not match the ruleset.",
+        )
         exact(
             p,
-            ("record", "previous_digest", "new_digest", "effective_times", "rationale"),
+            (
+                "events" if suffix else "record",
+                "previous_digest",
+                "new_digest",
+                "effective_times",
+                "rationale",
+            ),
             "base reconciliation",
         )
         text(p["rationale"], "reconciliation rationale")
+        if suffix:
+            require(
+                self.she_nfs_rules and isinstance(p["events"], list),
+                "Invalid deployment continuation.",
+            )
+            raw = self.base.to_dict()
+            raw["deployment"]["events"].extend(deepcopy(p["events"]))
+        else:
+            raw = p["record"]
         require(
-            p["previous_digest"] == self.base_digest
-            and p["new_digest"] == digest(p["record"]),
+            p["previous_digest"] == self.base_digest and p["new_digest"] == digest(raw),
             "Wrong snapshot digest.",
         )
-        candidate = validate_deployment(p["record"], at)
-        record_owners(p["record"], record_owners(self._data))
-        new_ids = retained_ids(p["record"])
+        candidate = validate_deployment(raw, at)
+        record_owners(raw, record_owners(self._data))
+        new_ids = retained_ids(raw)
         require(
             not (new_ids - self.seed_ids).intersection(self.ids),
             "Reconciled identity collides with extension history.",
@@ -680,15 +741,28 @@ class StorageNetworkSession:
         self.base = candidate
         self.base_digest = p["new_digest"]
         if actual_times:
-            self._invalidate(KEYS, effective, e["sequence"], e["at"])
+            unknown = None in actual_times
+            self._invalidate(
+                KEYS, None if unknown else effective, e["sequence"], e["at"]
+            )
+            if suffix:
+                # Past receipts face the earliest possible effect. A new collection
+                # must follow *all* changes, including one with unknown effective time.
+                latest = max([*(stamp(t) for t in times), *([at] if unknown else [])])
+                for key in KEYS:
+                    self.boundaries[key] = max(
+                        stamp(self.boundaries[key]), latest
+                    ).isoformat()
 
     def _apply_review(self, e, p, at):
         current_rules = "walkthrough_version" in p
+        if self.she_nfs_rules and self.nfs_walkthrough():
+            require(current_rules, "Current SHE walkthrough review required.")
         if current_rules:
             require(
-                self.standalone_nfs_walkthrough()
+                self.nfs_walkthrough()
                 and type(p["walkthrough_version"]) is int
-                and p["walkthrough_version"] == 2,
+                and p["walkthrough_version"] == (3 if self.she_nfs_rules else 2),
                 "Invalid walkthrough review version.",
             )
         exact(
@@ -922,16 +996,28 @@ class StorageNetworkSession:
             "Wrong observation revision/cycle.",
         )
         require(
-            digest(p["expected"])
+            (
+                not self.she_host_walkthrough()
+                or key not in (*P04_KEYS, "SN02", "SN03")
+                or "client_fqdn" in p["expected"]
+            )
+            and digest(p["expected"])
             == digest(
                 self.observation_expected(
-                    key, bind_client="client_fqdn" in p["expected"]
+                    key, bind_client="client_fqdn" in p["expected"], at=at
                 )
             ),
             "Expected values must match plan.",
         )
         if key in CHECKS:
-            typed(p["values"], FIELDS[key], key)
+            typed(p["values"], self.evidence_schema(key), key)
+            if key == "SN04" and self.she_host_walkthrough():
+                for host in HOSTS:
+                    require(
+                        stamp(p["values"][host + "_ha_time"])
+                        <= stamp(p["observed_at"]),
+                        "HA readback cannot follow the enclosing collection.",
+                    )
             if key in ("SN02", "SN03"):
                 host = "host01" if key == "SN02" else "host02"
                 for part in ("prepare", "access"):
@@ -1154,6 +1240,10 @@ class StorageNetworkSession:
             return False
         if not stamp(r["at"]) <= stamp(action["start"]) < stamp(r["expiry"]):
             return False
+        if r.get("walkthrough_version") == 3 and self.late_ha_change(
+            r, stamp(action["start"])
+        ):
+            return False
         return not any(
             c["sequence"] > r["sequence"]
             and c["sequence"] != action["sequence"]
@@ -1167,6 +1257,37 @@ class StorageNetworkSession:
             )
             for c in self.changes
         )
+
+    def late_ha_change(self, receipt, start):
+        """Use each reporter's actual collection time to assess a frozen review."""
+        rows = [
+            r
+            for r in (*self.history, *self.observations.values())
+            if r["key"] == "SN04"
+        ]
+        frozen = next((r for r in rows if r["id"] in receipt["observation_ids"]), None)
+        if not frozen:
+            return False
+        before = frozen["values"]
+        for row in rows:
+            if row["sequence"] <= receipt["sequence"]:
+                continue
+            after = row["values"]
+            for host in HOSTS:
+                time_key = host + "_ha_time"
+                if (
+                    time_key not in before
+                    or time_key not in after
+                    or not stamp(before[time_key]) <= stamp(after[time_key]) <= start
+                ):
+                    continue
+                if any(
+                    after[field] != before[field]
+                    for field in SHE_HA_FIELDS
+                    if field.startswith(host + "_") and field != time_key
+                ):
+                    return True
+        return False
 
     def has_attachment(self):
         for aid, resource, domain in self.attachments:
@@ -1275,6 +1396,14 @@ class StorageNetworkSession:
             return fresh
         if key in P04_KEYS:
             _, host, part = key.split("|")
+            if self.she_host_walkthrough() and part == "prepare":
+                for budget in (
+                    row["expected"]["r16_budget"],
+                    self.base.b.nfs_budget(now),
+                ):
+                    gap = capacity_gap(row["values"]["capacity"], budget)
+                    if gap:
+                        return ("FAIL" if budget else "BLOCKED"), gap
             for field, value in protocol_values(self.plan, host).items():
                 try:
                     matches = canonical_protocol(
@@ -1320,10 +1449,74 @@ class StorageNetworkSession:
                 ex[part + "_ref"] = ref["id"]
         if any(not ex[k] for k in ex if k.endswith("_id") and FIELDS[key][k] is str):
             return "BLOCKED", "Bind the actual object ID explicitly in the plan."
+        if key == "SN04" and self.she_host_walkthrough():
+            gap = self.she_ha_gap(row)
+            if gap:
+                return "FAIL", gap
         mismatches = [name for name in ex if v[name] != ex[name]]
         if mismatches:
             return "FAIL", "Observed mismatch: " + ", ".join(mismatches)
         return "PASS", "Current supplied values match planned binding."
+
+    def she_ha_gap(self, row, maintenance_host=""):
+        values = row["values"]
+        owner = values["host01_owner"]
+        if (
+            owner not in HOSTS
+            or owner == maintenance_host
+            or values["host02_owner"] != owner
+        ):
+            return (
+                "Both HA views must agree on one running Manager on an available host."
+            )
+        earliest = max(
+            stamp(self.cycle["start"]),
+            *(
+                [
+                    stamp(action["end"])
+                    for action in self.actions.values()
+                    if action["sequence"] < row["sequence"]
+                ]
+                or [stamp(self.cycle["start"])]
+            ),
+        )
+        if maintenance_host:
+            earliest = max(earliest, stamp(values["maintenance_observed_at"]))
+        events = self._data["storage_networking"]["events"]
+        for change in self.changes:
+            seq = change["sequence"]
+            if "SN04" not in change["keys"] or seq >= row["sequence"]:
+                continue
+            # Every reporter must collect again after a known loss or upstream
+            # revision. An enclosing form timestamp cannot refresh old HA reads.
+            event = events[seq - 1]
+            if event["kind"] == "base-reconcile":
+                times = event["payload"]["effective_times"]
+                cutoff = max(stamp(t or event["at"]) for t in times)
+            else:
+                cutoff = stamp(change["effective_at"] or event["at"])
+            earliest = max(earliest, cutoff)
+        for host in HOSTS:
+
+            def fact(name):
+                return values[host + "_" + name]
+
+            if (
+                canonical_fqdn(fact("client_fqdn"))
+                != canonical_fqdn(self.plan["hosts"][host]["fqdn"])
+                or fact("vm_id") != self.plan["engine_id"]
+                or fact("engine_domain_id") != self.base.choices["domain_id"]
+                or not fact("healthy_current")
+                or fact("global_maintenance")
+                or fact("local_maintenance") != (host == maintenance_host)
+                or stamp(fact("ha_time")) < earliest
+                or (host != maintenance_host and not fact("eligible_capacity"))
+            ):
+                return (
+                    host
+                    + ": verify the current HA report, Manager/Engine domain IDs, maintenance mode and peer capacity."
+                )
+        return ""
 
     def transient(self, host, now):
         row = self.observations.get("SN04")
@@ -1345,6 +1538,43 @@ class StorageNetworkSession:
             )
         )
         maintenance_time = v["maintenance_observed_at"]
+        if self.she_host_walkthrough():
+            if not maintenance_time or self.she_ha_gap(row, host):
+                return False
+            # Verify the pre-entry normal observation for this window. Superseding
+            # SN04 makes it historical but cannot manufacture a pre-entry check.
+            earlier = [
+                r
+                for r in self.history
+                if r["key"] == "SN04" and r["values"]["cause"] == "none"
+            ]
+            if not earlier:
+                return False
+            pre = earlier[-1]
+            entry = stamp(maintenance_time)
+            for change in self.changes:
+                if (
+                    "SN04" in change["keys"]
+                    and pre["sequence"] < change["sequence"] < row["sequence"]
+                    and (
+                        change["effective_at"] is None
+                        or stamp(change["effective_at"]) <= entry
+                    )
+                ):
+                    return False
+            if (
+                pre["outcome"] != "PASS"
+                or pre["cycle_id"] != self.cycle["id"]
+                or pre["base_digest"] != self.base_digest
+                or pre["revision"] != self.revision
+                or stamp(pre["at"]) >= stamp(maintenance_time)
+                or any(
+                    pre["values"].get(k) != value
+                    for k, value in expected(self.plan, "SN04").items()
+                )
+                or self.she_ha_gap(pre)
+            ):
+                return False
         return (
             v["dc_id"] == self.plan["dc_id"]
             and v["cluster_id"] == self.plan["cluster_id"]
@@ -1404,11 +1634,28 @@ class StorageNetworkSession:
                             "server_export", v["server_export"]
                         )
                         engine_bindings.add(engine_backing)
-                        if (
-                            storage["protocol"] == "NFS"
-                            and engine_backing
-                            == protocol_values(self.plan, host)["server_export"]
-                        ):
+                        vm_backing = protocol_values(self.plan, host).get(
+                            "server_export"
+                        )
+                        overlaps = engine_backing == vm_backing
+                        if self.she_host_walkthrough() and vm_backing:
+                            engine_server, engine_path = engine_backing.split(":/", 1)
+                            vm_server, vm_path = vm_backing.split(":/", 1)
+                            if any(
+                                part in ("", ".", "..")
+                                for path in (engine_path, vm_path)
+                                for part in path.split("/")
+                            ):
+                                gaps.append(
+                                    "Confirm canonical absolute NFS export paths with the storage owner before using either allocation."
+                                )
+                            if engine_server == vm_server:
+                                overlaps = (
+                                    overlaps
+                                    or vm_path.startswith(engine_path + "/")
+                                    or engine_path.startswith(vm_path + "/")
+                                )
+                        if overlaps:
                             gaps.append("VM-data export overlaps Engine storage")
                     else:
                         engine_bindings.add(
@@ -1551,7 +1798,7 @@ class StorageNetworkSession:
             gaps.append("Current settled cycle required.")
         transient = action.startswith("host-") and self.transient(host, now)
         gaps += self.upstream_gaps(now, host if transient else "")
-        walkthrough = current_rules and self.standalone_nfs_walkthrough()
+        walkthrough = current_rules and self.nfs_walkthrough()
         if (
             walkthrough
             and action.startswith("domain-")
@@ -1561,6 +1808,19 @@ class StorageNetworkSession:
         if walkthrough and action == "network-define" and self.object_exists("network"):
             gaps.append(
                 "Inspect the existing network, cluster assignment and profile. Bind their IDs and collect SN05/SN06. Review a separate change only if required."
+            )
+        if (
+            self.she_host_walkthrough()
+            and not action.startswith("domain-")
+            and (
+                self.plan["network"]["required"]
+                or self.plan["network"]["default_route"]
+            )
+        ):
+            gaps.append(
+                "This two-host SHE walkthrough requires an optional VM network. "
+                "Keep Required and Default Route clear and preserve the management route. "
+                "Qualify a separate procedure with your SC if the site needs either role."
             )
         owed = []
         if action == "domain-create":
@@ -1823,6 +2083,13 @@ class StorageNetworkSession:
                             totals["events"] += len(x)
                             for event in x:
                                 kind = event["kind"]
+                                if (
+                                    kind == "preparation"
+                                    and "updates" in event["payload"]
+                                ):
+                                    count_preparation_updates(
+                                        event["payload"]["updates"], totals
+                                    )
                                 totals["actions"] += kind in ("action", "review")
                                 totals["snapshots"] += kind in (
                                     "base-reconcile",

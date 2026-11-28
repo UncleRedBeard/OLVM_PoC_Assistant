@@ -147,7 +147,7 @@ def retained_evidence_html(session, key=None, now=None):
             + "</details>"
         )
     rendered += "<h3>Immutable event history and origins</h3>"
-    for event in session.to_dict()["storage_networking"]["events"]:
+    for event in session._data["storage_networking"]["events"]:
         rendered += (
             "<details><summary style='overflow-wrap:anywhere'>"
             + esc(
@@ -286,8 +286,19 @@ class StorageNetworkWorkbook:
 
     def mark(self, section):
         if not self._updating:
+            already_dirty = section in self._dirty
             self._dirty.add(section)
-            self.refresh()
+            if not already_dirty:
+                self.refresh()
+            elif section in ("review", "action"):
+                self.update_action_guidance(
+                    self.linked_pending()
+                    or bool(
+                        self._linked_digest
+                        and self.d.session
+                        and digest(self.d.session._data) != self._linked_digest
+                    )
+                )
 
     def watch(self, widget):
         if id(widget) in self._watched:
@@ -355,7 +366,11 @@ class StorageNetworkWorkbook:
         candidate = deepcopy(self.session)
         candidate.pending = False
         result = getattr(candidate, method)(*args, **kwargs)
-        validate_payload(candidate.to_dict(), kwargs.get("now") or utcnow())
+        # A linked SHE session starts with a validated immutable seed. Each event
+        # is applied to a detached candidate and checked against the same bounds.
+        # Full replay remains mandatory when importing, saving and exporting.
+        if not candidate.she_nfs_rules:
+            validate_payload(candidate.to_dict(), kwargs.get("now") or utcnow())
         linked = self._linked_digest is not None
         self.install(candidate, linked)
         self.message.value = "<p>Recorded " + escape(str(result or method)) + ".</p>"
@@ -390,6 +405,7 @@ class StorageNetworkWorkbook:
         candidate.pending = False
         candidate.reconcile(self.d.session, self.origin.value)
         self.install(candidate, True)
+        self.message.value = "<p>Reconciled the linked deployment. Review the storage and network checks that need new observations.</p>"
 
     def refresh(self):
         if self.session is None:
@@ -518,9 +534,18 @@ class StorageNetworkWorkbook:
             qualification=blank(QUALIFICATION),
         )
 
-    def standalone_nfs(self):
-        return guide.applies(self.session.base.plan) and (
-            not self.session.plan or self.session.plan["storage"]["mode"] == "new"
+    def nfs_walkthrough(self):
+        return (
+            (
+                self.session.base.plan["topology"] == "standalone"
+                or self.session.she_nfs_rules
+            )
+            and guide.applies(self.session.base.plan)
+            and (
+                not self.session.plan
+                or self.session.she_host_walkthrough()
+                or self.session.plan["storage"]["mode"] == "new"
+            )
         )
 
     def render(self):
@@ -540,8 +565,14 @@ class StorageNetworkWorkbook:
                     "<p>Carry forward known identities. Choose new or existing objects. Leave observed IDs empty for new objects until returned, then bind them explicitly. Protocol ownership and recovery references must be qualified.</p>"
                 )
             ]
-            if self.standalone_nfs():
-                plan_rows.append(w.HTML(guide.ROUTE + guide.plan_card()))
+            if self.nfs_walkthrough():
+                plan_rows.append(
+                    w.HTML(
+                        (guide.SHE_HANDOFF if s.she_nfs_rules else "")
+                        + guide.ROUTE
+                        + guide.plan_card(s.base.plan["topology"])
+                    )
+                )
             plan_rows.append(
                 w.HTML(
                     "<p>Current deployment identities for explicit plan adoption:</p><pre>"
@@ -603,14 +634,14 @@ class StorageNetworkWorkbook:
             self.render_evidence()
             action_rows = self.render_action()
             issue_rows = self.render_issues()
-            if self.standalone_nfs():
+            if self.nfs_walkthrough():
                 issue_rows.insert(0, w.HTML(guide.RECOVERY))
             self.cycle_name = self.input("Cycle name", "", "cycle")
             self.cycle_expiry = self.input("Cycle expiry", s.horizon(), "cycle")
             cycle_rows = [
                 self.cycle_name,
                 self.cycle_expiry,
-                *([w.HTML(guide.CYCLE_TIME)] if self.standalone_nfs() else []),
+                *([w.HTML(guide.CYCLE_TIME)] if self.nfs_walkthrough() else []),
                 self.button(
                     "Begin fresh cycle",
                     lambda: self.mutate(
@@ -706,7 +737,7 @@ class StorageNetworkWorkbook:
             return
         old = s.observations.get(key)
         if key in CHECKS:
-            schema = FIELDS[key]
+            schema = s.evidence_schema(key)
         else:
             _, host, part = key.split("|")
             bkey = f'host-storage-complete|P04|{host}|{s.plan["storage"]["resource_id"]}|{part}'
@@ -776,7 +807,7 @@ class StorageNetworkWorkbook:
             ),
             *(
                 [w.HTML(guide.evidence(s.base.plan, key))]
-                if self.standalone_nfs()
+                if self.nfs_walkthrough()
                 else []
             ),
             self.evidence_values_box,
@@ -788,7 +819,7 @@ class StorageNetworkWorkbook:
                         + "<p>Enter the reviewer, actual collection location/method, rationale and retained action ID (if applicable). Select the actual observed result, then Record observation.</p>"
                     )
                 ]
-                if self.standalone_nfs()
+                if self.nfs_walkthrough()
                 else []
             ),
             self.reviewer,
@@ -825,7 +856,7 @@ class StorageNetworkWorkbook:
             # Review/outcome entry alone does not alter the underlying evidence.
             session = copy(self.session)
             session.pending = bool(linked_pending or self._dirty - {"review", "action"})
-            walkthrough = self.standalone_nfs()
+            walkthrough = self.nfs_walkthrough()
             action, host = self.action.value, self.host.value
             now = utcnow()
             if walkthrough:
@@ -906,15 +937,18 @@ class StorageNetworkWorkbook:
                 + "</pre>"
             )
 
-            if matches and current and self.standalone_nfs():
+            if matches and current and self.nfs_walkthrough():
                 self.receipt_summary.value += guide.action_card(
-                    action, host, existing_profile=session.object_exists("profile")
+                    action,
+                    host,
+                    existing_profile=session.object_exists("profile"),
+                    she=session.she_host_walkthrough(),
                 )
 
         self.update_action_guidance = update_guidance
         for control in (self.action, self.host):
             control.observe(lambda change: self.refresh(), names="value")
-        initial_time = "" if self.standalone_nfs() else utcnow().isoformat()
+        initial_time = "" if self.nfs_walkthrough() else utcnow().isoformat()
         self.start_time = self.input("Actual start", initial_time, "action")
         self.end_time = self.input("Actual end", initial_time, "action")
         self.action_outcome = w.Dropdown(
@@ -951,7 +985,7 @@ class StorageNetworkWorkbook:
 
         def review():
             if (
-                self.standalone_nfs()
+                self.nfs_walkthrough()
                 and self.session.plan
                 and self.action.value.startswith("domain-")
             ):
@@ -1009,7 +1043,7 @@ class StorageNetworkWorkbook:
             self.receipt_summary,
             self.start_time,
             self.end_time,
-            *([w.HTML(guide.time_help("action"))] if self.standalone_nfs() else []),
+            *([w.HTML(guide.time_help("action"))] if self.nfs_walkthrough() else []),
             self.action_outcome,
             self.operator,
             self.details,
@@ -1048,7 +1082,7 @@ class StorageNetworkWorkbook:
         self.issue_impact = self.input("Impact", "", "issue-create")
         self.issue_owner = self.input("Owner", "", "issue-create")
         self.issue_id = self.input("Correction issue ID", "", "issue-correct")
-        correction_time = "" if self.standalone_nfs() else utcnow().isoformat()
+        correction_time = "" if self.nfs_walkthrough() else utcnow().isoformat()
         self.correction_start = self.input(
             "Correction start", correction_time, "issue-correct"
         )
@@ -1101,7 +1135,11 @@ class StorageNetworkWorkbook:
             self.issue_id,
             self.correction_start,
             self.correction_end,
-            *([w.HTML(guide.time_help("correction"))] if self.standalone_nfs() else []),
+            *(
+                [w.HTML(guide.time_help("correction"))]
+                if self.nfs_walkthrough()
+                else []
+            ),
             self.correction_outcome,
             self.correction_details,
             self.correction_action,
@@ -1161,7 +1199,20 @@ class StorageNetworkWorkbook:
             )
             return
         self.settled()
-        self.install(candidate)
+        self.restore_linked(candidate)
+        if candidate.she_nfs_rules:
+            self.message.value = (
+                "<p>Reopened <code>"
+                + escape(self.path.value)
+                + "</code>. Click <b>Begin fresh cycle</b> and collect current observations. "
+                "Your original actions and evidence are preserved.</p>"
+            )
+
+    def restore_linked(self, candidate):
+        if candidate.she_nfs_rules:
+            self.d.guard_linked_drafts()
+            self.d.commit(deepcopy(candidate.base), restore_links=True)
+        self.install(candidate, linked=candidate.she_nfs_rules)
 
     def continue_history(self):
         self.settled()
@@ -1169,7 +1220,8 @@ class StorageNetworkWorkbook:
             self.historical and self.historical["data"]["schema"] == 4,
             "Only an explicit schema4 deployment preview can seed this extension.",
         )
-        self.install(continue_deployment(self.historical["data"]))
+        self.restore_linked(continue_deployment(self.historical["data"]))
+        self.message.value = "<p>Continued the saved deployment. Open Checkpoint B for VM-data preparation.</p>"
 
 
 class PoCWorkbook(DeploymentWorkbook):

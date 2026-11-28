@@ -841,7 +841,9 @@ class PreparationWorkbook:
                 + escape(card["walkthrough"], quote=True)
                 + '">Native preparation walkthrough</a></p></div>'
             )
-            if s.plan["topology"] == "she" and self.guided_stage():
+            if s.stage == "storage-attach" and sn_guide.applies(s.plan):
+                self.guidance.value += sn_guide.preparation(s, key)
+            elif s.plan["topology"] == "she" and self.guided_stage():
                 _, check, _, _, _ = key.split("|")
                 if check in ("P01", "P03") and s.stage != "host-storage-complete":
                     self.guidance.value += standalone_guide.preparation(s, key)
@@ -901,7 +903,10 @@ class PreparationWorkbook:
     def show_evidence_fields(self):
         entries = self.entries.values()
         she = self.session.plan["topology"] == "she"
-        if not self.guided_stage() or ("|P04|" in self.check.value and not she):
+        if not self.guided_stage() or (
+            "|P04|" in self.check.value
+            and (not she or self.session.stage == "storage-attach")
+        ):
             self.fields_box.children = tuple(e.view for e in entries)
             return
         rows = [

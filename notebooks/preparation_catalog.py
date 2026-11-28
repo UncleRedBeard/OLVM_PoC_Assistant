@@ -257,6 +257,19 @@ def specs(
                 False,
             ),
         )
+    if (
+        topology == "she"
+        and target == "host01"
+        and stage in ("storage-attach", "host-storage-complete")
+    ):
+        fields += (
+            Field(
+                "kernel_prepared_at",
+                "Original kernel preparation transaction time",
+                "time",
+                False,
+            ),
+        )
     result[f"{stage}|P01|{target}||software"] = fields
     deps = DEPENDENCIES
     if stage != "host-enroll" and target != "engine":

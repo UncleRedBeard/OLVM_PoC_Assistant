@@ -315,6 +315,17 @@ class StorageNetworkContractTests(unittest.TestCase):
         )
         if cause == "new-required-network":
             v["network_id"] = s.plan["network"]["network_id"]
+        if s.she_host_walkthrough():
+            at += timedelta(seconds=2)
+            peer = "host02" if host == "host01" else "host01"
+            v.update(
+                host01_owner=peer,
+                host02_owner=peer,
+                host01_ha_time=at.isoformat(),
+                host02_ha_time=at.isoformat(),
+                maintenance_observed_at=(at - timedelta(seconds=1)).isoformat(),
+            )
+            v[host + "_local_maintenance"] = True
         self.supply(s, "SN04", v, at)
         return v
 
@@ -395,6 +406,8 @@ class StorageNetworkContractTests(unittest.TestCase):
         for top in ("standalone", "she"):
             s, at = self.sample(top)
             v = self.maintenance(s, "host01", at)
+            if s.she_host_walkthrough():
+                at += timedelta(seconds=2)
             self.assertEqual(s.gate("host-network-apply", "host01", at), [])
             for field, wrong in (
                 ("dc_state", "Down"),
@@ -412,6 +425,7 @@ class StorageNetworkContractTests(unittest.TestCase):
             self.assertTrue(s.gate("host-network-apply", "host01", at))
         s, at = self.sample("she")
         self.maintenance(s, "host01", at)
+        at += timedelta(seconds=2)
         s.base.observations["E05|host01"]["values"]["health"] = "unhealthy"
         self.assertTrue(s.gate("host-network-apply", "host01", at))
 

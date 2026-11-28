@@ -131,3 +131,4 @@
 !/tests/test_standalone_host_maintenance_guide.py
 !/notebooks/she_guide.py
 !/tests/test_she_guide.py
+!/tests/test_she_storage_network.py
