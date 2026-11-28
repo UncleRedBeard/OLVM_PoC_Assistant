@@ -7,6 +7,7 @@ from pathlib import Path
 import json
 import ipywidgets as w
 import standalone_guide
+import she_guide
 import standalone_storage_network_guide as sn_guide
 import standalone_field_help as field_help
 from readiness_ui import ReadinessWorkbook, paragraph, FULL, STYLE_DESC
@@ -458,10 +459,7 @@ class PreparationWorkbook:
             self._a_changed = True
         if self._a_changed:
             self.session.pending = True
-            if self.session.plan["topology"] == "standalone" and self.session.stage in (
-                "engine-deploy",
-                "host-enroll",
-            ):
+            if self.guided_stage():
                 self.guidance.value = "<p>Checkpoint A changed. Apply or discard its edits, then refresh current A dependencies before using preparation instructions.</p>"
 
     def link_a(self):
@@ -495,22 +493,28 @@ class PreparationWorkbook:
                 # Drafts already block the entire review. Filling a previously
                 # empty row has no accepted interpretation to invalidate.
                 first_walkthrough_entry = (
-                    self.standalone_walkthrough()
+                    self.guided_stage()
                     and self.check.value not in self.session.observations
                 )
-                if not first_walkthrough_entry:
+                # For SHE, the two host-specific Engine P04 rows must be renewable
+                # independently. Drafts block reviews until settled. submit()
+                # advances the revision when the actual facts or origin change.
+                if (
+                    not first_walkthrough_entry
+                    and self.session.plan["topology"] != "she"
+                ):
                     self.session._data["revision"] += 1
             else:
                 self.session.invalidate()
         self._dirty.add(section)
         if self.session:
             self.session.pending = True
-            if (
-                section in ("profile", "cycle")
-                and self.session.plan["topology"] == "standalone"
-            ):
+            if section in ("profile", "cycle") and self.guided_stage():
                 self.guidance.value = "<p>Record or discard the pending draft before using preparation instructions.</p>"
-            elif section == "evidence" and self.session.stage == "engine-deploy":
+            elif section == "evidence" and self.session.stage in (
+                "engine-deploy",
+                "she-first-deploy",
+            ):
                 before, marker, after = self.guidance.value.partition("<details open>")
                 if marker:
                     _, _, readback = after.partition("</details>")
@@ -633,10 +637,20 @@ class PreparationWorkbook:
                     ),
                 )
                 # Completed stages remain inspectable only as the currently selected receipt.
-                if not candidate.lifecycle_gaps() or (stage, target, resource) == (
-                    s.stage,
-                    s.target,
-                    s.resource,
+                engine_storage_due = (
+                    stage == "host-storage-complete"
+                    and s.plan["topology"] == "she"
+                    and candidate.attached(target, "engine-storage")
+                )
+                if (
+                    engine_storage_due
+                    or not candidate.lifecycle_gaps()
+                    or (stage, target, resource)
+                    == (
+                        s.stage,
+                        s.target,
+                        s.resource,
+                    )
                 ):
                     choices.append(
                         (
@@ -707,7 +721,7 @@ class PreparationWorkbook:
         try:
             s = self.session
             for name, note in self.standalone_notes.items():
-                if self.standalone_walkthrough():
+                if self.guided_stage():
                     context = {
                         "observed": field_help.REVIEW_HELP + field_help.METHOD_HELP,
                         "action": field_help.ACTION_HELP,
@@ -809,7 +823,7 @@ class PreparationWorkbook:
             self.show_evidence_fields()
             for k, entry in self.metadata.items():
                 entry.control.value = o.get(k, "") if o else ""
-            if self.standalone_walkthrough() and values.get("receipt_id"):
+            if self.guided_stage() and values.get("receipt_id"):
                 self.metadata["observed_at"].control.value = ""
             self.origin.value = o["origin"] if o else "administrator-supplied"
             self.outcome.value = o["outcome"] if o else "NOT TESTED"
@@ -827,9 +841,18 @@ class PreparationWorkbook:
                 + escape(card["walkthrough"], quote=True)
                 + '">Native preparation walkthrough</a></p></div>'
             )
-            self.guidance.value += standalone_guide.preparation(
-                s, key
-            ) + sn_guide.preparation(s, key)
+            if s.plan["topology"] == "she" and self.guided_stage():
+                _, check, _, _, _ = key.split("|")
+                if check in ("P01", "P03") and s.stage != "host-storage-complete":
+                    self.guidance.value += standalone_guide.preparation(s, key)
+                elif s.stage == "host-storage-complete" and check == "P01":
+                    self.guidance.value += she_guide.installed_state(s)
+                else:
+                    self.guidance.value += she_guide.preparation(s, key)
+            else:
+                self.guidance.value += standalone_guide.preparation(
+                    s, key
+                ) + sn_guide.preparation(s, key)
         finally:
             self._updating = old
 
@@ -857,28 +880,35 @@ class PreparationWorkbook:
                 lambda c: self.mark("evidence"),
             )
         self.show_evidence_fields()
-        if self.standalone_walkthrough():
+        if self.guided_stage():
             self.metadata["observed_at"].control.value = ""
         self.message.value = "Original receipt fields copied unchanged. Supply your current observation time, reviewer, reconciliation and rationale; selecting a receipt does not establish readiness."
 
-    def standalone_walkthrough(self):
+    def guided_stage(self):
         if self.session.stage == "storage-attach":
             return sn_guide.applies(self.session.plan)
-        return self.session.plan["topology"] == "standalone" and self.session.stage in (
+        if self.session.plan["topology"] == "she":
+            return self.session.stage in (
+                "she-first-deploy",
+                "host-enroll",
+                "host-storage-complete",
+            )
+        return self.session.stage in (
             "engine-deploy",
             "host-enroll",
         )
 
     def show_evidence_fields(self):
         entries = self.entries.values()
-        if not self.standalone_walkthrough() or "|P04|" in self.check.value:
+        she = self.session.plan["topology"] == "she"
+        if not self.guided_stage() or ("|P04|" in self.check.value and not she):
             self.fields_box.children = tuple(e.view for e in entries)
             return
         rows = [
             paragraph(
                 field_help.field_map(
                     ((e.field.name, e.field.label) for e in entries),
-                    field_help.PREPARATION,
+                    she_guide.PREPARATION if she else field_help.PREPARATION,
                 )
             )
         ]
@@ -912,7 +942,9 @@ class PreparationWorkbook:
         rows = [e.view for e in self.profile_entries.values()]
         if self.session.plan["topology"] == "standalone":
             rows.insert(0, paragraph(standalone_guide.MANIFEST))
-        if self.standalone_walkthrough():
+        else:
+            rows.insert(0, paragraph(she_guide.MANIFEST))
+        if self.guided_stage():
             rows.insert(
                 1,
                 paragraph(
@@ -921,7 +953,11 @@ class PreparationWorkbook:
                             (e.field.name, e.field.label)
                             for e in self.profile_entries.values()
                         ),
-                        field_help.PROFILE,
+                        (
+                            she_guide.PROFILE
+                            if self.session.plan["topology"] == "she"
+                            else field_help.PROFILE
+                        ),
                     )
                 ),
             )
@@ -932,7 +968,7 @@ class PreparationWorkbook:
         require(self.session is not None, "Create a B record first.")
         values = {k: e.value() for k, e in self.entries.items()}
         meta = {k: e.value() for k, e in self.metadata.items()}
-        if self.standalone_walkthrough() and values.get("receipt_id"):
+        if self.guided_stage() and values.get("receipt_id"):
             require(
                 meta["observed_at"],
                 "Enter the actual observation time for this reconciliation. The original precheck times remain on its receipt.",

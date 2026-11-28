@@ -7,6 +7,7 @@ from html import escape
 import json
 import ipywidgets as w
 import standalone_guide
+import she_guide
 import standalone_storage_network_guide as sn_guide
 import standalone_field_help as field_help
 from deployment_catalog import (
@@ -118,7 +119,7 @@ class DeploymentWorkbook:
         if dirty or raw != self._linked:
             self.session.pending = True
             self.status.value = "<p><strong>Linked preparation changed — deployment review is stale.</strong> Settle A/B edits and use Reconcile preparation.</p>"
-            if self.session.plan["topology"] == "standalone" and hasattr(self, "card"):
+            if hasattr(self, "card"):
                 self.card.value = self.status.value
 
     def mark(self, section):
@@ -128,10 +129,7 @@ class DeploymentWorkbook:
                 self.evidence_key.disabled = "evidence" in self._dirty
             if self.session:
                 self.session.pending = True
-                if (
-                    section == "choices"
-                    and self.session.plan["topology"] == "standalone"
-                ):
+                if section == "choices":
                     self.card.value = "<p>Record or discard the intended choices before using action instructions.</p>"
             self.refresh()
 
@@ -327,10 +325,10 @@ class DeploymentWorkbook:
         now = utcnow()
         standalone = s.plan["topology"] == "standalone"
         # Until the admin observes the event, its actual time is unknown.
-        initial_event_time = "" if standalone else now.isoformat()
+        initial_event_time = ""
 
         def notes(html):
-            return [w.HTML(html)] if standalone else []
+            return [w.HTML(html)]
 
         choice_fields = CHOICES
         if standalone:
@@ -348,11 +346,12 @@ class DeploymentWorkbook:
                 w.HTML(
                     standalone_guide.CHOICE_HELP
                     if s.plan["topology"] == "standalone"
-                    else "<p>Record non-secret intended identities and qualified choices. IDs assigned during creation can be entered after the action; changing choices requires fresh verification.</p>"
+                    else she_guide.CHOICE_HELP
                 ),
                 *notes(
                     field_help.field_map(
-                        ((f.name, f.label) for f in choice_fields), field_help.CHOICES
+                        ((f.name, f.label) for f in choice_fields),
+                        field_help.CHOICES if standalone else she_guide.CHOICES,
                     )
                 ),
                 *[x.view for x in self.choice_entries.values()],
@@ -376,10 +375,7 @@ class DeploymentWorkbook:
         self.action_select = w.Dropdown(
             options=options, description="Next action", layout=w.Layout(width="95%")
         )
-        if (
-            s.plan["topology"] == "standalone"
-            and previous_action in dict(options).values()
-        ):
+        if previous_action in dict(options).values():
             self.action_select.value = previous_action
         self.card = w.HTML()
         self.reviewer = self.text("Reviewer", section="review")
@@ -388,21 +384,8 @@ class DeploymentWorkbook:
         def card(change=None):
             action, target = self.action_select.value.split("|")
             gaps = s.gate(action, target)
-            if s.plan["topology"] == "standalone":
-                self.card.value = standalone_guide.deployment_action(
-                    s, action, target, gaps
-                )
-                return
-            self.card.value = (
-                "<p>"
-                + escape(ACTIONS[action][2])
-                + "</p><p>"
-                + escape(
-                    "; ".join(gaps)
-                    if gaps
-                    else "Ready to capture a pre-action review. You perform the native action outside this notebook."
-                )
-                + "</p>"
+            self.card.value = standalone_guide.deployment_action(
+                s, action, target, gaps
             )
 
         self.action_select.observe(card, names="value")
@@ -532,11 +515,19 @@ class DeploymentWorkbook:
                 *(
                     [
                         w.HTML(
-                            standalone_guide.deployment_check(s, key)
+                            (
+                                she_guide.verification(s, key)
+                                if key.startswith(("E04|", "E05|"))
+                                else standalone_guide.deployment_check(s, key)
+                            )
                             + (
                                 sn_guide.HANDOFF
                                 if key == "E03|host02" and sn_guide.applies(s.plan)
-                                else ""
+                                else (
+                                    she_guide.guest_repositories(s.plan)
+                                    if key == "E01|engine-vm"
+                                    else ""
+                                )
                             )
                         ),
                         w.HTML(
@@ -545,12 +536,14 @@ class DeploymentWorkbook:
                                     (e.field.name, e.field.label)
                                     for e in self.evidence_entries.values()
                                 ),
-                                field_help.DEPLOYMENT,
+                                (
+                                    field_help.DEPLOYMENT
+                                    if standalone
+                                    else she_guide.DEPLOYMENT
+                                ),
                             )
                         ),
                     ]
-                    if s.plan["topology"] == "standalone"
-                    else []
                 ),
                 *[v.view for v in self.evidence_entries.values()],
                 self.evidence_action,

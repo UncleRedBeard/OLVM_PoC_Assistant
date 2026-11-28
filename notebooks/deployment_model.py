@@ -27,6 +27,7 @@ from preparation_model import (
     require,
     bounded_text,
     validate_fields,
+    matching_export,
 )
 from preparation_records import validate_payload as validate_b, limits, MAX_BYTES
 from readiness_model import stamp, utcnow, canonical_fqdn
@@ -345,6 +346,8 @@ class DeploymentSession:
         now = now or utcnow()
         if self.plan["topology"] == "standalone" and kind in ("review", "action"):
             payload = dict(payload, standalone_review_version=2)
+        if self.plan["topology"] == "she" and kind in ("review", "action"):
+            payload = dict(payload, she_review_version=1)
         event = {
             "id": identifier(),
             "kind": kind,
@@ -460,6 +463,68 @@ class DeploymentSession:
             else None
         )
 
+    def she_choice_gaps(self, action, target):
+        gaps = []
+        choices = self.choices
+        if action not in ("first-she", "host-enroll"):
+            return gaps
+        addresses = [
+            choices[key + "_address"] for key in ("engine", "host01", "host02")
+        ]
+        parsed = [ip_address(address) for address in addresses if planned_ip(address)]
+        if (
+            len(set(parsed)) != 3
+            or len({ip.version for ip in parsed}) != 1
+            or any(
+                ip.is_unspecified
+                or ip.is_loopback
+                or ip.is_link_local
+                or ip.is_multicast
+                or str(ip) == "255.255.255.255"
+                for ip in parsed
+            )
+        ):
+            gaps.append(
+                "Record three distinct management IP addresses in the same qualified address family for the Engine VM, host01 and host02."
+            )
+        if (
+            not choices[target + "_agent"].strip()
+            or choices[target + "_agent"].strip().lower() == "unknown"
+        ):
+            gaps.append(f"Record the qualified VDSM build for {target}.")
+        resources = {r["id"]: r for r in self.plan["resources"]}
+        engine, data = (resources[k] for k in ("engine-storage", "vm-data"))
+        if engine["protocol"] == data["protocol"] == "NFS" and matching_export(
+            engine["identity"], data["identity"]
+        ):
+            gaps.append(
+                "The Engine and VM-data allocations resolve to the same NFS export. Use separate dedicated storage."
+            )
+
+        if choices["auth_mode"] != "Keycloak":
+            gaps.append("Qualify and record Keycloak for the new hosted Engine.")
+        if (
+            choices["placement_mode"] not in ("existing", "new")
+            or any(
+                choices[k].strip().lower() in ("", "unknown")
+                for k in ("dc_name", "cluster_name", "cpu", "network")
+            )
+            or choices["compatibility"] != self.plan["profile"]["cluster"]
+        ):
+            gaps.append(
+                "Record the intended SHE placement, data center, cluster, CPU, compatible level and management network before bootstrap."
+            )
+        profile = self.b.profiles["host01"]
+        if (
+            profile["appliance"] != self.plan["profile"]["appliance_build"]
+            or profile["guest_build"] != self.plan["profile"]["engine_build"]
+            or profile["guest_os"].split(".")[0] != self.plan["profile"]["guest_os"]
+        ):
+            gaps.append(
+                "Reconcile the qualified bootstrap appliance, guest release and included Engine build with Checkpoint A."
+            )
+        return gaps
+
     def gate(self, action, target, now=None, *, legacy=False):
         now = now or utcnow()
         require(
@@ -504,6 +569,8 @@ class DeploymentSession:
                     gaps.append(
                         f"Hold {target} enrollment. S04 requires refreshed repository definitions on the OL8 Manager for an OL9 host. Qualify that additional procedure with the SC."
                     )
+        if self.plan["topology"] == "she" and not legacy:
+            gaps.extend(self.she_choice_gaps(action, target))
         if self.pending or self.b.pending:
             gaps.append("Settle linked and deployment drafts first.")
         if self.needs_new_cycle:
@@ -736,6 +803,23 @@ class DeploymentSession:
                 ),
                 "Current standalone evidence requires its recorded review policy.",
             )
+        if kind in ("review", "action") and self.plan["topology"] == "she":
+            legacy = "she_review_version" not in p
+            if legacy:
+                software = self.b.observations.get(
+                    "she-first-deploy|P01|host01||software", {}
+                )
+                require(
+                    "kernel_prepared_at" not in software.get("values", {})
+                    and not any("she_review_version" in e["payload"] for e in events),
+                    "Current SHE evidence requires its recorded review policy.",
+                )
+            else:
+                p = dict(p)
+                version = p.pop("she_review_version")
+                require(
+                    type(version) is int and version == 1, "Unknown SHE review policy."
+                )
         if "standalone_review_version" in p:
             p = dict(p)
             version = p.pop("standalone_review_version")
@@ -1195,6 +1279,16 @@ class DeploymentSession:
             for f in FIELDS[check]
         ):
             return "BLOCKED", "Required facts remain unknown."
+        current_she = self.plan["topology"] == "she" and any(
+            "she_review_version" in event["payload"]
+            for event in self._data["deployment"]["events"]
+        )
+        if current_she:
+            gaps = self.she_choice_gaps(
+                "first-she", target if check == "E03" else "host01"
+            )
+            if gaps:
+                return "BLOCKED", gaps[0]
         expected = {}
         if check == "E01":
             planned = next(t for t in self.plan["targets"] if t["id"] == target)
@@ -1286,6 +1380,17 @@ class DeploymentSession:
                 identity=resource["identity"],
                 detected=True,
             )
+            if (
+                current_she
+                and resource["protocol"] == "NFS"
+                and ":/" in resource["identity"]
+            ):
+                if not matching_export(v["identity"], resource["identity"]):
+                    return (
+                        "FAIL",
+                        "Engine NFS export differs from the dedicated allocation.",
+                    )
+                expected.pop("identity")
             for sub in ("prepare", "access"):
                 obs = next(
                     (
@@ -1304,6 +1409,15 @@ class DeploymentSession:
                     return (
                         "BLOCKED",
                         "Supply this host's current passing Engine-storage P04 references.",
+                    )
+                if (
+                    sub == "access"
+                    and "client_fqdn" in obs
+                    and obs["values"]["domain"] != v["domain_id"]
+                ):
+                    return (
+                        "FAIL",
+                        "The managed Engine domain ID observed on this host differs from E04.",
                     )
             if self.result("E03|" + target, now)[0] != "PASS":
                 return "BLOCKED", "This host identity/status is not verified."
@@ -1343,6 +1457,15 @@ class DeploymentSession:
                     "FAIL",
                     "Participant views disagree about Engine ownership or storage.",
                 )
+        if current_she and check in ("E01", "E03"):
+            if not planned_ip(v["address"]) or ip_address(v["address"]) != ip_address(
+                expected["address"]
+            ):
+                return (
+                    "FAIL",
+                    "Observed management IP differs from the intended address.",
+                )
+            expected.pop("address")
         if any(value == "" for value in expected.values()):
             return "BLOCKED", "Complete the intended identity/qualification choices."
         mismatch = [k for k, value in expected.items() if v[k] != value]

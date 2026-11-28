@@ -20,6 +20,7 @@ from poc_workbook import (
 )
 from readiness_catalog import CHECKS, SOURCES
 import standalone_guide
+import she_guide
 import standalone_field_help as field_help
 from readiness_model import (
     KERNELS,
@@ -297,19 +298,21 @@ class ReadinessWorkbook:
             plan = self.session.plan
             self.topology.value = plan["topology"]
             rows = []
-            standalone = plan["topology"] == "standalone"
+            guided = bool(plan["topology"])
             self.cycle_help.layout.display = self.observation_help.layout.display = (
-                "" if standalone else "none"
+                "" if guided else "none"
             )
-            self.cycle_help.value = field_help.time_help("cycle") if standalone else ""
+            self.cycle_help.value = field_help.time_help("cycle") if guided else ""
             self.observation_help.value = (
                 field_help.time_help("observed") + field_help.REVIEW_HELP
-                if standalone
+                if guided
                 else ""
             )
             if plan["topology"] == "standalone":
                 rows.append(paragraph(standalone_guide.PLAN))
                 rows.append(paragraph(field_help.sample_sheet(utcnow())))
+            elif plan["topology"] == "she":
+                rows.append(paragraph(she_guide.sample_sheet(utcnow())))
             self.node_fields = {}
             self.profile_fields = {}
             self.resource_fields = {}
@@ -419,7 +422,7 @@ class ReadinessWorkbook:
             self.session.revision += 1
             self.session.invalidated_at = utcnow().isoformat()
         self._dirty = True
-        if self.session.plan["topology"] == "standalone":
+        if self.session.plan["topology"]:
             self.guidance.value = (
                 "<p>Apply the plan changes before following target instructions.</p>"
             )
@@ -549,11 +552,13 @@ class ReadinessWorkbook:
                 + f'<h3>{escape(check["title"])}</h3><p><b>Planned:</b> {escape(plantext)}</p><p><b>Observe:</b> {escape(check["action"])}</p><p><b>Expected evidence:</b> {escape(check["expected"])}</p><p><b>Stop/correct/recheck:</b> {escape(check["correction"])}</p><p>Sources: {links or "Project evidence rule"}</p>'
                 + "</div>"
             )
-            if self._dirty and self.session.plan["topology"] == "standalone":
+            if self._dirty:
                 self.guidance.value = "<p>Apply the plan changes before following target instructions.</p>"
             else:
-                self.guidance.value += standalone_guide.readiness(
-                    self.session.plan, key
+                self.guidance.value += (
+                    she_guide.readiness(self.session.plan, key)
+                    if key[:3] in ("R20", "R21", "R22", "R23")
+                    else standalone_guide.readiness(self.session.plan, key)
                 )
             for name, label, kind in check["fields"]:
                 value = obs["values"][name] if obs else ""
@@ -576,7 +581,16 @@ class ReadinessWorkbook:
                 control.observe(self._evidence_edited, names="value")
                 self.fields[name] = control
             rows = []
-            if self.session.plan["topology"] == "standalone":
+            if key[:3] in ("R20", "R21", "R22", "R23"):
+                rows.append(
+                    paragraph(
+                        field_help.field_map(
+                            ((n, label) for n, label, _ in check["fields"]),
+                            she_guide.READY_FIELDS,
+                        )
+                    )
+                )
+            else:
                 rows.append(
                     paragraph(field_help.readiness_map(key[:3], check["fields"]))
                 )

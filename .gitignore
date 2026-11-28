@@ -129,3 +129,5 @@
 !/tests/test_standalone_live_migration_guide.py
 !/notebooks/standalone_host_maintenance_guide.py
 !/tests/test_standalone_host_maintenance_guide.py
+!/notebooks/she_guide.py
+!/tests/test_she_guide.py

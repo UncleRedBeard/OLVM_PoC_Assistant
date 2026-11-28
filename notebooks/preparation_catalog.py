@@ -242,6 +242,21 @@ def specs(
                 False,
             ),
         )
+    if stage == "she-first-deploy":
+        fields += (
+            Field(
+                "kernel_prepared_at",
+                "UEK preparation transaction time before bootstrap reboot",
+                "time",
+                False,
+            ),
+            Field(
+                "engine_install_state",
+                "Bootstrap tool/appliance transaction state",
+                "install_state",
+                False,
+            ),
+        )
     result[f"{stage}|P01|{target}||software"] = fields
     deps = DEPENDENCIES
     if stage != "host-enroll" and target != "engine":

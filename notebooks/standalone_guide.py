@@ -205,11 +205,26 @@ NFS_PERMISSIONS = (
 )
 
 
+def nfs_engine_permissions(plan):
+    resource = next(r for r in plan["resources"] if r["id"] == "engine-storage")
+    return (
+        "<p><b>NFS server · storage owner</b> · Select the dedicated Engine export <b>"
+        + escape(resource["identity"])
+        + "</b>. Match this host’s client address and effective UID/GID mapping, including ACL masks and parent traversal.</p>"
+        + commands(
+            'read -r -p \'Local Engine export directory: \' dir\nsudo stat -Lc \'uid=%u gid=%g mode=%a\' -- "$dir"\nsudo getfacl -n -p -- "$dir"\nnamei -l -- "$dir"'
+        )
+        + "<p>Enter the effective grant and mapped rights under Protocol access/ownership policy. Confirm prepared permissions and exclusive assignment for this Engine export.</p>"
+    )
+
+
 def readiness(plan, key):
-    if plan["topology"] != "standalone":
-        return ""
     code, role, resource = key.split("|")
+    if not plan["topology"] or code not in READINESS:
+        return ""
     cmd, capture = READINESS[code]
+    if code == "R01" and plan["topology"] == "she":
+        capture = "Compare each physical asset and FQDN with its console. For the future Manager compare its separate reservation ID and FQDN with IPAM/DNS. Verify the actual VM after bootstrap."
     location = (
         where(plan, role)
         if role != "plan"
@@ -262,7 +277,11 @@ def readiness(plan, key):
                 + commands("sudo exportfs -v")
             )
             if code == "R18":
-                owner_check += NFS_PERMISSIONS
+                owner_check += (
+                    NFS_PERMISSIONS
+                    if resource == "vm-data"
+                    else nfs_engine_permissions(plan)
+                )
     return (
         location
         + (commands(cmd) if cmd else "")
@@ -299,7 +318,8 @@ date --iso-8601=seconds"""
 def preparation(session, key):
     stage, check, role, _, _ = key.split("|")
     plan = session.plan
-    if plan["topology"] != "standalone" or stage not in (
+    if stage not in (
+        "she-first-deploy",
         "engine-deploy",
         "host-enroll",
     ):
@@ -339,16 +359,21 @@ def preparation(session, key):
         previous = session.observations.get(key)
         if previous and (
             session.result(key, now)[0] == "PASS"
-            or (engine and not session.engine_install_outstanding(now))
+            or (
+                (engine or stage == "she-first-deploy")
+                and not session.engine_install_outstanding(now)
+            )
         ):
             return (
                 intro
                 + "<p><b>Review the existing precheck receipt.</b> For a current reconciliation select the same-profile original from Original precheck receipt. Keep its tool, start/end, exit and findings unchanged. Supply the actual time, current method and reason for this review. When a requirement failed or the qualified build changed, stop with the SC and determine the required correction and new original run.</p>"
             )
-        if engine and not session.engine_install_outstanding(now):
+        if (
+            engine or stage == "she-first-deploy"
+        ) and not session.engine_install_outstanding(now):
             return (
                 intro
-                + "<p>Hold the first precheck. Record the Manager’s qualified boot and confirmed unstarted Engine transaction under P01. If the install already happened or its effects are uncertain, reconcile the original evidence with the SC.</p>"
+                + "<p>Hold the first precheck. Record this node’s qualified boot and confirmed unstarted Engine or bootstrap package transaction under P01. If the install already happened or its effects are uncertain, reconcile the original evidence with the SC.</p>"
             )
         return (
             intro
@@ -368,6 +393,7 @@ def preparation(session, key):
         if (
             not engine
             and major == "9"
+            and plan["topology"] == "standalone"
             and next(t for t in plan["targets"] if t["id"] == "engine")["os_major"]
             == "8"
         ):
@@ -456,7 +482,11 @@ def preparation(session, key):
             + commands(
                 "hostname -f\ncat /proc/sys/kernel/random/boot_id\nuname -r\nsudo grubby --default-kernel"
             )
-            + "<p>Verify the expected identity, changed boot ID and qualified kernel, then record these facts in P01 before opening P03 for the precheck. Stop on an incorrect boot.</p>"
+            + (
+                "<p>Verify the new boot ID and qualified running kernel. In P01 record the boot and kernel transaction time, select Confirmed not started after checking the package state, and leave future installation facts empty. Record P03 next, then finish P01 with the later bootstrap tool/appliance transaction.</p>"
+                if stage == "she-first-deploy"
+                else "<p>Verify the expected identity, changed boot ID and qualified kernel, then record these facts in P01 before opening P03 for the precheck. Stop on an incorrect boot.</p>"
+            )
         )
     else:
         changes += "<p>On an RHCK KVM host Oracle's UEK modules/reboot step does not apply. Inspect the current boot and any separately approved site change before recording whether a reboot was required.</p>"
@@ -475,6 +505,19 @@ def preparation(session, key):
             "<p>Before the first Engine installation, check whether the Engine package is already installed and compare the result with the approved transaction history.</p>"
             + commands("rpm -q ovirt-engine")
             + "<p>If installation is confirmed outstanding, record the boot and observed software in P01, select <b>Confirmed not started</b>, leave the future Engine installation time blank, then click <b>Record and evaluate check</b>. P01 stays incomplete. When a new precheck or evidence correction makes the P01 interpretation stale, confirm the unchanged boot and outstanding install in P01 and click Record and evaluate check again. Select P03, collect and record the original vendor precheck, then return to P01. If the install was attempted with uncertain effects, select <b>Failed or uncertain</b> and resolve the actual state with the SC. If installed, select <b>Installed</b> and record its actual transaction and packages.</p>"
+        )
+    elif stage == "she-first-deploy":
+        changes += "<p>Review the original P03 precheck before installing the bootstrap software. Enter its findings first, then return to P01.</p>"
+        if session.engine_install_ready(now):
+            changes += (
+                "<p>On host01 review the proposed setup tool and appliance transaction. Compare the full appliance NEVRA, source and guest contents with the approved manifest before confirming. Decline a different candidate and obtain the exact approved package from the content owner.</p>"
+                + commands(
+                    "sudo dnf install ovirt-hosted-engine-setup ovirt-engine-appliance"
+                )
+            )
+        changes += (
+            commands("rpm -q ovirt-hosted-engine-setup ovirt-engine-appliance")
+            + "<p>Copy the setup tool version-release, exact installed appliance identity and its verified guest contents and sizing. Before installation, compare the RPM query and DNF history, select Confirmed not started only for a verified clean state, leave future tool, appliance and install time empty, and verify the boot ID, time and running/default kernel. For that partial P01 select <b>Review outcome → PASS</b> only for the verified boot and unstarted transaction. Enter your reviewer, method and rationale, then click <b>Record and evaluate check</b>. The P01 result stays <b>BLOCKED</b> until the setup tool and appliance are installed. P03 can now use that boot evidence. If the boot is unverified, choose BLOCKED or NOT TESTED and resolve it before P03. An attempted or ambiguous transaction requires Failed or uncertain and SC review. After installation select Installed, preserve the original boot/precheck and use the actual transaction end for installation time.</p>"
         )
     elif not engine:
         changes += "<p>The later enrollment installs VDSM. Leave enrollment-created packages, accounts and storage connections for their native steps.</p>"
@@ -507,9 +550,13 @@ def preparation(session, key):
             + (
                 "After the Engine installation choose Installed. Use its transaction for installation time. For UEK supply the earlier kernel transaction time. For RHCK supply the observed reboot without inventing a kernel transaction."
                 if engine
-                else "Use the relevant host preparation transaction for installation time."
+                else (
+                    "Use the later bootstrap tool/appliance transaction end for installation time and the earlier UEK transaction for kernel preparation."
+                    if stage == "she-first-deploy"
+                    else "Use the relevant host preparation transaction for installation time."
+                )
             )
-            + " After updating final P01, return to P03, select the original receipt and record its current interpretation. If P01 is then stale, open P01, verify its unchanged facts and click Record and evaluate check again. After P01–P03 pass for the Manager, click <b>Deploy and verify → Continue current preparation</b>. After preparing a host, return to the existing deployment record and click <b>Reconcile preparation</b>. For each postcondition marked stale, recheck the actual Engine, placement and any previously enrolled host; record current findings under the original action ID. Then review the next enrollment.</p>"
+            + " After updating final P01, return to P03, select the original receipt and record its current interpretation. If P01 is then stale, open P01, verify its unchanged facts and click Record and evaluate check again. On host01, complete any first-SHE Engine-storage P04 as well. When the initial preparation passes, click <b>Deploy and verify → Continue current preparation</b>. After preparing a host, return to the existing deployment record and click <b>Reconcile preparation</b>. For each postcondition marked stale, recheck the actual Engine, placement and any previously enrolled host; record current findings under the original action ID. Then review the next enrollment.</p>"
         )
     )
 
@@ -531,7 +578,7 @@ postchecks in order, preserving earlier actions and receipts.</p>
 def deployment_action(session, action, role, gaps):
     plan = session.plan
     if action == "placement-configure":
-        node = "engine"
+        node = "engine" if plan["topology"] == "standalone" else "engine-vm"
     else:
         node = role
     header = (
@@ -546,7 +593,7 @@ def deployment_action(session, action, role, gaps):
         )
     review = (
         "<p>Enter reviewer and rationale, then click <b>Capture pre-action review</b>. Keep the returned review ID. Check the target and review expiry at the actual start. On the authorized admin terminal, collect the timestamp with timezone at both the actual start and end of the action.</p>"
-        + commands("date --iso-8601=seconds")
+        + commands("date -u '+%Y-%m-%dT%H:%M:%S+00:00'")
     )
     if action == "standalone-setup":
         body = (
@@ -556,6 +603,10 @@ def deployment_action(session, action, role, gaps):
                 "<p>For the qualified new standalone PoC, answer the wizard as follows.</p><ol><li>Cinderlib integration → <b>No</b>; configure Engine on this host → <b>Yes</b>; OVN provider → <b>No</b>.</li><li>Manager DNS name → the verified FQDN above. Keycloak single sign-on → <b>Yes</b>. Enter the administrator password only at the native prompt.</li><li>Configure the Data Warehouse on this Manager → <b>Yes</b>. Engine and history database locations → <b>Local</b>. For a new dedicated Manager with site approval for setup-managed PostgreSQL choose <b>Automatic</b>. Stop if an existing database or workload could be affected.</li><li>Use the approved console proxy, web certificate and firewall choices. If the security team manages the rules, coordinate its changes and confirm the listed ports from the administrator and host networks.</li><li>Compare the final summary with the approved plan, then press <b>Enter</b> to apply. Wait for the sign-in details. Record the outcome, dedicated node identity and a private log reference. If setup stops, retain the reported error and actual end time; review the protected log with the SC before retrying.</li></ol>"
             )
         )
+    elif action == "first-she":
+        from she_guide import first_host_action
+
+        body = first_host_action(session)
     elif action == "placement-configure":
         c = session.choices
         body = (
@@ -566,7 +617,7 @@ def deployment_action(session, action, role, gaps):
         host = escape(target_name(plan, role))
         cluster = escape(session.choices["cluster_name"])
         body = (
-            f"<p>In the trusted Manager open <b>Compute → Hosts → New → General</b>. Select the verified cluster <b>{cluster}</b>, enter the planned display name and hostname <b>{host}</b>, check the SSH port, then expand <b>Authentication</b>. For <b>SSH PublicKey</b>, copy the Manager public key displayed there. In a separate authorized root console, verify the target is <b>{host}</b>.</p>"
+            f"<p>In the trusted Manager open <b>Compute → Hosts → New → General</b>. Select data center <b>{escape(session.choices['dc_name'])}</b> and verified cluster <b>{cluster}</b>, enter the planned display name and hostname <b>{host}</b>, check the SSH port, then expand <b>Authentication</b>. For <b>SSH PublicKey</b>, copy the Manager public key displayed there. In a separate authorized root console, verify the target is <b>{host}</b>.</p>"
             + commands("hostname -f")
             + "<p>Compare the public-key fingerprint with the trusted Manager record. Prepare the authorized-keys file and list its fingerprints, preserving existing keys.</p>"
             + commands(
@@ -578,8 +629,16 @@ def deployment_action(session, action, role, gaps):
             + commands("restorecon -v /root/.ssh /root/.ssh/authorized_keys")
             + "<p>List the fingerprints again and verify the Manager fingerprint.</p>"
             + commands("ssh-keygen -lf /root/.ssh/authorized_keys")
-            + "<p>For the approved password route choose Password and enter the credential only in the trusted native portal. Keep keys and credentials out of this notebook. Select <b>OK</b> in New Host. When <b>Power Management Configuration</b> appears, follow the site decision. To defer power management, select <b>OK</b> in that dialog. To enable it, select <b>Configure Power Management</b>, complete the approved fencing settings and select <b>OK</b>. Under <b>Compute → Hosts</b>, select this host and follow installation progress in the details pane while Status reads <b>Installing</b>. When the status becomes <b>Up</b>, independently verify the host identity and status in E03. Record the event reference, assigned host identity, timing and actual outcome. For an error retain the partial result and inspect Events. Do not submit a duplicate enrollment.</p>"
+            + "<p>For the approved password route choose Password and enter the credential only in the trusted native portal. Keep keys and credentials out of this notebook. "
+            + (
+                "Select <b>Hosted Engine → Deploy</b> for host02 and verify the existing Engine domain. "
+                if plan["topology"] == "she"
+                else ""
+            )
+            + "Select <b>OK</b> in New Host. When <b>Power Management Configuration</b> appears, follow the site decision. To defer power management, select <b>OK</b> in that dialog. To enable it, select <b>Configure Power Management</b>, complete the approved fencing settings and select <b>OK</b>. Under <b>Compute → Hosts</b>, select this host and follow installation progress in the details pane while Status reads <b>Installing</b>. When the status becomes <b>Up</b>, independently verify the host identity and status in E03. Record the event reference, assigned host identity, timing and actual outcome. For an error retain the partial result and inspect Events. Do not submit a duplicate enrollment.</p>"
         )
+    if plan["topology"] == "she" and action in ("first-she", "host-enroll"):
+        body += "<p>After recording this outcome, open Checkpoint A and recollect the current dependencies for each affected physical host, the plan and Engine reservation. Preserve original Minimal Install evidence. In B click <b>Refresh current A dependencies</b>. Select <b>Verify attached host storage</b> for each enrolled host with affected Engine P04 rows, then <b>Reconcile preparation</b> in Deploy and verify. VM-data access may still be pending. Recheck any stale E01–E04 rows in order before the next review.</p>"
     return (
         header
         + review
@@ -591,17 +650,23 @@ def deployment_action(session, action, role, gaps):
 def deployment_check(session, key):
     plan = session.plan
     check, role = key.split("|")
-    engine = target_name(plan, "engine")
+    engine_role = "engine" if plan["topology"] == "standalone" else "engine-vm"
+    engine = target_name(plan, engine_role)
     if not engine or (check == "E03" and not target_name(plan, role)):
         return "<p>Apply the confirmed Manager and selected host identities in Plan before collecting this observation.</p>"
     if check == "E01":
+        identity_source = (
+            "VM UUID from Compute → Virtual Machines → HostedEngine or the authorized read-only Manager API"
+            if engine_role == "engine-vm"
+            else "node identity from the independent asset/console record"
+        )
         body = (
-            where(plan, "engine")
+            where(plan, engine_role)
             + commands(
                 "ip -br address\ncat /etc/os-release\nrpm -q --qf '%{VERSION}-%{RELEASE}\\n' ovirt-engine\nsystemctl is-active ovirt-engine.service\nsudo openssl x509 -in /etc/pki/ovirt-engine/ca.pem -noout -fingerprint -sha256"
             )
             + (
-                f"<p>From the administrator browser open <b>https://{escape(engine)}/ovirt-engine</b> → Administration Portal. Verify the certificate chain against the separately trusted CA (if a custom web CA is used, compare that issuing CA instead). Sign in using the approved realm, e.g. admin@ovirt for Keycloak, and confirm the portal opens. In Portal URL enter only the canonical HTTPS Manager address and portal path (for example <code>https://{escape(engine)}/ovirt-engine/</code>). Omit credentials, query strings, fragments and sign-in redirects. Record authentication mode, verified CA identity and trust method separately. Copy the name/address, node identity from the independent asset/console record, package build in the plan's format, VERSION_ID and service state. Inspect service status or Events on failure.</p>"
+                f"<p>From the administrator browser open <b>https://{escape(engine)}/ovirt-engine</b> → Administration Portal. Verify the certificate chain against the separately trusted CA (if a custom web CA is used, compare that issuing CA instead). Sign in using the approved realm, e.g. admin@ovirt for Keycloak, and confirm the portal opens. In Portal URL enter only the canonical HTTPS Manager address and portal path (for example <code>https://{escape(engine)}/ovirt-engine/</code>). Omit credentials, query strings, fragments and sign-in redirects. Record authentication mode, verified CA identity and trust method separately. Copy the name/address, {identity_source}, package build in the plan's format, VERSION_ID and service state. Inspect service status or Events on failure.</p>"
             )
         )
     elif check == "E02":
@@ -621,7 +686,7 @@ def deployment_check(session, key):
         + "<p>Use the matching native action ID, actual observation time, outcome, reviewer, location/method and rationale. Click <b>Record independent observation</b>. Review Engine and placement first, then host01 and host02 separately. If recording new assigned IDs invalidated an earlier check, re-observe it in order. Both host rows must show current Up with distinct identities in the same intended cluster; a missing peer keeps this walkthrough incomplete.</p>"
         + (
             "<p><b>Finish the walkthrough</b> · In Deploy and verify, confirm E01, E02 and both E03 rows are current and passing. Click <b>Save new local record</b> and <b>Export static report</b> using the approved record location. Keep the record ID and report reference. Synthetic evidence stays labeled Practice only.</p>"
-            if key == "E03|host02"
+            if key == "E03|host02" and plan["topology"] == "standalone"
             else ""
         )
     )

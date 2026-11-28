@@ -78,7 +78,7 @@ class StandaloneGuideTests(unittest.TestCase):
 
     def apply_plan(self, a, nfs_identity=None):
         self.assertEqual(a.session.plan["topology"], "")
-        a.topology.value = "standalone"
+        a.topology.value = self.fixture.plan["topology"]
         for target in self.fixture.plan["targets"]:
             for name, field in a.node_fields[target["id"]].items():
                 field.value = target[name]
@@ -90,7 +90,7 @@ class StandaloneGuideTests(unittest.TestCase):
         if nfs_identity:
             a.resource_fields["vm-data"]["identity"].value = nfs_identity
         a.apply_plan.click()
-        a.cycle_name.value = "Standalone practice"
+        a.cycle_name.value = self.fixture.plan["topology"] + " practice"
         a.cycle_start.value = (START - timedelta(minutes=5)).isoformat()
         a.cycle_expiry.value = (START + timedelta(hours=1)).isoformat()
         a.start_cycle.click()
@@ -276,7 +276,10 @@ class StandaloneGuideTests(unittest.TestCase):
         d.evidence_key.value = key
         values = dict(practice_values(d.session, key), **changed)
         for name, value in values.items():
-            d.evidence_entries[name].control.value = value
+            entry = d.evidence_entries[name]
+            entry.control.value = (
+                "\n".join(value) if entry.field.kind == "lines" else value
+            )
         d.observed_time.value, d.evidence_action.value = self.at.isoformat(), action_id
         d.evidence_reviewer.value, d.evidence_rationale.value = REVIEW[2:]
         d.evidence_method.value, d.evidence_outcome.value = "Practice console", "PASS"
@@ -485,7 +488,7 @@ class StandaloneGuideTests(unittest.TestCase):
             )
         self.assertEqual([d.start_time.value, d.end_time.value], ["", ""])
         a.topology.value = "she"
-        self.assertFalse(a.cycle_help.value or a.observation_help.value)
+        self.assertTrue(a.cycle_help.value and a.observation_help.value)
         self.assertFalse(
             any(
                 "sample build sheet" in getattr(w, "value", "")
@@ -534,7 +537,9 @@ class StandaloneGuideTests(unittest.TestCase):
         a.apply_plan.click()
         self.assertTrue(a._dirty)
         self.assertNotIn("dig +short", a.guidance.value)
-        self.assertFalse(guide.readiness(empty_plan("she"), "R09|host01|"))
+        self.assertNotIn(
+            "dig +short", guide.readiness(empty_plan("she"), "R09|host01|")
+        )
         self.assertNotIn(
             "<pre", guide.readiness(empty_plan("standalone"), "R09|host01|")
         )

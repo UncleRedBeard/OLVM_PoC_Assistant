@@ -80,7 +80,7 @@ TIME_GUIDES = {
     "kernel_prepared_at": (
         "Read the earlier kernel transaction time",
         TRANSACTION,
-        "On the OL8 Manager find the successful UEK preparation transaction before the required boot. Verify the kernel packages in Packages Altered. The later Engine install has its own transaction and time. Leave blank for the RHCK route or unknown history.",
+        "On the dedicated OL8 Manager or first SHE host find the successful UEK preparation transaction before the required boot. Verify the kernel packages in Packages Altered. The later Engine or bootstrap tool/appliance install has its own transaction and time. Leave blank for the RHCK route or unknown history.",
     ),
 }
 

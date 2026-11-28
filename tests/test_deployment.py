@@ -22,8 +22,7 @@ class DeploymentTests(unittest.TestCase):
         from deployment_model import DeploymentSession
 
         s = DeploymentSession.from_b(synthetic_preparation(topology, NOW), now=NOW)
-        if topology == "standalone":
-            s.configure_choices(practice_choices(), "synthetic", NOW)
+        s.configure_choices(practice_choices(), "synthetic", NOW)
         return s
 
     def test_deployment_cycle_expiry_blocks_review(self):

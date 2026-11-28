@@ -17,6 +17,7 @@ from readiness_model import (
     synthetic_session,
 )
 from preparation_catalog import (
+    APPLIANCE,
     RULESET,
     REVISION,
     SOURCE,
@@ -84,6 +85,15 @@ def storage_client(plan, key):
         "P04",
         "vm-data",
     ) and standalone_nfs(plan):
+        return next(t["fqdn"] for t in plan["targets"] if t["id"] == host)
+    if (
+        plan["topology"] == "she"
+        and check == "P04"
+        and resource == "engine-storage"
+        and any(
+            r["id"] == resource and r["protocol"] == "NFS" for r in plan["resources"]
+        )
+    ):
         return next(t["fqdn"] for t in plan["targets"] if t["id"] == host)
     return None
 
@@ -157,7 +167,7 @@ def package_evr(package: dict) -> str:
 
 
 def validate_fields(fields: tuple, values: object) -> None:
-    # Older OL8 standalone P01 records used a single installation timestamp.
+    # Earlier standalone and SHE P01 observations used a single transaction time.
     names = {f.name for f in fields}
     if isinstance(values, dict):
         names -= {"kernel_prepared_at", "engine_install_state"} - values.keys()
@@ -603,6 +613,11 @@ class PreparationSession:
         )
         fields = self.required()[key]
         validate_fields(fields, values)
+        if self.stage == "she-first-deploy" and "|P01|" in key:
+            require(
+                "kernel_prepared_at" in values,
+                "Record the separate kernel transaction for the current bootstrap observation.",
+            )
         if any(f.kind == "install_state" for f in fields):
             require(
                 "engine_install_state" in values and "kernel_prepared_at" in values,
@@ -658,7 +673,9 @@ class PreparationSession:
         client = storage_client(self.plan, key)
         if client is not None:
             self.observations[key]["client_fqdn"] = client
-            self.observations[key]["r16_budget"] = self.nfs_budget(now)
+            self.observations[key]["r16_budget"] = (
+                self.nfs_budget(now) if key.split("|")[3] == "vm-data" else None
+            )
 
     def _fresh(self, observation: dict, now: datetime):
         if self.pending:
@@ -880,8 +897,17 @@ class PreparationSession:
         v = o["values"]
         p = self.profiles[target]
         node = next(t for t in self.plan["targets"] if t["id"] == target)
+        she_bootstrap = stage == "she-first-deploy" and "engine_install_state" in v
+        bootstrap_packages = (
+            {"ovirt-engine-appliance", "ovirt-hosted-engine-setup"}
+            if she_bootstrap
+            else {"ovirt-engine"}
+        )
+        later_fields = {"packages", "installed_at"}
+        if she_bootstrap:
+            later_fields.update(f.name for f in APPLIANCE)
         for f in all_specs(self.plan)[o["key"]]:
-            if before_install and f.name in ("packages", "installed_at"):
+            if before_install and f.name in later_fields:
                 continue
             if f.required and v.get(f.name) in (None, "", []):
                 return "BLOCKED", f"Missing {f.label}."
@@ -914,8 +940,10 @@ class PreparationSession:
             v["installed_at"] and stamp(v["installed_at"]) > stamp(o["observed_at"])
         ):
             return "BLOCKED", "Installation/boot cannot follow their observation."
-        if stage == "engine-deploy" and major == 8 and not legacy:
-            if not any(pkg["name"] == "ovirt-engine" for pkg in p["packages"]):
+        if (stage == "engine-deploy" and major == 8 and not legacy) or she_bootstrap:
+            if not she_bootstrap and not any(
+                pkg["name"] == "ovirt-engine" for pkg in p["packages"]
+            ):
                 return (
                     "BLOCKED",
                     "Qualify the exact ovirt-engine package and origin in the Manager manifest.",
@@ -929,13 +957,16 @@ class PreparationSession:
                 )
             if before_install and (
                 v["installed_at"]
-                or any(pkg["name"] == "ovirt-engine" for pkg in v["packages"])
+                or any(pkg["name"] in bootstrap_packages for pkg in v["packages"])
+                or (she_bootstrap and (v["tool_version"] or v["appliance"]))
             ):
                 return (
                     "FAIL",
                     "Evidence of an Engine installation conflicts with the declared unstarted state.",
                 )
-            if not v["reboot_required"] or not v["reboot_completed"]:
+            if (not she_bootstrap or node["kernel"].startswith("UEK")) and (
+                not v["reboot_required"] or not v["reboot_completed"]
+            ):
                 return "BLOCKED", "Verify the prescribed Manager reboot."
             kernel_time = v.get("kernel_prepared_at")
             if not kernel_time and node["kernel"].startswith("UEK"):
@@ -977,7 +1008,7 @@ class PreparationSession:
                 "FAIL",
                 "Effective repository/module state differs from the qualified manifest.",
             )
-        if stage == "she-first-deploy":
+        if stage == "she-first-deploy" and not before_install:
             for field in (
                 "appliance",
                 "guest_os",
@@ -1028,7 +1059,8 @@ class PreparationSession:
         if len(ids) != 1 or not all(ids):
             return False
         if any(
-            row["values"]["running_kernel"] != self.profiles["engine"]["kernel"]
+            row["values"]["running_kernel"]
+            != self.profiles[software["key"].split("|")[2]]["kernel"]
             for row in active
         ):
             return False
@@ -1076,7 +1108,7 @@ class PreparationSession:
         return False
 
     def engine_install_outstanding(self, now):
-        key = "engine-deploy|P01|engine||software"
+        key = f"{self.stage}|P01|{self.target}||software"
         software = self.observations.get(key)
         if (
             len(self.origins()) != 1
@@ -1094,7 +1126,13 @@ class PreparationSession:
                 in ("installed", "failed or uncertain")
                 or row["values"]["installed_at"]
                 or any(
-                    pkg["name"] == "ovirt-engine" for pkg in row["values"]["packages"]
+                    pkg["name"]
+                    in (
+                        {"ovirt-hosted-engine-setup", "ovirt-engine-appliance"}
+                        if self.stage == "she-first-deploy"
+                        else {"ovirt-engine"}
+                    )
+                    for pkg in row["values"]["packages"]
                 )
             )
             for row in self.history
@@ -1103,7 +1141,7 @@ class PreparationSession:
         return all(self.issue_state(i, now) == "Resolved" for i in self.issues)
 
     def engine_install_ready(self, now):
-        precheck = "engine-deploy|P03|engine||precheck"
+        precheck = f"{self.stage}|P03|{self.target}||precheck"
         return (
             self.engine_install_outstanding(now)
             and self.result(precheck, now)[0] == "PASS"
@@ -1189,7 +1227,10 @@ class PreparationSession:
                 return "FAIL", "Prepared VDSM/KVM identity mapping must be 36:36."
             if stage == "she-first-deploy" and (
                 v["firewall"] != "enabled"
-                or actual.get("firewalld", {}).get("observed") != "active"
+                or not any(
+                    actual.get(unit, {}).get("observed") == "active"
+                    for unit in ("firewalld", "firewalld.service")
+                )
             ):
                 return (
                     "FAIL",
@@ -1325,7 +1366,12 @@ class PreparationSession:
             if first and stamp(receipt["values"]["run_end"]) > stamp(first["start"]):
                 return "BLOCKED", "Precheck receipt must precede its native handoff."
             software = self.observations.get(f"{stage}|P01|{target}||software")
-            if stage == "engine-deploy" and node["os_major"] == "8" and not legacy:
+            if (
+                stage == "engine-deploy" and node["os_major"] == "8" and not legacy
+            ) or (
+                stage == "she-first-deploy"
+                and (not software or "engine_install_state" in software["values"])
+            ):
                 if (
                     not software
                     or software["origin"] != receipt["origin"]
@@ -1334,7 +1380,7 @@ class PreparationSession:
                 ):
                     return (
                         "BLOCKED",
-                        "Record a reviewed, qualified OL8 Manager boot before the original precheck.",
+                        "Record a reviewed, qualified boot before the original precheck.",
                     )
                 installed = software["values"]["installed_at"]
                 if installed and stamp(v["run_end"]) > stamp(installed):
@@ -1372,7 +1418,7 @@ class PreparationSession:
                     ):
                         return (
                             "BLOCKED",
-                            "Verify the prepared boot before the original OL8 Engine precheck.",
+                            "Verify the prepared boot before the original Engine precheck.",
                         )
                 if (
                     stage in ("engine-deploy", "she-first-deploy")
@@ -1777,6 +1823,8 @@ def synthetic_preparation(
     for t in a.plan["targets"]:
         t.update(os_major="8", kernel="UEK R7")
     a.plan["profile"].update(guest_os="8")
+    if topology == "she":
+        a.plan["profile"]["appliance_build"] = "synthetic-OL8-appliance"
     require(protocol in ("NFS", "iSCSI", "FC"), "Unknown practice protocol.")
     for r in a.plan["resources"]:
         r["protocol"] = protocol
@@ -1875,8 +1923,9 @@ def fill_synthetic_stage(s: PreparationSession, now: datetime):
                 boot_at=(now - timedelta(seconds=10)).isoformat(),
             )
             if "engine_install_state" in values:
+                values["engine_install_state"] = "installed"
+            if "kernel_prepared_at" in values:
                 values.update(
-                    engine_install_state="installed",
                     kernel_prepared_at=(now - timedelta(minutes=3)).isoformat(),
                     boot_at=(now - timedelta(minutes=2)).isoformat(),
                 )
@@ -1953,12 +2002,16 @@ def fill_synthetic_stage(s: PreparationSession, now: datetime):
         if check == "P04":
             r = next(r for r in s.plan["resources"] if r["id"] == rid)
             values.update(identity=r["identity"], protocol=r["protocol"])
-            if rid == "vm-data" and standalone_nfs(s.plan):
+            if storage_client(s.plan, key) is not None or (
+                rid == "vm-data" and standalone_nfs(s.plan)
+            ):
                 values["host_identity"] = next(
                     t["fqdn"] for t in s.plan["targets"] if t["id"] == target
                 )
                 if ":/" in r["identity"]:
                     values["server_export"] = r["identity"]
+                if rid == "engine-storage" and sub == "access":
+                    values["domain"] = "sample-engine-domain"
         # Repeated fixture recollection uses unchanged facts where possible.
         previous = s.observations.get(key)
         if previous and previous["values"] != values:
