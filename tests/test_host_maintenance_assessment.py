@@ -73,8 +73,7 @@ class AdapterTests(unittest.TestCase):
             host = seed.plan["context"]["host_ids"][0]
             peer = seed.plan["context"]["host_ids"][1]
             upstream.base.observations["E03|host01"]["values"]["status"] = "Maintenance"
-            upstream.observations["SN04"]["observed_at"] = at.isoformat()
-            placement = upstream.observations["SN04"]["values"]
+            placement = deepcopy(upstream.observations["SN04"]["values"])
             placement.update(
                 host01_state="Maintenance",
                 cause="maintenance",
@@ -88,6 +87,23 @@ class AdapterTests(unittest.TestCase):
                 upstream.base.observations["E05|host01"]["values"][
                     "local_maintenance"
                 ] = True
+                for role in ("host01", "host02"):
+                    placement[role + "_owner"] = "host02"
+                    placement[role + "_local_maintenance"] = role == "host01"
+                    placement[role + "_ha_time"] = at.isoformat()
+                    upstream.base.observations["E05|" + role]["values"][
+                        "owner"
+                    ] = "host02"
+            upstream.submit(
+                "SN04",
+                placement,
+                at.isoformat(),
+                "synthetic",
+                "Reviewer",
+                "Observe the actual selected host in Maintenance.",
+                "Portal and separate host readbacks",
+                at,
+            )
             session = SimpleNamespace(
                 upstream=upstream, plan={"selected_host_id": host, "peer_host_id": peer}
             )
@@ -223,6 +239,9 @@ class AdapterTests(unittest.TestCase):
 
         seed, at = deepcopy(self.seeds[topology])
         s = Assessment()
+        s.she_guide = s.strict_clear = (
+            False  # This fixture exercises the generic automatic route.
+        )
         s.seed, s.template, s.upstream = seed, seed.seed, seed.upstream
         host, peer = seed.plan["context"]["host_ids"]
         binding = deepcopy(seed.seed.binding)

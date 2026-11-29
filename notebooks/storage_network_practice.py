@@ -158,7 +158,7 @@ def start_practice(topology="standalone", now=None, protocol="NFS"):
     return s, at
 
 
-def values(s, key, at):
+def values(s, key, at, manager_owner="host01"):
     if key in P04_KEYS:
         _, host, part = key.split("|")
         b = deepcopy(s.base.b)
@@ -179,7 +179,7 @@ def values(s, key, at):
                     host + "_" + k: value
                     for k, value in dict(
                         client_fqdn=s.plan["hosts"][host]["fqdn"],
-                        owner="host01",
+                        owner=manager_owner,
                         vm_id=s.plan["engine_id"],
                         engine_domain_id=s.base.choices["domain_id"],
                         healthy_current=True,
@@ -197,7 +197,7 @@ def values(s, key, at):
     return v
 
 
-def observe(s, key, at):
+def observe(s, key, at, manager_owner="host01"):
     action_id = next(
         (
             a["id"]
@@ -208,7 +208,7 @@ def observe(s, key, at):
     )
     return s.submit(
         key,
-        values(s, key, at),
+        values(s, key, at, manager_owner),
         at.isoformat(),
         "synthetic",
         "Synthetic reviewer",
@@ -219,7 +219,9 @@ def observe(s, key, at):
     )
 
 
-def complete_storage_practice(topology="standalone", now=None, protocol="NFS"):
+def complete_storage_practice(
+    topology="standalone", now=None, protocol="NFS", *, manager_owner="host01"
+):
     s, at = start_practice(topology, now, protocol)
     plan = deepcopy(s.plan)
     plan["storage"]["mode"] = "existing"
@@ -234,7 +236,7 @@ def complete_storage_practice(topology="standalone", now=None, protocol="NFS"):
     )
     for key in CHECKS:
         if key != "SN01":
-            observe(s, key, at)
+            observe(s, key, at, manager_owner)
     return s, at
 
 

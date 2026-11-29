@@ -12,6 +12,7 @@ from template_vm_catalog import REF, validate
 from host_maintenance_catalog import (
     RULESET,
     STANDALONE_RULESET,
+    SHE_RULESET,
     SOURCES,
     validate_event,
 )
@@ -39,11 +40,29 @@ class HostMaintenanceSession(Operations, Assessment):
         s.template = s.seed.seed
         s.upstream = deepcopy(seed.upstream)
         standalone = not s.template.plan["context"]["she_engine_vm_id"]
+        inherited_ha = seed.current("LM01")
+        host01 = s.template.plan["context"]["host_ids"][0]
+        she_peer = bool(
+            seed.she_walkthrough
+            and seed.placement == host01
+            and inherited_ha
+            and inherited_ha["values"]
+            and all(
+                inherited_ha["values"].get(role, {}).get("owner") == "host01"
+                for role in ("host01", "host02")
+            )
+        )
         if ruleset is None:
-            ruleset = STANDALONE_RULESET if standalone else RULESET
+            ruleset = (
+                SHE_RULESET
+                if she_peer
+                else STANDALONE_RULESET if standalone else RULESET
+            )
         require(
-            standalone or ruleset == RULESET,
-            "Standalone maintenance rules require a standalone Manager.",
+            ruleset == RULESET
+            or (standalone and ruleset == STANDALONE_RULESET)
+            or (she_peer and ruleset == SHE_RULESET),
+            "Maintenance ruleset differs from the qualified topology and placement.",
         )
         s._data = dict(
             schema=8,
@@ -166,13 +185,27 @@ class HostMaintenanceSession(Operations, Assessment):
         return list(cache[key])
 
     @property
-    def strict_clear(self):
-        return (
+    def she_guide(self):
+        return self._data["host_maintenance"]["ruleset"] == SHE_RULESET
+
+    @property
+    def guided_peer(self):
+        first, second = self.template.plan["context"]["host_ids"]
+        if self.she_guide:
+            return first
+        if (
             self._data["host_maintenance"]["ruleset"] == STANDALONE_RULESET
-            and self.plan is not None
+            and self.seed.placement == second
+        ):
+            return second
+        return None
+
+    @property
+    def strict_clear(self):
+        return bool(
+            self.plan
             and self.plan["route"] == "already-clear"
-            and self.plan["selected_host_id"] == self.plan["context"]["host_ids"][0]
-            and self.seed.placement == self.plan["context"]["host_ids"][1]
+            and self.plan["peer_host_id"] == self.guided_peer
         )
 
     def binding(self):
@@ -320,7 +353,7 @@ class HostMaintenanceSession(Operations, Assessment):
         self.seed.projection_bounds()
 
     def _apply(self, event):
-        validate_event(event)
+        validate_event(event, self.she_guide and self.strict_clear)
         at = stamp(event["at"])
         require(
             event["seq"] == len(self.events) + 1
@@ -406,6 +439,11 @@ class HostMaintenanceSession(Operations, Assessment):
         require((e["engine"] is not None) == she, "Engine fields must match topology.")
         if she:
             engine = e["engine"]
+            if self.she_guide and e["route"] == "already-clear":
+                require(
+                    engine["host_id"] == self.guided_peer,
+                    "Reconcile the Manager owner with the two saved HA views on host01 before continuing this route.",
+                )
             require(
                 engine["vm_id"] == e["context"]["she_engine_vm_id"]
                 and engine["domain_id"] == e["context"]["she_domain_id"]

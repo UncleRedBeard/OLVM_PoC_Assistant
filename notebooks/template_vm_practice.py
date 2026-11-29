@@ -114,8 +114,10 @@ def practice_plan(s):
     )
 
 
-def start_practice(topology="standalone", now=None):
-    storage, at = complete_storage_practice(topology, now or utcnow())
+def start_practice(topology="standalone", now=None, *, manager_owner="host01"):
+    storage, at = complete_storage_practice(
+        topology, now or utcnow(), manager_owner=manager_owner
+    )
     s = TemplateVMSession.from_storage(storage, at)
     s.configure(practice_plan(s), "synthetic", at)
     s.begin_cycle(
@@ -512,8 +514,8 @@ def perform(
     return s.record_action(payload, "synthetic", at)
 
 
-def complete_practice(topology="standalone", now=None):
-    s, at = start_practice(topology, now)
+def complete_practice(topology="standalone", now=None, *, manager_owner="host01"):
+    s, at = start_practice(topology, now, manager_owner=manager_owner)
     for c in ("TV01", "TV02"):
         observe(s, c, at)
     perform(s, "import-template", at)

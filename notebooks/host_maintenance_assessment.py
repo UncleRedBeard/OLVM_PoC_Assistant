@@ -6,7 +6,8 @@ import json
 
 from template_vm_assessment import block_device_path
 from preparation_model import require
-from readiness_model import stamp, utcnow
+from readiness_model import canonical_fqdn, stamp, utcnow
+from live_migration_operations import conflicting_host_reading
 from host_maintenance_adapters import (
     ancestry_gaps,
     coverage_metrics,
@@ -732,6 +733,10 @@ class Assessment:
                         == host["host_id"]
                         == self.positions.get(workload["vm_id"])
                         and workload["state"] == "Up"
+                        and (
+                            not (self.she_guide and self.strict_clear)
+                            or host["host_id"] == plan["peer_host_id"]
+                        )
                     )
         elif check == "HM03":
             expected_refs = self.host_refs()
@@ -800,6 +805,41 @@ class Assessment:
                         )
                         for h in values["ha"]
                     )
+                if self.she_guide and self.strict_clear:
+                    for role, host in zip(
+                        ("host01", "host02"), plan["context"]["host_ids"]
+                    ):
+                        report = values[role]
+                        local = (
+                            phase == "maintenance" and host == plan["selected_host_id"]
+                        )
+                        ok &= (
+                            canonical_fqdn(report["client_fqdn"])
+                            == canonical_fqdn(self.upstream.plan["hosts"][role]["fqdn"])
+                            and report["owner"] == "host01"
+                            and report["manager_vm_id"] == engine["vm_id"]
+                            and report["engine_domain_id"] == engine["domain_id"]
+                            and observed is not None
+                            and observed["host_id"] == plan["peer_host_id"]
+                            and report["portal_state"]
+                            == ("Maintenance" if local else "Up")
+                            and report["healthy_current"]
+                            and report["local_maintenance"] == local
+                            and not report["global_maintenance"]
+                            and stamp(self.cycle["started_at"])
+                            <= stamp(report["collected_at"])
+                            <= stamp(row["observed_at"])
+                        )
+                    if any(
+                        other["id"] != row["id"]
+                        and other["check"] == check
+                        and conflicting_host_reading(other, row, stamp(other["at"]))
+                        for other in self.observations.values()
+                    ):
+                        return (
+                            False,
+                            "A newer or simultaneous HA reading conflicts. Recollect both named hosts.",
+                        )
         elif check == "HM07":
             ok = values["state"] == "Maintenance" and matches(values["spm"])
         elif check == "HM08":

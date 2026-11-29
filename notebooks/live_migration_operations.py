@@ -98,7 +98,7 @@ def host_observation_values(row):
     values = row["values"]
     if not values:
         return values
-    if row["check"] == "LM01":
+    if row["check"] in ("LM01", "HM04"):
         return {
             **values,
             **{
@@ -129,7 +129,7 @@ def timed_host_facts(row):
     """Split a combined SHE observation by reporter or path and its own collection time."""
     v = host_observation_values(row) or {}
     check = row["check"]
-    if check == "LM01":
+    if check in ("LM01", "HM04"):
         return {
             role: (
                 stamp(v[role]["collected_at"]),
@@ -165,10 +165,9 @@ def timed_host_facts(row):
 
 
 def conflicting_host_reading(later, original, start):
-    if (
-        later["plan_ref"] != original["plan_ref"]
-        or later["binding"] != original["binding"]
-    ):
+    if later["plan_ref"] != original["plan_ref"] or later.get(
+        "binding"
+    ) != original.get("binding"):
         return False
     frozen = timed_host_facts(original)
     for key, (observed, facts) in timed_host_facts(later).items():

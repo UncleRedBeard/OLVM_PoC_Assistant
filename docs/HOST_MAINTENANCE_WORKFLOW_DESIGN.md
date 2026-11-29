@@ -392,6 +392,8 @@ Count all inherited receipts/reports/snapshots, never deduplicate serialized cop
 Each old embedded cap independently applies. A valid7 can lack space for8: preserve
 read-only preview and explain capacity, never discard history or silently lift caps.
 
+For the SHE host02 already-clear walkthrough, ruleset `host-maintenance-she-2` validates up to 1,000 observations in the immutable schema 7 seed using schema 7 accounting. All later observation occurrences, including both HM04 reporter rows and any new snapshots, share a separate bounded allowance of 1,000. The full record retains the 4 MiB byte limit and shared limits for events, actions, snapshots, issues and transitions. Existing rulesets retain their original counting and replay contracts.
+
 Schemas1–7 open as immutable preview. Explicit Continue qualified7 creates a new
 empty8; no invented plan/receipt/pass. Reopen appends reopen when capacity permits,
 otherwise preview only. Drafts independent for plan/cycle/observation/review/action/

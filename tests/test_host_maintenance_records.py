@@ -427,6 +427,30 @@ class ReplayTests(unittest.TestCase):
             validate_seed(data, self.at), self.at
         )
         self.assertFalse(session.summary(self.at)["practice_only"])
+        if self.topology == "she":
+            from host_maintenance_ui import HostMaintenanceWorkbook
+
+            # A real-clock Open record is separate from the prior practice
+            # timeline. It must preserve the new record's administrator origin.
+            with tempfile.TemporaryDirectory() as root:
+                directory = Path(root).resolve()
+                path = directory / "admin.json"
+                path.write_text(json.dumps(session.to_dict()))
+                ui = HostMaintenanceWorkbook(directory, None, lambda: self.at)
+                ui.install(
+                    HostMaintenanceSession.from_migration(self.seed, self.at),
+                    practice_at=self.at,
+                )
+                ui.import_path.value = str(path)
+                ui.load_current()
+                self.assertIsNone(ui.practice_at)
+                self.assertEqual(ui.session.owner, session.owner)
+                reopened = next(reversed(ui.session.events.values()))
+                self.assertEqual(
+                    (reopened["kind"], reopened["origin"]), ("reopen", "administrator")
+                )
+                self.assertFalse(ui.session.summary(self.at)["practice_only"])
+
         session.append(
             "issue",
             dict(

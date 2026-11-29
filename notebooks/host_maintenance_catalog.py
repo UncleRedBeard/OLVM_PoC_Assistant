@@ -22,6 +22,7 @@ from template_vm_catalog import (
     validate,
 )
 from live_migration_catalog import SAMPLE, PROTOCOL, SOURCES as LM_SOURCES
+from template_vm_catalog import observation_schema as template_schema
 
 # Maintenance certifies the direct LM12 inputs. Its embedded migration record
 # retains the larger, transitive Task 20 certificate under its own contract.
@@ -31,6 +32,7 @@ CERTIFICATE = dict(
 
 RULESET = "host-maintenance-1"
 STANDALONE_RULESET = "host-maintenance-standalone-2"
+SHE_RULESET = "host-maintenance-she-2"
 SOURCES = [*LM_SOURCES, "S55", "S56", "S57", "S58", "S59"]
 ORIGINS = ("administrator", "synthetic")
 CHECKS = tuple(f"HM{i:02}" for i in range(1, 15))
@@ -419,7 +421,14 @@ def _actual_times(value, supplied):
             _actual_times(item, supplied)
 
 
-def validate_event(event):
+def observation_schema(check, she_clear=False):
+    if she_clear and check == "HM04":
+        views = template_schema("TV10", she=True)
+        return dict(VALUES[check], host01=views["host01"], host02=views["host02"])
+    return VALUES[check]
+
+
+def validate_event(event, she_clear=False):
     validate(
         event,
         dict(
@@ -440,7 +449,16 @@ def validate_event(event):
             "Unavailable observations alone have null values.",
         )
         if payload["values"] is not None:
-            validate(payload["values"], VALUES[payload["check"]])
+            validate(payload["values"], observation_schema(payload["check"], she_clear))
+            if she_clear and payload["check"] == "HM04":
+                require(
+                    all(
+                        stamp(payload["values"][role]["collected_at"])
+                        <= stamp(event["at"])
+                        for role in ("host01", "host02")
+                    ),
+                    "HA collection exceeds supply time.",
+                )
             if payload["check"] in ("HM06", "HM14"):
                 rows = payload["values"][
                     "monitors" if payload["check"] == "HM06" else "coverage"

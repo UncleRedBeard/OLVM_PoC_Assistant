@@ -55,7 +55,7 @@ def sample(start, index, interval, result="success"):
 
 def scenario(s, at, gap=False):
     """Build the evidence a human supplies. Each event is later entered through its real form."""
-    plan = practice.practice_plan(s, "already-clear")
+    plan = practice.practice_plan(s, "already-clear", engine_selected=not s.she_guide)
     for row in plan["protocols"]:
         row["protocol"].update(
             interval_ms=2000, max_samples=120, max_duration_ms=240000, uncertainty_ms=10
@@ -71,6 +71,12 @@ def scenario(s, at, gap=False):
     assert s.result("HM02", now=at)["status"] != "PASS"
     at += timedelta(seconds=1)
     for check in ("HM02", "HM03", "HM04", "HM09", "HM10", "HM12"):
+        if check == "HM04" and s.she_guide:
+            bad_ha = practice.values(s, check, at)
+            bad_ha["host02"]["client_fqdn"] = bad_ha["host01"]["client_fqdn"]
+            practice.observe(s, check, at, bad_ha)
+            assert s.result(check, now=at)["status"] != "PASS"
+            at += timedelta(seconds=1)
         practice.observe(s, check, at)
     at += timedelta(seconds=1)
     practice.perform(s, "file-probe", at, artifact="baseline.txt")
@@ -164,10 +170,12 @@ def scenario(s, at, gap=False):
 
 
 class Walkthrough:
-    def __init__(self, ui, at):
+    def __init__(self, ui, at, saved_timeline=False):
         self.ui = ui
         self.at = at
-        self.ui.clock = lambda: self.at
+        self.saved_timeline = saved_timeline
+        if not saved_timeline:
+            self.ui.clock = lambda: self.at
         self.trace = []
 
     def click(self, label):
@@ -181,6 +189,10 @@ class Walkthrough:
         self.click("Open record")
         assert ui.preview and not ui.session, ui.message.value
         self.click("Continue qualified schema7 preview")
+        if self.saved_timeline:
+            assert ui.session is None and "LM01" in ui.message.value, ui.message.value
+            self.click("Practice on saved timeline")
+            assert ui.origin.disabled and ui.evidence_time() == self.at
         assert ui.session, ui.message.value
         assert ui.forms["plan"].value()["route"] == "already-clear"
 
@@ -188,6 +200,10 @@ class Walkthrough:
         ui = self.ui
         for row in shadow.events.values():
             self.at = stamp(row["at"])
+            if self.saved_timeline and self.at != ui.evidence_time():
+                ui.practice_time.value = row["at"]
+                self.click("Apply practice time")
+                assert ui.evidence_time() == self.at, ui.message.value
             kind = row["kind"]
             group = kind
             label = "Record " + kind

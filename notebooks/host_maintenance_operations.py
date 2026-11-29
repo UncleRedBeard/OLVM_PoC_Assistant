@@ -5,7 +5,12 @@ from datetime import timedelta
 
 from preparation_model import require
 from readiness_model import stamp
-from live_migration_operations import report_conflict, terminal
+from live_migration_operations import (
+    conflicting_host_reading,
+    host_observation_values,
+    report_conflict,
+    terminal,
+)
 from host_maintenance_catalog import SCOPE, validate
 from host_maintenance_adapters import sampled_response_received
 
@@ -773,7 +778,7 @@ class Operations:
                 and stamp(event["at"]) <= start
             ):
                 return False
-            if event["kind"] == "observe" and stamp(event["observed_at"]) <= start:
+            if event["kind"] == "observe":
                 dependencies = [
                     self.resolve_ref(ref)
                     for ref in r["prerequisite_refs"]
@@ -782,8 +787,19 @@ class Operations:
                 originals = [
                     row for row in dependencies if row.get("check") == event["check"]
                 ]
-                if any(
-                    row["values"] != event["values"]
+                timed_ha = (
+                    self.she_guide and self.strict_clear and event["check"] == "HM04"
+                )
+                if timed_ha and any(
+                    conflicting_host_reading(event, row, start) for row in originals
+                ):
+                    return False
+                if stamp(event["observed_at"]) <= start and any(
+                    (
+                        host_observation_values(row) != host_observation_values(event)
+                        if timed_ha
+                        else row["values"] != event["values"]
+                    )
                     or row["outcome"] != event["outcome"]
                     for row in originals
                 ):
@@ -1067,6 +1083,17 @@ class Operations:
         """Require the five exact frozen safety rows, never later replacements."""
         checks = {"HM01", "HM02", "HM03", "HM04", "HM07"}
         rows = [self.resolve_ref(ref, ("observe",)) for ref in refs]
+        if self.she_guide and self.strict_clear:
+            ha = next((row for row in rows if row["check"] == "HM04"), None)
+            readings = ha and ha["values"]
+            if not readings or any(
+                role not in readings
+                or not boundary
+                < stamp(readings[role]["collected_at"])
+                <= stamp(ha["at"])
+                for role in ("host01", "host02")
+            ):
+                return False
         return bool(
             len(rows) == len(checks)
             and {row["check"] for row in rows} == checks

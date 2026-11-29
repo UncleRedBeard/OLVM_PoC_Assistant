@@ -8,8 +8,8 @@ from deployment_records import report_json
 from pathlib import Path
 import ipywidgets as w
 from preparation_model import require, identifier
-from readiness_model import utcnow
-from storage_network_model import digest
+from readiness_model import stamp, utcnow
+from storage_network_model import all_origins, digest
 from poc_workbook import architecture
 from template_vm_ui import full_layout
 from template_vm_catalog import nullable
@@ -57,6 +57,13 @@ EVENT_KINDS = (
 )
 
 
+def wholly_synthetic(data):
+    # Schemas 1–6 and 7–8 use different labels for administrator evidence.
+    return all_origins(
+        data, ("administrator", "administrator-supplied", "synthetic")
+    ) == {"synthetic"}
+
+
 class HostMaintenanceWorkbook(LiveMigrationWorkbook):
     """Compose the prior workbook while preserving independent transaction drafts."""
 
@@ -64,6 +71,18 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
         self.directory = Path(directory)
         self.lm = migration
         self.clock = clock
+        self.practice_at = None
+        self.practice_time = w.Text(description="Practice time", layout=full_layout())
+        self.practice_panel = w.VBox(
+            [
+                w.HTML(
+                    "<b>Practice only · simulated timeline</b><p>Use this time for the next synthetic observation, review or action. Enter an ISO 8601 timestamp with its offset, then click Apply practice time. Practice time can advance up to the current time. Open record uses the current clock.</p>"
+                ),
+                self.practice_time,
+                self.button("Apply practice time", self.apply_practice_time),
+            ]
+        )
+        self.practice_panel.layout.display = "none"
         self.session = self.preview = self.linked_digest = None
         self.retained = []
         self.dirty = set()
@@ -191,6 +210,7 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
                     ]
                 ),
                 self.origin,
+                self.practice_panel,
                 self.message,
                 self.status,
                 self.diagram,
@@ -210,6 +230,10 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
                             "Continue qualified schema7 preview", self.continue_history
                         ),
                     ]
+                ),
+                self.button(
+                    "Practice on saved timeline",
+                    lambda: self.continue_history(practice=True),
                 ),
                 w.HBox(
                     [
@@ -233,18 +257,8 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
 
     @property
     def clear_route(self):
-        if not self.standalone:
-            return False
-        host01, host02 = self.session.seed.plan["context"]["host_ids"]
-        plan = self.session.plan
-        return self.session.seed.placement == host02 and (
-            not plan
-            or (
-                plan["route"] == "already-clear"
-                and plan["selected_host_id"] == host01
-                and plan["peer_host_id"] == host02
-            )
-        )
+        s = self.session
+        return bool(s and s.guided_peer and (not s.plan or s.strict_clear))
 
     def linked_pending(self):
         return bool(
@@ -274,7 +288,27 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
                 "Linked immutable migration record changed. Review its lineage before maintenance.",
             )
 
-    def install(self, session, linked=False):
+    def evidence_time(self):
+        return self.practice_at if self.practice_at is not None else self.clock()
+
+    def apply_practice_time(self):
+        require(
+            self.practice_at is not None,
+            "Open a wholly synthetic migration in practice mode first.",
+        )
+        proposed = stamp(self.practice_time.value)
+        require(proposed >= self.practice_at, "Practice time can only move forward.")
+        require(proposed <= self.clock(), "Practice time cannot be in the future.")
+        self.practice_at = proposed
+        self.clear_steps()
+        self.refresh()
+        self.message.value = (
+            "<p>Practice only. Active evidence time "
+            + escape(proposed.isoformat())
+            + "</p>"
+        )
+
+    def install(self, session, linked=False, practice_at=None):
         known = self.retained + ([self.session.to_dict()] if self.session else [])
         session.retain_attempt_history(known)
         require(
@@ -288,6 +322,17 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
         self.dirty.clear()
         session.pending = False
         self.linked_digest = digest(self.lm.session.to_dict()) if linked else None
+        self.practice_at = practice_at
+        self.practice_panel.layout.display = "" if practice_at is not None else "none"
+        self.practice_time.value = (
+            practice_at.isoformat() if practice_at is not None else ""
+        )
+        self.origin.options = (
+            ("synthetic",)
+            if practice_at is not None
+            else ("administrator", "synthetic")
+        )
+        self.origin.disabled = practice_at is not None
         self.origin.value = (
             "synthetic" if "synthetic" in session.origins() else "administrator"
         )
@@ -376,6 +421,13 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
                 route="already-clear",
             )
             value["host_boots"] = [dict(host_id=h, boot_id="") for h in hosts]
+            if s.she_guide:
+                value["engine"] = dict(
+                    vm_id=value["context"]["she_engine_vm_id"],
+                    domain_id=value["context"]["she_domain_id"],
+                    host_id=occupied,
+                    boot_id="",
+                )
             manager = value["context"]["engine_id"]
             e01 = s.upstream.base.observations[
                 "E01|" + engine_target(s.upstream.base.plan)
@@ -479,9 +531,12 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
     def show_observation(self):
         if not self.session:
             return
-        from host_maintenance_catalog import PAYLOADS, VALUES
+        from host_maintenance_catalog import PAYLOADS, observation_schema
 
         s, check = self.session, self.selector.value
+        value_schema = deepcopy(
+            observation_schema(check, s.she_guide and self.clear_route)
+        )
         group = "observe/" + check
         payload = initial(PAYLOADS["observe"])
         payload.update(
@@ -489,7 +544,7 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
             subject_ref=s.ref(s.owner),
             plan_ref=s.plan_ref or s.ref(s.owner),
             cycle_ref=s.cycle_ref or s.ref(s.owner),
-            values=initial(VALUES[check]),
+            values=initial(value_schema),
             evidence_refs=[""],
         )
         if self.clear_route:
@@ -498,14 +553,17 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
                 (ep["id"] for ep in endpoints if ep["required"]), ""
             )
             guide.bind_observation(s, payload, endpoint)
-        value_schema = deepcopy(VALUES[check])
         if check == "HM01":
             value_schema.pop("seed_certificate")
             value_schema.pop("upstream_ref")
         schema = deepcopy(PAYLOADS["observe"])
         schema["values"] = nullable(value_schema)
         self.observation_box.children = (
-            *((w.HTML(guide.observation(check)),) if self.clear_route else ()),
+            *(
+                (w.HTML(guide.observation(check, she=s.she_guide)),)
+                if self.clear_route
+                else ()
+            ),
             self.draft_panel(
                 group, schema, payload, lambda: self.submit("observe", group)
             ),
@@ -556,7 +614,7 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
         self.clear_steps()
         self.settled()
         self.check_link()
-        s, action, now = self.session, self.action_selector.value, self.clock()
+        s, action, now = self.session, self.action_selector.value, self.evidence_time()
         scope = s.scope_for(
             action,
             target=self.target_selector.value if action == "monitor" else None,
@@ -647,7 +705,7 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
             "Record or discard the existing review draft first.",
         )
         self.check_link()
-        s, action, now = self.session, self.action_selector.value, self.clock()
+        s, action, now = self.session, self.action_selector.value, self.evidence_time()
         scope = s.scope_for(
             action,
             target=self.target_selector.value if action == "monitor" else None,
@@ -755,7 +813,7 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
                 seed_certificate=deepcopy(candidate.certificate),
                 upstream_ref=candidate.upstream_ref,
             )
-        ref = candidate.append(kind, payload, self.origin.value, self.clock())
+        ref = candidate.append(kind, payload, self.origin.value, self.evidence_time())
         self.session = candidate
         if group == "observe/HM14":
             self.clear_logs()
@@ -777,9 +835,16 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
         self.check_link()
         require(self.session is not None, "Open maintenance evidence first.")
         payload = dict(record=read_payload(Path(self.refresh_path.value)))
+        if self.practice_at is not None:
+            require(
+                wholly_synthetic(payload["record"]),
+                "The practice timeline accepts only wholly synthetic upstream history.",
+            )
         candidate = deepcopy(self.session)
         candidate.pending = False
-        candidate.append("upstream-refresh", payload, self.origin.value, self.clock())
+        candidate.append(
+            "upstream-refresh", payload, self.origin.value, self.evidence_time()
+        )
         self.session = candidate
         self.dirty.discard("upstream-refresh")
         candidate.pending = bool(self.dirty)
@@ -811,7 +876,7 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
         from host_maintenance_records import report_html
 
         s = self.session
-        summary = s.summary(self.clock())
+        summary = s.summary(self.evidence_time())
         topology = "she" if s.seed.plan["context"]["she_engine_vm_id"] else "standalone"
         self.diagram.value = (
             "<h3>Selected deployment topology</h3>"
@@ -841,7 +906,7 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
                 + escape(json.dumps(s.plan["host_boots"]))
                 + "</p></div>"
             )
-        content = report_html(s, self.clock())
+        content = report_html(s, self.evidence_time())
         self.history.value = (
             '<div style="overflow-wrap:anywhere">'
             + content.split("<body>", 1)[-1].rsplit("</body>", 1)[0]
@@ -860,7 +925,7 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
         from host_maintenance_records import save_record
 
         self.active_for_save()
-        path = save_record(self.session, self.directory, self.clock())
+        path = save_record(self.session, self.directory, self.evidence_time())
         self.message.value = "<p>Saved " + escape(str(path)) + "</p>"
         return path
 
@@ -868,7 +933,7 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
         from host_maintenance_records import export_html
 
         self.active_for_save()
-        path = export_html(self.session, self.directory, self.clock())
+        path = export_html(self.session, self.directory, self.evidence_time())
         self.message.value = "<p>Exported " + escape(str(path)) + "</p>"
         return path
 
@@ -877,7 +942,9 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
 
         self.settled(exclude="import")
         result = load_record(
-            Path(self.import_path.value), self.clock(), self.origin.value
+            Path(self.import_path.value),
+            self.clock(),
+            "administrator" if self.practice_at is not None else self.origin.value,
         )
         if isinstance(result, dict):
             self.preview = result
@@ -894,7 +961,7 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
         else:
             self.install(result)
 
-    def continue_history(self):
+    def continue_history(self, practice=False):
         from live_migration_records import validate_payload
         from host_maintenance_model import HostMaintenanceSession
 
@@ -903,13 +970,28 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
             self.preview and self.preview["data"].get("schema") == 7,
             "Select a qualified schema7 historical preview.",
         )
-        seed = validate_payload(self.preview["data"], self.clock())
+        data = self.preview["data"]
+        now = self.clock()
+        if practice:
+            require(
+                wholly_synthetic(data),
+                "Practice on saved timeline requires wholly synthetic history.",
+            )
+            events = data["live_migration"]["events"]
+            require(events, "The saved migration has no recorded timeline.")
+            now = stamp(events[-1]["at"])
+        seed = validate_payload(data, now)
         candidate = HostMaintenanceSession.from_migration(
             seed,
-            self.clock(),
+            now,
             retained=self.retained + ([self.session] if self.session else []),
         )
-        self.install(candidate)
+        if practice:
+            require(
+                candidate.she_guide,
+                "This practice timeline requires the SHE handoff with both VMs on host01.",
+            )
+        self.install(candidate, practice_at=now if practice else None)
 
 
 class PoCWorkbook(MigrationWorkbook):

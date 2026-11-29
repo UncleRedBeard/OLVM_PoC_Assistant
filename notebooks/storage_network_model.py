@@ -57,16 +57,16 @@ def digest(value):
     ).hexdigest()
 
 
-def all_origins(value):
+def all_origins(value, allowed=ORIGINS):
     found = set()
     if isinstance(value, dict):
-        if value.get("origin") in ORIGINS:
+        if value.get("origin") in allowed:
             found.add(value["origin"])
         for item in value.values():
-            found.update(all_origins(item))
+            found.update(all_origins(item, allowed))
     elif isinstance(value, list):
         for item in value:
-            found.update(all_origins(item))
+            found.update(all_origins(item, allowed))
     return found
 
 

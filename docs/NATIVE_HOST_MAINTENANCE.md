@@ -19,6 +19,24 @@ Use the **Observation** picker for the command blocks and field-by-field capture
 
 After the entry request, verify host01 in Maintenance with empty inventory and the same VM on host02. Record the maintenance cycle before reviewing normal Activate. When the Manager reports host01 Up, open the returned cycle and collect fresh host paths, guest boot, filesystem readback, network, DNS and endpoint evidence. Paste the original sample rows for each target under HM14. **Save JSON** and **Export HTML** preserve the current record. Reopening the JSON keeps the attempt and the coverage cutoff and requires new current observations.
 
+## Continue the two-node SHE exercise
+
+Open **Host maintenance → Record path → Open record** with your migration JSON. For a current deployment choose **Continue qualified schema7 preview**. For the saved Task 26 practice example on a later date, choose **Practice on saved timeline**. It starts at the last recorded migration event and locks new evidence to synthetic. Set **Practice time → Apply practice time** before supplying each simulated action or observation. Real deployments use the current clock and require fresh evidence.
+
+1. In **Select host** verify the immutable IDs. Select host02, its peer host01, and **already-clear**. In **Compute → Hosts → host02 → Virtual Machines** inspect current residents and **Pinned to Host**, including Down VMs. In **Compute → Virtual Machines** verify that the original test VM and HostedEngine VM both run on host01. Capture each VM ID and boot ID from its own guest. An unexpected assignment or different owner holds entry.
+2. Open a baseline cycle. Follow HM01–04 and HM09–13 to capture both hosts’ identity, both shared domains, effective VM networking, combined capacity, original guest boot, filesystem marker and required endpoints. In a console on **each KVM host**, run the following block. Enter the first line in that client’s FQDN field, the time in its collected-at field, and the HA output in the host01 or host02 row. Cross-check the owner, local and global modes, portal state, Manager VM and Engine-domain IDs. Verify independent Manager access. HM04 includes guidance for each named reporter.
+
+   ```bash
+   hostname -f
+   date --iso-8601=seconds
+   sudo hosted-engine --vm-status
+   ```
+
+3. Begin separate guest and Manager monitors using **Prepare review draft → Record review → Show reviewed steps** for each. Capture the positive first samples and the two current collector statuses. Review entry, then select **Compute → Hosts → host02 → Management → Maintenance** and confirm once. Capture the task ID, timestamps, actual Maintenance state and local HA exclusion. In a new maintenance cycle confirm host02 empty and the same two VMs on host01. During exclusion a managed mount or HA service can be unavailable. Use the installed build’s qualified read-only evidence and preserve any unknown result. A non-owner’s local VM-down stanza alone cannot establish the Manager’s health. Inspect the owner on host01 and the independent endpoint. [Oracle host administration](https://docs.oracle.com/en/virtualization/oracle-linux-virtualization-manager/admin/admin-host-tasks.html) · [Upstream local HA behavior](https://www.ovirt.org/documentation/administration_guide/#setting-local-maintenance-mode)
+4. Once HM07 qualifies, select and review **Activate**. In **Compute → Hosts** select the same host02, choose **Management → Activate** and record the actual outcome. Once host02 shows **Up**, start the returned cycle. Capture both Up hosts, local/global modes off, HA participation and storage/network readbacks on both hosts. Verify the Manager and the original guest on host01, including guest boot, disk, filesystem and marker, DNS and each endpoint. Preserve missed or failed samples from both original monitors through the final guest checks. Select **Save JSON** and **Export HTML**. **Open record** on the saved JSON uses the current clock and retains the actions and original coverage cutoff.
+
+The new SHE continuation validates the embedded migration against its own 1,000-observation limit. The new maintenance segment has a separate 1,000-observation limit. It charges every new occurrence, including copied snapshots, samples and both named HA readings. The entire JSON still has a 4 MiB limit. Other record-wide caps apply across the complete history. If a limit prevents further work, keep the last complete file and original observations for review.
+
 ## Sources and qualification
 
 See S55–S59 in [Sources](SOURCES.md#planned-host-maintenance-primary-sources),

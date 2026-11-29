@@ -13,9 +13,15 @@ def cmp():
 
 
 @lru_cache(maxsize=12)
-def seed_practice(topology, now, source_index=0, lineage_id=None):
+def seed_practice(
+    topology, now, source_index=0, lineage_id=None, *, manager_owner="host01"
+):
     return migration_practice(
-        topology, now, source_index=source_index, lineage_id=lineage_id
+        topology,
+        now,
+        source_index=source_index,
+        lineage_id=lineage_id,
+        manager_owner=manager_owner,
     )
 
 
@@ -179,7 +185,18 @@ def values(s, check, at, endpoint=None):
     if check == "HM04":
         engine = s.plan["engine"]
         maintenance = s.host_states[s.plan["selected_host_id"]] == "Maintenance"
+        clients = {}
+        if s.she_guide and s.strict_clear:
+            for role in ("host01", "host02"):
+                local = maintenance and role == "host02"
+                clients[role] = dict(
+                    s.seed.current("LM01")["values"][role],
+                    collected_at=at.isoformat(),
+                    portal_state="Maintenance" if local else "Up",
+                    local_maintenance=local,
+                )
         return dict(
+            **clients,
             manager=cmp(),
             engine=(
                 dict(
@@ -550,8 +567,14 @@ def start_practice(
 ):
     from host_maintenance_model import HostMaintenanceSession
 
+    # Keep the simulated prior HA observations consistent with the requested
+    # placement, including the separate Engine-evacuation practice case.
+    selected = source_index if route == "already-clear" else 1 - source_index
+    owner = ("host01", "host02")[selected if engine_selected else 1 - selected]
     seed, at = deepcopy(
-        seed_practice(topology, now or utcnow(), source_index, lineage_id)
+        seed_practice(
+            topology, now or utcnow(), source_index, lineage_id, manager_owner=owner
+        )
     )
     s = HostMaintenanceSession.from_migration(seed, at)
     s.append("plan", practice_plan(s, route, engine_selected), "synthetic", at)

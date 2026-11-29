@@ -13,8 +13,10 @@ from live_migration_model import LiveMigrationSession
 
 
 @lru_cache(maxsize=4)
-def seed_practice(topology, now, source_index=0, lineage_id=None):
-    seed, at = template_practice(topology, now)
+def seed_practice(
+    topology, now, source_index=0, lineage_id=None, *, manager_owner="host01"
+):
+    seed, at = template_practice(topology, now, manager_owner=manager_owner)
     if source_index:
         from template_vm_records import validate_payload
 
@@ -87,9 +89,22 @@ def practice_plan(s):
     )
 
 
-def start_practice(topology="standalone", now=None, source_index=0, lineage_id=None):
+def start_practice(
+    topology="standalone",
+    now=None,
+    source_index=0,
+    lineage_id=None,
+    *,
+    manager_owner="host01",
+):
     seed, at = deepcopy(
-        seed_practice(topology, now or utcnow(), source_index, lineage_id)
+        seed_practice(
+            topology,
+            now or utcnow(),
+            source_index,
+            lineage_id,
+            manager_owner=manager_owner,
+        )
     )
     s = LiveMigrationSession.from_template(seed, at)
     s.append("plan", practice_plan(s), "synthetic", at)
@@ -386,8 +401,12 @@ def complete_practice(
     source_index=0,
     sample_results=None,
     lineage_id=None,
+    *,
+    manager_owner="host01",
 ):
-    s, at = start_practice(topology, now, source_index, lineage_id)
+    s, at = start_practice(
+        topology, now, source_index, lineage_id, manager_owner=manager_owner
+    )
     monitor = perform(s, "monitor", at, outcome="partial")
     observe(s, "LM05", at + timedelta(milliseconds=2) if s.she_walkthrough else at)
     move_start = at + timedelta(seconds=2)

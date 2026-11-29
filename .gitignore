@@ -136,3 +136,4 @@
 !/tests/test_she_template_vm.py
 
 !/tests/test_she_live_migration.py
+!/tests/test_she_host_maintenance.py

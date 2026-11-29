@@ -21,7 +21,7 @@ from live_migration_records import (
 )
 from storage_network_records import validate_payload as validate_storage
 from storage_network_model import retained_ids
-from host_maintenance_catalog import RULESET, STANDALONE_RULESET, SOURCES
+from host_maintenance_catalog import RULESET, STANDALONE_RULESET, SHE_RULESET, SOURCES
 
 
 def limits(value, depth=0):
@@ -48,6 +48,11 @@ def counts(data):
 
     def visit(value):
         if isinstance(value, dict):
+            if value.get("check") == "HM04" and isinstance(value.get("values"), dict):
+                totals["observations"] += sum(
+                    isinstance(value["values"].get(role), dict)
+                    for role in ("host01", "host02")
+                )
             if value.get("kind") == "monitor-status":
                 totals["observations"] += 1
             if value.get("kind") == "evacuation-report":
@@ -84,6 +89,20 @@ def check_bounds(data):
         "Canonical record exceeds 4 MiB.",
     )
     totals = counts(data)
+    if (
+        isinstance(data, dict)
+        and data.get("schema") == 8
+        and isinstance(data.get("host_maintenance"), dict)
+        and data["host_maintenance"].get("ruleset") == SHE_RULESET
+    ):
+        # Schema 7 owns its original observations. Only the immutable base gets
+        # this allowance; every later occurrence, including refreshes, is charged.
+        inherited = data["base"]
+        require(
+            old_counts(inherited)["observations"] <= CAPS["observations"],
+            "Inherited migration observations limit exceeded.",
+        )
+        totals["observations"] -= counts(inherited)["observations"]
     for name, cap in CAPS.items():
         require(
             totals[name] <= cap,
@@ -179,7 +198,7 @@ def validate_payload(data, now=None):
         ext = data["host_maintenance"]
         exact(ext, ("ruleset", "sources", "events"))
         require(
-            ext["ruleset"] in (RULESET, STANDALONE_RULESET)
+            ext["ruleset"] in (RULESET, STANDALONE_RULESET, SHE_RULESET)
             and isinstance(ext["sources"], list)
             and 1 <= len(ext["sources"]) <= 70
             and all(
