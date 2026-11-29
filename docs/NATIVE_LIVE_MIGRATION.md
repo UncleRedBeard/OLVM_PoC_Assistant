@@ -31,6 +31,19 @@ test VM's destination. Keep Engine availability and management/storage access un
 observation. The selected VM must never be the Engine VM. This walkthrough supplies
 no Engine move, HA/failover or maintenance procedure.
 
+## Two-node SHE from the saved test VM
+
+Open **Live migration → Record path → Open record → Continue qualified schema6 preview** with the JSON saved in **Template and test VM**. If the qualified guest is active in the same kernel, use **Continue qualified template/VM**. In the Task 25 example, the test VM runs on host02 and the Manager runs on host01. Read the VM and host IDs from your own record. The tab shows the commands and capture fields for each step.
+
+1. In **Identify move**, verify the guest and its boot ID, source, selected peer, Manager VM and separate Engine domain. Record the plan. In **Check both hosts** open a baseline cycle.
+2. In **Establish guest baseline** collect LM01 from both HA clients. Run the displayed `hostname -f` and `sudo hosted-engine --vm-status` on each physical host. In the portal verify the IDs and states. In LM02 compare the host headroom with the incoming guest, the protected peer reserve for Manager failover, and the site reserve. In LM03 verify the VM-data domain and guest network on both hosts and check both directions of the actual migration path. Complete LM04 in the test guest.
+3. Review the monitor and select **Show reviewed steps**. Start the guest-to-endpoint collector and the separate observer-to-guest check on the indicated systems. Record the first positive readings, then review the migration. In the portal select the test VM on host02, click **Migrate → Select Destination Host**, choose host01 and click **OK** once. Copy the task ID, times, outcome and independently observed placement. Keep both monitors running through the move. [Oracle manual migration](https://docs.oracle.com/en/virtualization/oracle-linux-virtualization-manager/admin/admin-vm-tasks.html)
+4. After completion and observed placement, open a destination cycle. Repeat both HA views, host checks and paths. Verify the test VM on host01 with its original boot, paired disk and filesystem, fresh marker, NIC, route, DNS and a fresh endpoint probe. In LM11 paste the guest collector's sample rows and record the independent observer's packet counts and last positive reply. Report missing coverage or failures. Save **JSON** and export **HTML**. Reopen the migration JSON to retain this attempt and renew current observations. [Oracle Hosted Engine status](https://docs.oracle.com/en/virtualization/oracle-linux-virtualization-manager/admin/admin-update-she.html)
+
+The accepted Task 25 example starts with 973 of 1,000 observation slots in use. **Identify move** shows the available sample budget after reserving the minimum remaining rows. Agree a window before the first sample. Preserve every actual sample and correction. Host maintenance performs its own aggregate check when opening this record. Keep the migration JSON and HTML for SC review if that subsequent check reports a limit.
+
+The long Task 25 practice save can reach the existing 1,000-observation limit when renewing every upstream stage after expiry. Preserve the original and renewed records for the SC. Use the actual collection time for customer evidence.
+
 ## 1. Identify the intended move
 
 In **Template and test VM**, finish the ten guest and infrastructure checks and leave

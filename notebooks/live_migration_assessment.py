@@ -1,10 +1,15 @@
 """Current destination evidence and historical continuity are separate claims."""
 
 from copy import deepcopy
-from ipaddress import ip_address
+from ipaddress import ip_address, ip_interface
 from pathlib import PurePosixPath
-from readiness_model import stamp, utcnow
-from live_migration_catalog import CHECKS, PENDING, coverage_result
+from readiness_model import canonical_fqdn, stamp, utcnow
+from live_migration_catalog import (
+    CHECKS,
+    PENDING,
+    coverage_result,
+    sampled_response_received,
+)
 from live_migration_adapters import guest_compare
 
 
@@ -235,7 +240,17 @@ class Assessment:
                     milliseconds=(sample["index"] - 1) * protocol["interval_ms"]
                 )
                 if (
-                    sample["result"] != "success"
+                    (
+                        self.she_walkthrough
+                        and self.current_rules(row["seq"])
+                        and not sampled_response_received(
+                            sample,
+                            protocol,
+                            stamp(row["observed_at"]),
+                            different_clock=False,
+                        )
+                    )
+                    or sample["result"] != "success"
                     or sample["latency_ms"] is None
                     or observed is None
                     or not stamp(action["started_at"])
@@ -249,6 +264,44 @@ class Assessment:
                         "FAIL",
                         "First positive sample must match qualified schedule.",
                     )
+                if self.she_walkthrough and self.current_rules(row["seq"]):
+                    observer = v["observer"]
+                    network = self.current("LM09", phase="baseline")
+                    if not network or not network["values"]:
+                        network_values = self.seed.current("TV08")["values"]
+                    else:
+                        network_values = network["values"]["network_values"]
+                    known_guest = {
+                        ip_interface(addr).ip for addr in network_values["addresses"]
+                    }
+                    client = ip_address(observer["source_address"])
+                    target = ip_address(observer["guest_address"])
+                    protected_names = {
+                        canonical_fqdn(t["fqdn"])
+                        for t in self.upstream.base.plan["targets"]
+                    }
+                    protected_names.add(
+                        canonical_fqdn(self.seed.plan["guest"]["hostname"])
+                    )
+                    from she_template_vm import protected_addresses
+
+                    if (
+                        canonical_fqdn(observer["client_fqdn"]) in protected_names
+                        or target not in known_guest
+                        or client in known_guest | protected_addresses(self.upstream)
+                        or client.version != target.version
+                        or client.is_loopback
+                        or client.is_multicast
+                        or client.is_unspecified
+                        or not stamp(cycle["started_at"])
+                        <= stamp(observer["started_at"])
+                        <= stamp(observer["first_reply_at"])
+                        <= stamp(row["observed_at"])
+                    ):
+                        return (
+                            "FAIL",
+                            "Verify the independent observer, actual guest address, and first reply in the baseline window.",
+                        )
             else:
                 report = state["report"]
                 end = stamp(report["ended_at"])
@@ -287,6 +340,23 @@ class Assessment:
                         )
                     if c == "LM10" and scope["endpoint_id"] != v["endpoint_id"]:
                         return "FAIL", "Wrong endpoint execution."
+        if (
+            self.she_walkthrough
+            and self.current_rules(row["seq"])
+            and c in ("LM01", "LM02", "LM03")
+        ):
+            from live_migration_operations import conflicting_host_reading
+
+            for other in self.observations.values():
+                if (
+                    other["id"] != row["id"]
+                    and other["check"] == c
+                    and conflicting_host_reading(other, row, now)
+                ):
+                    return (
+                        "UNQUALIFIED",
+                        "A newer or simultaneous conflicting host reading is retained. Recheck the affected host or direction.",
+                    )
         ok, reason = self.compare(row)
         return ("PASS" if ok else "FAIL"), reason
 
@@ -306,11 +376,37 @@ class Assessment:
                     else v["she_duties"] is None
                 )
             )
+            if self.she_walkthrough and self.current_rules(row["seq"]):
+                owner = self.seed.current("TV02")["values"]["manager_owner"]
+                ctx = self.plan["context"]
+                for role in ("host01", "host02"):
+                    view = v[role]
+                    ok &= (
+                        canonical_fqdn(view["client_fqdn"])
+                        == canonical_fqdn(self.upstream.plan["hosts"][role]["fqdn"])
+                        and view["owner"] == owner
+                        and view["portal_state"] == "Up"
+                        and view["manager_vm_id"]
+                        == ctx["she_engine_vm_id"]
+                        != self.plan["vm_id"]
+                        and view["engine_domain_id"]
+                        == ctx["she_domain_id"]
+                        != ctx["data_domain_id"]
+                        and view["healthy_current"]
+                        and not view["local_maintenance"]
+                        and not view["global_maintenance"]
+                        and self.in_collection_window(view, row, "collected_at")
+                    )
+                if not ok:
+                    return (
+                        False,
+                        "Verify each HA client independently, both hosts Up, the original healthy Manager and its owner and Engine domain.",
+                    )
         elif c == "LM02":
             ok = v["source_state"] == v["destination_state"] == "Up" and matches(
                 v["cluster_cpu"], v["capacity"], v["policies_devices"]
             )
-            if self.standalone_rules(row["seq"]):
+            if self.current_rules(row["seq"]):
                 facts = v["host_facts"]
                 ok &= {h["host_id"] for h in facts} == set(
                     self.plan["context"]["host_ids"]
@@ -321,6 +417,11 @@ class Assessment:
                     and self.in_collection_window(h, row)
                     for h in facts
                 )
+                if self.she_walkthrough and ok and not self.she_capacity(v, row):
+                    return (
+                        False,
+                        "Current host headroom must cover incoming allocations and preserve the Manager and site reserves.",
+                    )
         elif c == "LM03":
             expected = self.host_refs()
             ok = matches(v["migration_path"]) and {
@@ -332,7 +433,7 @@ class Assessment:
                     continue
                 for k in ("storage_refs", "network_refs"):
                     ok &= h[k] == expected[h["host_id"]][k]
-            if self.standalone_rules(row["seq"]):
+            if self.current_rules(row["seq"]):
                 directions = v["direction_checks"]
                 a, b = self.plan["context"]["host_ids"]
                 ok &= {(d["from_host"], d["to_host"]) for d in directions} == {
@@ -424,11 +525,37 @@ class Assessment:
             else "Observed identity, eligibility or mapping does not match."
         )
 
-    def in_collection_window(self, reading, row):
+    def she_capacity(self, values, row):
+        baseline = self.seed.current("TV02")["values"]
+        manager = baseline["manager_memory_bytes"]
+        guest = self.seed.plan["sizing"]["memory_bytes"]
+        if (
+            values["manager_memory_bytes"] < manager
+            or values["guest_memory_bytes"] != guest
+        ):
+            return False
+        hosts = self.plan["context"]["host_ids"]
+        owner = hosts[("host01", "host02").index(baseline["manager_owner"])]
+        for reading in values["host_facts"]:
+            host = reading["host_id"]
+            manager_reserve = values["manager_memory_bytes"] if host != owner else 0
+            min_site = (
+                baseline["capacity"]["host_required_memory_bytes"][host]
+                - guest
+                - (manager if host != owner else 0)
+            )
+            incoming_guest = guest if host != row["binding"]["host_id"] else 0
+            if (
+                reading["reserve_bytes"] < min_site
+                or reading["available_memory_bytes"]
+                < incoming_guest + manager_reserve + reading["reserve_bytes"]
+            ):
+                return False
+        return True
+
+    def in_collection_window(self, reading, row, field="observed_at"):
         start = self.resolve_ref(row["cycle_ref"])["started_at"]
-        return (
-            stamp(start) <= stamp(reading["observed_at"]) <= stamp(row["observed_at"])
-        )
+        return stamp(start) <= stamp(reading[field]) <= stamp(row["observed_at"])
 
     def host_refs(self):
         result = {}
@@ -488,7 +615,7 @@ class Assessment:
             and r["values"]
             and r["values"]["migration_ref"] == self.ref(migrate["id"])
         ]
-        if self.standalone_rules(migrate["seq"]):
+        if self.current_rules(migrate["seq"]):
             receipt = self.resolve_ref(migrate["receipt_ref"], ("review",))
             first = next(
                 (
@@ -539,12 +666,49 @@ class Assessment:
             v["samples"],
             stamp(migrate["started_at"]),
             stamp(moved["ended_at"]),
+            check_responses=self.she_walkthrough and self.current_rules(row["seq"]),
         )
+        if self.she_walkthrough and self.current_rules(migrate["seq"]):
+            observer = v["observer"]
+            original = first["values"]["observer"]
+            if (
+                any(
+                    observer[k] != original[k]
+                    for k in (
+                        "client_fqdn",
+                        "source_address",
+                        "guest_address",
+                        "run_id",
+                    )
+                )
+                or not observer["complete_log"]
+                or not 2 <= observer["received"] <= observer["sent"]
+                or not stamp(original["first_reply_at"])
+                < stamp(observer["last_reply_at"])
+                <= stamp(observer["ended_at"])
+                <= stamp(row["observed_at"])
+                or (
+                    stamp(observer["last_reply_at"]) - stamp(moved["ended_at"])
+                ).total_seconds()
+                * 1000
+                <= protocol["uncertainty_ms"]
+            ):
+                return (
+                    "FAIL",
+                    "Match the independent observer log, counts and a positive guest reply after migration completion.",
+                )
         established = {}
         for prior in self.observations.values():
             pv = prior.get("values")
             if prior["check"] != "LM11" or not pv or pv["monitor_ref"] != ref:
                 continue
+            if (
+                self.she_walkthrough
+                and self.current_rules(prior["seq"])
+                and "observer" in v
+                and pv.get("observer") != v["observer"]
+            ):
+                return "UNQUALIFIED", "Conflicting retained observer log summaries."
             previous_metrics = coverage_result(
                 protocol,
                 stamp(action["started_at"]),
@@ -552,6 +716,8 @@ class Assessment:
                 pv["samples"],
                 stamp(migrate["started_at"]),
                 stamp(moved["ended_at"]),
+                check_responses=self.she_walkthrough
+                and self.current_rules(prior["seq"]),
             )
             if not previous_metrics["covered"] or prior["outcome"] == "failed":
                 return (

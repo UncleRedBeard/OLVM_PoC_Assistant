@@ -234,12 +234,15 @@ class Walkthrough:
         self.record("Record LM11 using pasted samples", "observe")
         return ui.session.result("LM11", now=self.at)[0]
 
+    def protocol(self):
+        return dict(
+            interval_ms=2000, max_samples=60, max_duration_ms=120000, uncertainty_ms=10
+        )
+
     def exercise(self):
         ui = self.ui
         p = practice_plan(ui.session)
-        p["observation_protocol"].update(
-            interval_ms=2000, max_samples=60, max_duration_ms=120000, uncertainty_ms=10
-        )
+        p["observation_protocol"].update(self.protocol())
         fill(ui.forms["plan"], p)
         self.record("Record plan", "plan")
         self.cycle("baseline")

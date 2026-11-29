@@ -262,6 +262,13 @@ class UpstreamRefreshEvidenceTests(unittest.TestCase):
         for topology in ("standalone", "she"):
             with self.subTest(topology=topology):
                 session, at = start_practice(topology, NOW)
+                if session.she_walkthrough:
+                    # Reserve room for the second source collection in this rehearsal.
+                    plan = practice_plan(session)
+                    plan["observation_protocol"].update(
+                        max_samples=12, max_duration_ms=12000
+                    )
+                    session.append("plan", plan, "synthetic", at)
                 seed = session.seed.to_dict()
                 later = at + timedelta(seconds=1)
                 session.begin_cycle(
@@ -371,7 +378,7 @@ class SHEReviewEvidenceTests(unittest.TestCase):
     def setUpClass(cls):
         cls.base, cls.at = start_practice("she", NOW)
         perform(cls.base, "monitor", cls.at, outcome="partial")
-        observe(cls.base, "LM05", cls.at)
+        observe(cls.base, "LM05", cls.at + timedelta(seconds=1))
 
     def partial(self):
         session = deepcopy(self.base)

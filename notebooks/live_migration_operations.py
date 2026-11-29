@@ -1,7 +1,8 @@
 """Same-execution reporting and immutable action-specific identities."""
 
 from datetime import timedelta
-from readiness_model import stamp
+from ipaddress import ip_address
+from readiness_model import canonical_fqdn, stamp
 
 
 def terminal(report):
@@ -90,6 +91,92 @@ def placement_conflict(action, report, migration=None):
         if end and any(instant > end for instant in known):
             return "Effect after terminal end needs a separate change."
     return ""
+
+
+def host_observation_values(row):
+    """Compare equivalent network identities without changing the recorded evidence."""
+    values = row["values"]
+    if not values:
+        return values
+    if row["check"] == "LM01":
+        return {
+            **values,
+            **{
+                role: dict(
+                    values[role],
+                    client_fqdn=canonical_fqdn(values[role]["client_fqdn"]),
+                )
+                for role in ("host01", "host02")
+                if role in values
+            },
+        }
+    if row["check"] == "LM03" and "direction_checks" in values:
+        return dict(
+            values,
+            direction_checks=[
+                dict(
+                    d,
+                    local_ip=ip_address(d["local_ip"]),
+                    peer_ip=ip_address(d["peer_ip"]),
+                )
+                for d in values["direction_checks"]
+            ],
+        )
+    return values
+
+
+def timed_host_facts(row):
+    """Split a combined SHE observation by reporter or path and its own collection time."""
+    v = host_observation_values(row) or {}
+    check = row["check"]
+    if check == "LM01":
+        return {
+            role: (
+                stamp(v[role]["collected_at"]),
+                {k: value for k, value in v[role].items() if k != "collected_at"},
+            )
+            for role in ("host01", "host02")
+            if role in v
+        }
+    result = {}
+    if check == "LM02":
+        for item in v.get("host_facts", []):
+            result[item["host_id"]] = (
+                stamp(item["observed_at"]),
+                (
+                    item["state"],
+                    item["eligibility"]["result"],
+                    item["available_memory_bytes"],
+                    item["reserve_bytes"],
+                ),
+            )
+    if check == "LM03":
+        for item in v.get("direction_checks", []):
+            result[(item["from_host"], item["to_host"])] = (
+                stamp(item["observed_at"]),
+                (
+                    item["local_ip"],
+                    item["peer_ip"],
+                    item["interface"],
+                    item["path"]["result"],
+                ),
+            )
+    return result
+
+
+def conflicting_host_reading(later, original, start):
+    if (
+        later["plan_ref"] != original["plan_ref"]
+        or later["binding"] != original["binding"]
+    ):
+        return False
+    frozen = timed_host_facts(original)
+    for key, (observed, facts) in timed_host_facts(later).items():
+        if key in frozen:
+            collected, initial = frozen[key]
+            if collected <= observed <= start and facts != initial:
+                return True
+    return False
 
 
 class Operations:
@@ -261,7 +348,7 @@ class Operations:
         return gaps
 
     def positive_before(self, row, instant, seq):
-        if not self.standalone_rules(seq):
+        if not self.current_rules(seq):
             return True
         sample = row["values"]["first_sample"]
         bound = self.resolve_ref(row["plan_ref"])["observation_protocol"][
@@ -275,6 +362,10 @@ class Operations:
             return False
         # Logs timestamp probe launch. The measured exchange and the independent
         # collection of its reply must both precede the reviewed instant.
+        if self.she_walkthrough and self.current_rules(row["seq"]):
+            reply = stamp(row["values"]["observer"]["first_reply_at"])
+            if (instant - reply).total_seconds() * 1000 <= bound:
+                return False
         available_ms = (instant - stamp(sample["observed_at"])).total_seconds() * 1000
         return (
             sample["latency_ms"] + bound < available_ms
@@ -296,6 +387,17 @@ class Operations:
             or not stamp(self.cycle["started_at"]) <= now < stamp(self.horizon())
         ):
             return gaps + ["Fresh current cycle required."]
+        if (
+            action == "monitor"
+            and self.she_walkthrough
+            and self.current_rules(len(self.events) + 1)
+        ):
+            used, cap, needed = self.monitor_budget()
+            maximum = max(0, cap - used - needed)
+            if self.plan["observation_protocol"]["max_samples"] > maximum:
+                gaps.append(
+                    f"Observation budget: {used}/{cap} used; at least {needed} other rows still required. Qualify a new plan with at most {maximum} sample slots before launching, or preserve the complete record for SC review."
+                )
         expected = self.scope_for(action, scope["endpoint_id"], scope["artifact_id"])
         phase_host = (
             self.plan["source_host_id"]
@@ -327,7 +429,7 @@ class Operations:
                     + (row["check"] if row else "observation")
                 )
         if action in ("monitor", "migrate"):
-            if self.standalone_rules(len(self.events) + 1):
+            if self.current_rules(len(self.events) + 1):
                 baseline = self.current("LM04")
                 links = ((baseline or {}).get("values") or {}).get("guest_refs", [])
                 interface = None
@@ -631,13 +733,35 @@ class Operations:
                 originals = [
                     r for r in dependencies.values() if r.get("check") == e["check"]
                 ]
+                current_host = (
+                    self.she_walkthrough
+                    and self.current_rules(action["seq"])
+                    and e["check"] in ("LM01", "LM03")
+                )
                 if any(
-                    r["values"] != e["values"]
-                    or r["outcome"] != e["outcome"]
+                    r["outcome"] != e["outcome"]
                     or r["binding"] != e["binding"]
+                    or (
+                        host_observation_values(r) != host_observation_values(e)
+                        if current_host
+                        else r["values"] != e["values"]
+                    )
                     for r in originals
                 ):
                     return False
+            if (
+                self.she_walkthrough
+                and self.current_rules(action["seq"])
+                and e["kind"] == "observe"
+                and e["check"] in ("LM01", "LM02", "LM03")
+                and e["check"] in dependency_checks
+                and any(
+                    conflicting_host_reading(e, original, start)
+                    for original in dependencies.values()
+                    if original.get("check") == e["check"]
+                )
+            ):
+                return False
             if e["kind"] == "issue" and e["blocking"] and stamp(e["at"]) <= start:
                 return False
             if (

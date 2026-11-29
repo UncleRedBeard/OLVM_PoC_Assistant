@@ -7,7 +7,13 @@ from template_vm_catalog import validate, REF
 from template_vm_records import validate_payload as validate_seed
 from storage_network_records import validate_payload as validate_upstream
 from storage_network_model import all_origins
-from live_migration_catalog import RULESET, STANDALONE_RULESET, SOURCES, validate_event
+from live_migration_catalog import (
+    RULESET,
+    STANDALONE_RULESET,
+    SHE_RULESET,
+    SOURCES,
+    validate_event,
+)
 from live_migration_adapters import (
     seed_certificate,
     reference_inventory,
@@ -23,12 +29,18 @@ class LiveMigrationSession(Operations, Assessment):
     def _empty(cls, seed, now, owner=None, ruleset=None):
         s = cls()
         standalone = seed.base.base.plan["topology"] == "standalone"
-        ruleset = ruleset or (STANDALONE_RULESET if standalone else RULESET)
-        require(
-            ruleset == RULESET or standalone,
-            "Standalone migration rules require standalone topology.",
+        current = (
+            STANDALONE_RULESET
+            if standalone
+            else SHE_RULESET if seed.she_walkthrough else RULESET
         )
-        s.strict_from = 1 if ruleset == STANDALONE_RULESET else None
+        ruleset = ruleset or current
+        require(
+            ruleset in (RULESET, current),
+            "Migration rules must match the retained topology and guest record.",
+        )
+        s.strict_from = None if ruleset == RULESET else 1
+        s.she_walkthrough = ruleset == SHE_RULESET
         s.owner = owner or identifier()
         s.seed = deepcopy(seed)
         s.upstream = deepcopy(seed.base)
@@ -231,7 +243,9 @@ class LiveMigrationSession(Operations, Assessment):
         self.seed.check_projection_bounds()
 
     def _apply(self, event):
-        validate_event(event, self.standalone_rules(len(self.events) + 1))
+        validate_event(
+            event, self.current_rules(len(self.events) + 1), self.she_walkthrough
+        )
         p = event["payload"]
         kind = event["kind"]
         at = stamp(event["at"])
@@ -303,6 +317,18 @@ class LiveMigrationSession(Operations, Assessment):
                     and self.placement == self.plan["destination_host_id"],
                     "Establish destination placement effect before destination cycle.",
                 )
+                if self.she_walkthrough:
+                    state = self.operation_state(self.ref(self.migration()["id"]))
+                    report = state["report"]
+                    require(
+                        report["ended_at"]
+                        and stamp(e["started_at"]) > stamp(report["ended_at"])
+                        and all(
+                            stamp(e["started_at"]) > stamp(effect["observed_at"])
+                            for effect in report["effects"]
+                        ),
+                        "Start the destination checks after the migration end and observed placement.",
+                    )
             else:
                 require(
                     self.migration() is None,
@@ -333,11 +359,11 @@ class LiveMigrationSession(Operations, Assessment):
         elif kind == "reopen":
             if "ruleset" in e:
                 require(
-                    self.strict_from is None
-                    and self.seed.base.base.plan["topology"] == "standalone",
+                    self.strict_from is None and e["ruleset"] == self.next_ruleset(),
                     "Unexpected migration rules transition.",
                 )
                 self.strict_from = e["seq"]
+                self.she_walkthrough = e["ruleset"] == SHE_RULESET
             self.needs_cycle = True
         else:
             self._issue_event(e, at)
@@ -527,6 +553,30 @@ class LiveMigrationSession(Operations, Assessment):
             self._upstream_cache = cache
         return list(cache[key])
 
+    def monitor_budget(self):
+        """Current observation slots and the minimum rows still needed before a clean finish."""
+        from live_migration_records import counts, CAPS
+
+        key = len(self.events)
+        cached = getattr(self, "_monitor_budget_cache", None)
+        if cached is None or cached[0] != key:
+            used = counts(self._data)["observations"]
+            self._monitor_budget_cache = (key, used)
+        else:
+            used = cached[1]
+        pending_baseline = sum(
+            not (
+                self.cycle
+                and (row := self.current(code))
+                and row["cycle_ref"] == self.cycle_ref
+            )
+            for code in ("LM01", "LM02", "LM03", "LM04")
+        )
+        # LM05 and its first sample, destination LM01–03 and LM06–10,
+        # plus the LM11 row. Every extra recheck consumes another slot.
+        minimum = pending_baseline + 10 + len(self.seed.plan["guest"]["endpoints"])
+        return used, CAPS["observations"], minimum
+
     def begin_cycle(self, phase, now, expiry, origin="administrator"):
         return self.append(
             "cycle",
@@ -544,12 +594,18 @@ class LiveMigrationSession(Operations, Assessment):
 
     def reopen(self, origin="administrator", now=None):
         payload = dict(reason="Reopened; collect fresh current facts.")
-        if (
-            self.strict_from is None
-            and self.seed.base.base.plan["topology"] == "standalone"
-        ):
-            payload["ruleset"] = STANDALONE_RULESET
+        if self.strict_from is None and self.next_ruleset() != RULESET:
+            payload["ruleset"] = self.next_ruleset()
         return self.append("reopen", payload, origin, now)
 
-    def standalone_rules(self, seq):
+    def next_ruleset(self):
+        if self.seed.she_walkthrough:
+            return SHE_RULESET
+        return (
+            STANDALONE_RULESET
+            if self.seed.base.base.plan["topology"] == "standalone"
+            else RULESET
+        )
+
+    def current_rules(self, seq):
         return self.strict_from is not None and seq >= self.strict_from

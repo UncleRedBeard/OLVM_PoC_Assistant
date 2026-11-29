@@ -49,6 +49,10 @@ def practice_plan(s):
     host = seed.binding["host_id"]
     hosts = seed.plan["context"]["host_ids"]
     ep = seed.plan["guest"]["endpoints"][0]
+    maximum = 600
+    if s.she_walkthrough:
+        used, cap, needed = s.monitor_budget()
+        maximum = max(2, min(600, cap - used - needed - 2))
     return dict(
         context=deepcopy(seed.plan["context"]),
         seed_binding_ref=seed.binding_ref,
@@ -72,7 +76,7 @@ def practice_plan(s):
             tool_version="Synthetic qualified tool",
             qualification=comparison("Synthetic qualified protocol"),
             interval_ms=1000,
-            max_samples=600,
+            max_samples=maximum,
             max_duration_ms=600000,
             clock="Synthetic UTC clock",
             uncertainty_ms=0,
@@ -95,10 +99,46 @@ def start_practice(topology="standalone", now=None, source_index=0, lineage_id=N
     return s, at
 
 
+def observer_facts(s, at, ending=False):
+    from ipaddress import ip_interface
+
+    if ending:
+        initial = s.current("LM05")["values"]["observer"]
+        return dict(
+            {
+                k: initial[k]
+                for k in ("client_fqdn", "source_address", "guest_address", "run_id")
+            },
+            last_reply_at=at.isoformat(),
+            ended_at=at.isoformat(),
+            sent=4,
+            received=3,
+            complete_log=True,
+        )
+    guest = ip_interface(s.seed.current("TV08")["values"]["addresses"][0]).ip
+    return dict(
+        client_fqdn="observer.example.test",
+        source_address="192.0.2.230" if guest.version == 4 else "2001:db8::230",
+        guest_address=str(guest),
+        run_id="synthetic-observer-log",
+        started_at=at.isoformat(),
+        first_reply_at=at.isoformat(),
+    )
+
+
 def values(s, check, at, endpoint=None):
     cmp = lambda: comparison("Synthetic qualified evidence")
     if check == "LM01":
+        reports = {}
+        if s.she_walkthrough:
+            endpoint = s.seed.plan["guest"]["endpoints"][0]["id"]
+            original = s.seed.current("TV10", endpoint)["values"]
+            reports = {
+                role: dict(original[role], collected_at=at.isoformat())
+                for role in ("host01", "host02")
+            }
         return dict(
+            **reports,
             upstream_ref=s.upstream_ref,
             seed_certificate=deepcopy(s.certificate),
             identity=cmp(),
@@ -113,20 +153,37 @@ def values(s, check, at, endpoint=None):
             capacity=cmp(),
             policies_devices=cmp(),
         )
-        if s.standalone_rules(len(s.events) + 1):
+        if s.current_rules(len(s.events) + 1):
             v["host_facts"] = [
                 dict(
                     host_id=h, state="Up", observed_at=at.isoformat(), eligibility=cmp()
                 )
                 for h in s.plan["context"]["host_ids"]
             ]
+        if s.she_walkthrough:
+            sizing = s.seed.current("TV02")["values"]
+            guest = s.seed.plan["sizing"]["memory_bytes"]
+            manager = sizing["manager_memory_bytes"]
+            v.update(guest_memory_bytes=guest, manager_memory_bytes=manager)
+            for role, fact in zip(("host01", "host02"), v["host_facts"], strict=True):
+                host = fact["host_id"]
+                budgets = sizing["capacity"]
+                reserve = (
+                    budgets["host_required_memory_bytes"][host]
+                    - guest
+                    - (manager if role != sizing["manager_owner"] else 0)
+                )
+                fact.update(
+                    available_memory_bytes=budgets["host_available_memory_bytes"][host],
+                    reserve_bytes=reserve,
+                )
         return v
     if check == "LM03":
         v = dict(
             host_checks=[dict(host_id=h, **refs) for h, refs in s.host_refs().items()],
             migration_path=cmp(),
         )
-        if s.standalone_rules(len(s.events) + 1):
+        if s.current_rules(len(s.events) + 1):
             hosts = s.plan["context"]["host_ids"]
             v["direction_checks"] = [
                 dict(
@@ -155,6 +212,7 @@ def values(s, check, at, endpoint=None):
         action = next(a for a in s.actions.values() if a["action"] == "monitor")
         return dict(
             monitor_ref=s.ref(action["id"]),
+            **(dict(observer=observer_facts(s, at)) if s.she_walkthrough else {}),
             first_sample=dict(
                 index=1,
                 scheduled_at=action["started_at"],
@@ -174,7 +232,14 @@ def values(s, check, at, endpoint=None):
         )
     phase = s.cycle["phase"]
     if check == "LM07":
-        return dict(phase=phase, storage_values=guest_check_values(s.seed, "TV06"))
+        return dict(
+            phase=phase,
+            storage_values=(
+                deepcopy(s.seed.current("TV06")["values"])
+                if s.she_walkthrough
+                else guest_check_values(s.seed, "TV06")
+            ),
+        )
     if check == "LM09":
         return dict(
             phase=phase,
@@ -324,7 +389,7 @@ def complete_practice(
 ):
     s, at = start_practice(topology, now, source_index, lineage_id)
     monitor = perform(s, "monitor", at, outcome="partial")
-    observe(s, "LM05", at)
+    observe(s, "LM05", at + timedelta(milliseconds=2) if s.she_walkthrough else at)
     move_start = at + timedelta(seconds=2)
     perform(s, "migrate", move_start, duration=2)
     dest = at + timedelta(seconds=5)
@@ -340,6 +405,8 @@ def complete_practice(
         current += timedelta(seconds=1)
         observe(s, "LM10", current, endpoint=ep["id"])
         current += timedelta(seconds=1)
+    if s.she_walkthrough:
+        current += timedelta(milliseconds=2)
     action = s.resolve_ref(monitor)
     report = {
         k: deepcopy(action[k])
@@ -354,7 +421,7 @@ def complete_practice(
             ended_at=current.isoformat(),
             outcome="succeeded",
             operation_match=comparison("Same synthetic monitor"),
-            **report
+            **report,
         ),
         "synthetic",
         current,
@@ -380,6 +447,11 @@ def complete_practice(
         current,
         dict(
             monitor_ref=monitor,
+            **(
+                dict(observer=observer_facts(s, current, True))
+                if s.she_walkthrough
+                else {}
+            ),
             samples=samples,
             ended_at=current.isoformat(),
             coverage=comparison("Synthetic aligned clock and complete slots"),

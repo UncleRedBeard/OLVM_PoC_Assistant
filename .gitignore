@@ -134,3 +134,5 @@
 !/tests/test_she_guide.py
 !/tests/test_she_storage_network.py
 !/tests/test_she_template_vm.py
+
+!/tests/test_she_live_migration.py

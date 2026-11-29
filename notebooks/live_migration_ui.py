@@ -231,10 +231,10 @@ class LiveMigrationWorkbook:
             self.reviewed_steps.value = ""
 
     @property
-    def standalone(self):
-        return (
-            self.session
-            and self.session.seed.base.base.plan["topology"] == "standalone"
+    def guided(self):
+        return self.session and (
+            self.session.seed.base.base.plan["topology"] == "standalone"
+            or self.session.she_walkthrough
         )
 
     def linked_pending(self):
@@ -317,7 +317,7 @@ class LiveMigrationWorkbook:
                 schema,
                 value,
                 lambda: self.mark(group),
-                clock_hints=bool(self.standalone),
+                clock_hints=bool(self.guided),
             )
         return self.forms[group]
 
@@ -357,12 +357,18 @@ class LiveMigrationWorkbook:
             clock="",
             uncertainty_ms=0,
         )
-        if self.standalone:
+        if self.guided:
             p["observation_protocol"].update(
                 method=self.session.seed.plan["guest"]["endpoints"][0]["method"],
                 interval_ms=5000,
                 max_samples=60,
                 max_duration_ms=300000,
+            )
+        if self.session.she_walkthrough:
+            used, cap, other_rows = self.session.monitor_budget()
+            count = max(2, min(60, cap - used - other_rows - 2))
+            p["observation_protocol"].update(
+                max_samples=count, max_duration_ms=count * 5000
             )
         return p
 
@@ -432,7 +438,7 @@ class LiveMigrationWorkbook:
                     self.reviewed_steps,
                     w.HTML(guide.REPORT_HELP),
                 ]
-                if self.standalone
+                if self.guided
                 else []
             ),
             self.event_selector,
@@ -446,7 +452,7 @@ class LiveMigrationWorkbook:
             ),
         )
         self.stage_controls[5].children = (self.history,)
-        if self.standalone:
+        if self.guided:
             for index, text in enumerate(guide.STAGES):
                 help_html = "<p>" + escape(text) + "</p>"
                 if index == 0:
@@ -469,7 +475,9 @@ class LiveMigrationWorkbook:
         s = self.session
         check = self.selector.value
         group = "observe/" + check
-        shape = observation_schema(check, s.standalone_rules(len(s.events) + 1))
+        shape = observation_schema(
+            check, s.current_rules(len(s.events) + 1), s.she_walkthrough
+        )
         v = initial(shape)
         if check == "LM01":
             v.update(
@@ -503,15 +511,15 @@ class LiveMigrationWorkbook:
             value_schema.pop("seed_certificate")
             value_schema.pop("upstream_ref")
         schema["values"] = nullable(value_schema)
-        if self.standalone and s.plan and s.cycle:
+        if self.guided and s.plan and s.cycle:
             self.bind_observation(check, payload)
         self.observation_box.children = (
-            *([w.HTML(guide.observation(s, check))] if self.standalone else []),
+            *([w.HTML(guide.observation(s, check))] if self.guided else []),
             self.draft_panel(
                 group, schema, payload, lambda: self.submit("observe", group)
             ),
         )
-        if self.standalone and check == "LM11":
+        if self.guided and check == "LM11":
             self.observation_box.children += (
                 w.HTML(
                     "<p>Alternatively paste just the JSON sample rows, one per line. Keep the header and footer for the operation times. This button uses the pasted series in place of the manual samples for this observation.</p>"
@@ -543,10 +551,10 @@ class LiveMigrationWorkbook:
             v["host_checks"] = [
                 dict(host_id=h, **paths) for h, paths in s.host_refs().items()
             ]
-        if check in ("LM02", "LM03") and s.standalone_rules(len(s.events) + 1):
+        if check in ("LM02", "LM03") and s.current_rules(len(s.events) + 1):
             hosts = s.plan["context"]["host_ids"]
             key = "host_facts" if check == "LM02" else "direction_checks"
-            shape = observation_schema(check, True)[key].item_schema
+            shape = observation_schema(check, True, s.she_walkthrough)[key].item_schema
             for i, host in enumerate(hosts):
                 item = initial(shape)
                 if check == "LM02":

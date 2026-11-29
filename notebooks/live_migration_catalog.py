@@ -5,6 +5,9 @@ import math
 from preparation_model import require
 from readiness_model import stamp
 from template_vm_catalog import (
+    observation_schema as template_schema,
+    POS,
+    hostname,
     ID,
     REF,
     REFS,
@@ -27,6 +30,7 @@ from template_vm_catalog import (
 
 RULESET = "live-migration-1"
 STANDALONE_RULESET = "live-migration-standalone-2"
+SHE_RULESET = "live-migration-she-2"
 SOURCES = [
     "S19",
     "S27",
@@ -292,9 +296,33 @@ PAYLOADS = {
 }
 
 
-def observation_schema(check, standalone):
+def observation_schema(check, current, she=False):
     schema = VALUES[check]
-    if standalone and check == "LM03":
+    if she and check in ("LM05", "LM11"):
+        observer = dict(
+            client_fqdn=hostname, source_address=ip, guest_address=ip, run_id=ID
+        )
+        if check == "LM05":
+            return dict(
+                schema, observer=dict(observer, started_at=time, first_reply_at=time)
+            )
+        return dict(
+            schema,
+            observer=dict(
+                observer,
+                ended_at=time,
+                last_reply_at=time,
+                sent=POS,
+                received=integer,
+                complete_log=BOOL,
+            ),
+        )
+    if she and check == "LM01":
+        ha = template_schema("TV10", True)
+        return dict(schema, host01=ha["host01"], host02=ha["host02"])
+    if she and check == "LM07":
+        return dict(schema, storage_values=template_schema("TV06", True))
+    if current and check == "LM03":
         return dict(
             schema,
             direction_checks=array(
@@ -311,11 +339,22 @@ def observation_schema(check, standalone):
                 2,
             ),
         )
-    if standalone and check == "LM02":
+    if current and check == "LM02":
         return dict(
             schema,
+            **(dict(manager_memory_bytes=POS, guest_memory_bytes=POS) if she else {}),
             host_facts=array(
-                dict(host_id=ID, state=text, observed_at=time, eligibility=COMPARISON),
+                dict(
+                    host_id=ID,
+                    state=text,
+                    observed_at=time,
+                    eligibility=COMPARISON,
+                    **(
+                        dict(available_memory_bytes=integer, reserve_bytes=integer)
+                        if she
+                        else {}
+                    ),
+                ),
                 0,
                 2,
             ),
@@ -323,7 +362,7 @@ def observation_schema(check, standalone):
     return schema
 
 
-def validate_event(event, standalone=False):
+def validate_event(event, current=False, she=False):
     validate(
         event,
         dict(
@@ -338,7 +377,7 @@ def validate_event(event, standalone=False):
     p = event["payload"]
     schema = PAYLOADS[event["kind"]]
     if event["kind"] == "reopen" and "ruleset" in p:
-        schema = dict(schema, ruleset=enum(STANDALONE_RULESET))
+        schema = dict(schema, ruleset=enum(STANDALONE_RULESET, SHE_RULESET))
     validate(p, schema)
     if event["kind"] == "observe":
         require(
@@ -346,7 +385,7 @@ def validate_event(event, standalone=False):
             "Unavailable observations alone have null values.",
         )
         if p["values"] is not None:
-            validate(p["values"], observation_schema(p["check"], standalone))
+            validate(p["values"], observation_schema(p["check"], current, she))
         require(
             all(
                 p["binding"][k] is not None
@@ -370,7 +409,36 @@ def validate_event(event, standalone=False):
         )
 
 
-def coverage_result(protocol, start, end, samples, migration_start, migration_end):
+def sampled_response_received(sample, protocol, observed_by, *, different_clock=True):
+    """Compare durations in milliseconds without inventing an unstamped response."""
+    if (
+        not sample
+        or sample["result"] != "success"
+        or sample["observed_at"] is None
+        or sample["latency_ms"] is None
+    ):
+        return False
+    observed = stamp(sample["observed_at"])
+    offset_ms = (observed - stamp(sample["scheduled_at"])).total_seconds() * 1000
+    clock_ms = protocol["uncertainty_ms"]
+    available_ms = (observed_by - observed).total_seconds() * 1000
+    return (
+        abs(offset_ms) <= clock_ms
+        and sample["latency_ms"] <= protocol["interval_ms"] - offset_ms
+        and sample["latency_ms"] + (clock_ms if different_clock else 0) <= available_ms
+    )
+
+
+def coverage_result(
+    protocol,
+    start,
+    end,
+    samples,
+    migration_start,
+    migration_end,
+    *,
+    check_responses=False,
+):
     """Count every scheduled slot; failures and missing coverage are different."""
     validate(protocol, PROTOCOL)
     validate(samples, array(SAMPLE, 0, 600))
@@ -411,6 +479,10 @@ def coverage_result(protocol, start, end, samples, migration_start, migration_en
             else:
                 run = 0
                 shape &= sample["latency_ms"] is not None
+                if check_responses:
+                    shape &= sampled_response_received(
+                        sample, protocol, end, different_clock=False
+                    )
                 positive_after |= (
                     observed is not None and observed - tol > migration_end
                 )

@@ -22,7 +22,7 @@ from template_vm_records import (
     historical_record as old_preview,
 )
 from storage_network_model import retained_ids
-from live_migration_catalog import RULESET, STANDALONE_RULESET, SOURCES
+from live_migration_catalog import RULESET, STANDALONE_RULESET, SHE_RULESET, SOURCES
 
 
 def limits(value, depth=0):
@@ -142,7 +142,7 @@ def validate_payload(data, now=None):
         ext = data["live_migration"]
         exact(ext, ("ruleset", "sources", "events"))
         require(
-            ext["ruleset"] in (RULESET, STANDALONE_RULESET)
+            ext["ruleset"] in (RULESET, STANDALONE_RULESET, SHE_RULESET)
             and isinstance(ext["sources"], list)
             and 1 <= len(ext["sources"]) <= 60
             and len(set(ext["sources"])) == len(ext["sources"])
@@ -347,6 +347,8 @@ def report_html(session, now=None):
                     samples,
                     stamp(move["started_at"]),
                     stamp(report["ended_at"]),
+                    check_responses=session.she_walkthrough
+                    and session.current_rules(move["seq"]),
                 )
                 slots = 1 + (end - start) // timedelta(
                     milliseconds=protocol["interval_ms"]
@@ -361,6 +363,38 @@ def report_html(session, now=None):
                     f"Clock uncertainty: {protocol['uncertainty_ms']} ms. "
                     "Read LM11 below for coverage qualification.</p>"
                 )
+        if series and series.get("observer"):
+            observer = series["observer"]
+            outcome += (
+                "<p>Independent observer "
+                + esc(observer["client_fqdn"])
+                + " → guest "
+                + esc(observer["guest_address"])
+                + ": "
+                + esc(observer["received"])
+                + " replies from "
+                + esc(observer["sent"])
+                + " packets sent. Last positive reply "
+                + esc(observer["last_reply_at"])
+                + ".</p>"
+            )
+    if session.she_walkthrough and session.plan:
+        health = session.current("LM01")
+        if health and (views := health.get("values")) and "host01" in views:
+            status, _ = session.assess(health, now or utcnow())
+            outcome += (
+                "<h2>Hosted Engine observations</h2><p>LM01 " + esc(status) + "</p><ul>"
+            )
+            for role in ("host01", "host02"):
+                view = views[role]
+                outcome += (
+                    "<li>"
+                    + esc(
+                        f"{role} · {view['client_fqdn']} · {view['collected_at']} · host {view['portal_state']} · Manager {view['manager_vm_id']} on {view['owner']} · healthy/current {view['healthy_current']} · local maintenance {view['local_maintenance']} · global maintenance {view['global_maintenance']}"
+                    )
+                    + "</li>"
+                )
+            outcome += "</ul>"
     history = "".join(
         "<details><summary>"
         + esc(e["seq"])

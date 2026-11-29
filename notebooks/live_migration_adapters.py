@@ -5,7 +5,7 @@ from deployment_model import updated_preparation
 from preparation_model import require
 from readiness_model import stamp
 from template_vm_assessment import Assessment
-from template_vm_catalog import SHE_RULESET, VALUES, validate
+from template_vm_catalog import SHE_RULESET, observation_schema, validate
 
 
 def reference_inventory(data):
@@ -183,11 +183,37 @@ class GuestView:
 
 
 def guest_compare(session, check, values, binding, phase, observed_at, seq):
-    validate(values, VALUES[check])
-    return GuestView(session, binding, phase).compare(
-        dict(check=check, values=values, observed_at=observed_at),
-        standalone_rules=session.standalone_rules(seq),
+    she = session.she_walkthrough and session.current_rules(seq)
+    validate(values, observation_schema(check, she and check == "TV06"))
+    row = dict(check=check, values=values, observed_at=observed_at)
+    ok, reason = GuestView(session, binding, phase).compare(
+        row, standalone_rules=session.current_rules(seq)
     )
+    if ok and she:
+        if check in ("TV06", "TV07", "TV08"):
+            from she_template_vm import evidence_gap
+
+            gap = evidence_gap(session.seed, row)
+            if gap:
+                return False, gap
+        if check == "TV06":
+            original = session.seed.current("TV06")["values"]
+            if any(
+                values[k] != original[k]
+                for k in (
+                    "filesystem_uuid",
+                    "filesystem_type",
+                    "mount",
+                    "serial",
+                    "disk_id",
+                    "domain_id",
+                )
+            ):
+                return (
+                    False,
+                    "Match the original guest filesystem, mount and disk backing.",
+                )
+    return ok, reason
 
 
 def historical_dependencies(seed):

@@ -1,4 +1,4 @@
-"""Operator instructions for one standalone live migration. Display only."""
+"""Operator instructions for one administrator-run live migration. Display only."""
 
 from html import escape
 from ipaddress import ip_address
@@ -10,7 +10,7 @@ from standalone_field_help import NOW, details, table
 from standalone_guide import commands
 import standalone_template_vm_guide as tv
 
-HANDOFF = """<p><b>Start with your running Task 20 VM.</b> In Template and test VM check that TV01–TV10 pass, settle drafts and leave the VM Up. Select Live migration → Continue qualified template/VM. For saved JSON, enter its path in Live migration → Record path → Open record → Continue qualified schema6 preview. Standalone practice opens a separate example.</p>
+HANDOFF = """<p><b>Start with your running Oracle Linux test VM.</b> In Template and test VM check that TV01–TV10 pass, settle drafts and leave the VM Up. Select Live migration → Continue qualified template/VM. For saved JSON, enter its path in Live migration → Record path → Open record → Continue qualified schema6 preview. For the two-node SHE walkthrough, use the Task 25 save with the guest on host02 and the Manager on host01. The practice buttons open separate examples.</p>
 <details><summary>My saved VM checks have expired</summary><p>Open the schema 6 JSON in Template and test VM → Local record path → Open / preview record. Read its blockers. This loads the VM tab only. For each due upstream dependency, use that deployment’s matching saved records in the same workbook:</p>
 <ol><li>Checkpoint A → Saved local record → choose its schema 2 file → Reopen selected. Apply a new observation window and collect the due A rows.</li>
 <li>Checkpoint B → Open local record with the matching schema 3 file. Settle A/B drafts, select Refresh current A dependencies, start a fresh cycle and collect due preparation facts.</li>
@@ -18,7 +18,7 @@ HANDOFF = """<p><b>Start with your running Task 20 VM.</b> In Template and test 
 <li>Storage and networks → Record path → Open / preview record with the matching schema 5 file. Select Reconcile deployment, then Verification cycle → Begin fresh cycle. Recollect the due domain, network and separate host mappings.</li>
 <li>Back in Template and test VM → Verification cycle, select Reconcile Storage and networks, then Open fresh cycle. Recollect due TV01–TV10, including fresh reviewed file and endpoint probes for this boot. Keep the original import, creation and start receipts.</li>
 <li>Use Continue qualified template/VM in Live migration, or save the renewed schema 6 JSON and use Open record → Continue qualified schema6 preview there. If a migration record already contains an attempt, reopen that migration JSON and update current facts on its existing history.</li></ol>
-<p>If only guest evidence has expired and storage/network facts still qualify, stay in Template and test VM: Open fresh cycle, recollect the due checks, then continue. Embedded snapshots preserve history. Retrieve matching saved ancestor files with your SC if they are missing. If reconciliation reports the 4 MiB file limit or another record budget, stop and preserve the original files and timestamps. The saved Task 20 practice record fits within its original window; after upstream expiry embedding another full snapshot exceeds that file budget. Review that limitation with your SC. A new issue or a new record cannot certify the old execution. A synthetic replay at its recorded time demonstrates practice behavior only. Customer evidence uses the actual current clock.</p></details>"""
+<p>If only guest evidence has expired and storage/network facts still qualify, stay in Template and test VM: Open fresh cycle, recollect the due checks, then continue. Embedded snapshots preserve history. Retrieve matching saved ancestor files with your SC if they are missing. If reconciliation reports the 4 MiB file limit or another record budget, stop and preserve the original files and timestamps. The saved Task 20 practice record fits within its original window; after upstream expiry embedding another full snapshot exceeds that file budget. Full upstream renewal of the long Task 25 SHE example also reaches the 1,000-observation limit during deployment reconciliation. Preserve the original and the renewed upstream files for your SC. A new issue or a new record cannot certify the old execution. A synthetic replay at its recorded time demonstrates practice behavior only. Customer evidence uses the actual current clock.</p></details>"""
 
 HOST = """hostname -f
 rpm -q vdsm
@@ -49,7 +49,7 @@ STAGES = (
     "Choose the observation below. Record reviewed comparisons from new output. Each comparison takes expected, observed, result, reviewer, rationale and evidence refs. Keep each host’s reading with its own ID and collection time. Record unavailable when an observation is missing.",
     "Select the action → Prepare review draft. For file-probe enter a fresh unique basename in scope → artifact id. For endpoint-probe enter the selected guest endpoint ID. Check review times, enter reviewer and rationale, then Record review. Select Show reviewed steps immediately before acting.",
     "After a terminal placement report, use Check both hosts → destination → Record cycle. In Establish guest baseline recollect LM01–03, then LM06, LM07, LM08, LM09 and LM10 for every endpoint. Close the original monitor and record LM11. A console drop alone establishes neither reboot nor guest outage.",
-    "Read the migration outcome and observed destination, boot preservation, sampling coverage and interruptions, and destination storage/DNS/endpoint results separately. Select Save JSON and Export HTML. Reopen retains the original operation and requires fresh current checks. A qualified current record can continue to Host maintenance.",
+    "Read the migration outcome and observed destination, boot preservation, sampling coverage and interruptions, and destination storage/DNS/endpoint results separately. Select Save JSON and Export HTML. Reopen retains the original operation and requires fresh current checks. The Host maintenance tab validates its own aggregate limits when opening a qualified current record. If it reports a limit, retain the migration JSON and HTML for SC review.",
 )
 
 HOST_ROWS = (
@@ -108,6 +108,20 @@ def source_card(session):
             ),
         ),
     ]
+    if session.she_walkthrough:
+        owner = seed.current("TV02")["values"]["manager_owner"]
+        rows.extend(
+            [
+                (
+                    "Protected Manager VM / retained owner / Engine domain",
+                    f"{c['she_engine_vm_id']} / {owner} / {c['she_domain_id']}",
+                ),
+                (
+                    "Test VM memory / resident Manager memory (bytes)",
+                    f"{seed.plan['sizing']['memory_bytes']} / {seed.current('TV02')['values']['manager_memory_bytes']}",
+                ),
+            ]
+        )
     for ep in guest["endpoints"]:
         rows.append(
             (ep["id"], f"{ep['destination']} · {ep['method']} · {ep['expected']}")
@@ -115,16 +129,30 @@ def source_card(session):
     return table(("Intended or historical field", "From this VM’s record"), rows)
 
 
+def budget_help(s):
+    if not s.she_walkthrough or s.migration():
+        return ""
+    used, cap, remaining_rows = s.monitor_budget()
+    maximum = max(0, cap - used - remaining_rows)
+    return (
+        f"<p><b>Observation budget</b> · {used} of {cap} used. Reserve at least {remaining_rows} more rows for the clean route. "
+        f"This leaves at most {maximum} guest sample slots before additional corrections, renewed observations or the file-size limit. "
+        "Before starting, agree a sample count and interval that cover the expected move with suitable resolution and margin for corrections. "
+        "If that cannot fit, keep the source and review the stop with your SC. If a real run reaches a limit, retain the entire original log and the latest saved JSON. Never trim or resample an observed run to make it fit.</p>"
+    )
+
+
 def plan_help(s):
     return (
         source_card(s)
+        + budget_help(s)
         + """
 <p><b>Inside the Oracle Linux guest</b> inspect the installed tool and clock. On Manager and both hosts check their UTC clocks and synchronization separately. Compare against a common time source with your SC. Record the worst justified uncertainty including sampling jitter. A “synchronized” flag alone supplies no numeric bound.</p>"""
         + commands(
             "python3 --version\nping -V\ncurl --version\nchronyc tracking\n" + NOW
         )
         + """
-<p>The supplied guest collector uses Python 3.6+ and Linux iputils ping, or curl for a qualified HTTPS HEAD response. Example protocol: interval 5000 ms, maximum 60 samples, maximum duration 300000 ms. Qualify your endpoint and timeout before reviewing this action. For other tools/methods record their build, exact agreed protocol and equivalent slot evidence.</p>"""
+<p>The supplied guest collector uses Python 3.6+ and Linux iputils ping, or curl for a qualified HTTPS HEAD response. Example interval: 5000 ms. Read the proposed sample count and duration on this plan. Check that the window covers the expected move, with room for the last response. Qualify your endpoint and timeout before reviewing this action. For other tools/methods record their build, exact agreed protocol and equivalent slot evidence.</p>"""
     )
 
 
@@ -133,7 +161,13 @@ def observation(s, check):
     rows = []
     if check == "LM01":
         body.append(
-            "<p>In Manager open Compute → Virtual Machines → this VM → General, Disks and Network Interfaces. Match VM ID, template/version, host, boot lineage, disk/domain and NIC/profile with Identify move. On the standalone Manager run:</p>"
+            "<p>In Manager open Compute → Virtual Machines → this VM → General, Disks and Network Interfaces. Match VM ID, template/version, host, boot lineage, disk/domain and NIC/profile with Identify move. "
+            + (
+                "Inside the separate Manager VM"
+                if s.she_walkthrough
+                else "On the standalone Manager"
+            )
+            + " run:</p>"
             + commands(
                 "hostname -f\nrpm -q ovirt-engine\nsystemctl is-active ovirt-engine\n"
                 + NOW
@@ -142,15 +176,82 @@ def observation(s, check):
         rows = [
             (
                 "identity / engine health",
-                "Enter observed Manager ID, VM relationships and service state (active) alongside the reachable portal/build. Cite both sources. The form attaches the original certificate and current upstream reference. Leave SHE duties uncollected.",
+                "Enter observed Manager ID, VM relationships and service state (active) alongside the reachable portal/build. Cite both sources. The form attaches the original certificate and current upstream reference."
+                + (
+                    " Compare the expected and observed Manager owner, VM ID, domain and both participants in SHE duties."
+                    if s.she_walkthrough
+                    else " Leave SHE duties uncollected."
+                ),
             )
         ]
+        if s.she_walkthrough:
+            hosts = s.upstream.plan["hosts"]
+            for role in ("host01", "host02"):
+                body.append(
+                    "<p><b>On "
+                    + role
+                    + " · "
+                    + escape(hosts[role]["fqdn"])
+                    + "</b>, open its own authorized Bash session. Run:</p>"
+                    + commands("hostname -f\nsudo hosted-engine --vm-status\n" + NOW)
+                )
+            rows.extend(
+                [
+                    (
+                        "host01 and host02 → client fqdn / collected at / portal state",
+                        "Use hostname -f and the final date reading from that physical host. In Compute → Hosts open the matching host and copy Status. Use separate sessions and collect both again in the destination cycle.",
+                    ),
+                    (
+                        "owner / manager vm id / engine domain id",
+                        "Match the one HA entry showing a running healthy Engine to its Hostname. Map it to host01 or host02. In Compute → Virtual Machines open the HostedEngine row and copy its VM ID and Host. In Storage → Domains copy its Engine domain ID. Verify that the test VM uses its separate VM-data domain.",
+                    ),
+                    (
+                        "healthy current / local maintenance / global maintenance",
+                        "Check both participant entries for current timestamps and Host status up-to-date. Read Engine status for the owner: vm up and health good. Copy local maintenance for this client and the shared global maintenance state. If an entry is stale, two owners claim the Engine or a maintenance state is unknown, record the discrepancy and stop the move.",
+                    ),
+                ]
+            )
     elif check == "LM02":
         body.append(
             "<p><b>On each KVM host</b> run the block separately. Match hostname to the corresponding Manager host before recording the readings.</p>"
             + commands(HOST + "\n" + NOW)
         )
-        rows = HOST_ROWS
+        rows = list(HOST_ROWS)
+        if s.she_walkthrough:
+            sizing = s.seed.current("TV02")["values"]
+            rows.extend(
+                [
+                    (
+                        "guest memory bytes / manager memory bytes",
+                        "Open Compute → Virtual Machines → each VM → General or System and read the current allocation. Convert MiB × 1048576 or GiB × 1073741824. Compare the guest allocation to its retained plan and the Manager allocation to TV02.",
+                    ),
+                    (
+                        "host facts → available memory bytes / reserve bytes",
+                        "For each physical host enter usable headroom in bytes after existing workloads and reservations. Cross-check Manager’s host statistics with the MemAvailable reading. Record any additional site headroom to protect in reserve bytes. Keep the IDs, time, failover budget and decision in eligibility. The notebook adds the incoming guest on its peer and reserves Manager memory on the host without the Manager. A resident allocation is already reflected in free headroom.",
+                    ),
+                ]
+            )
+            for role, host in zip(
+                ("host01", "host02"), s.seed.plan["context"]["host_ids"], strict=True
+            ):
+                guest = s.seed.plan["sizing"]["memory_bytes"]
+                manager = (
+                    sizing["manager_memory_bytes"]
+                    if role != sizing["manager_owner"]
+                    else 0
+                )
+                reserve = (
+                    sizing["capacity"]["host_required_memory_bytes"][host]
+                    - guest
+                    - manager
+                )
+                rows.append(
+                    (
+                        role + " · retained additional reserve",
+                        f"{reserve} bytes from TV02. Enter at least this amount, raising it for current site requirements.",
+                    )
+                )
+
     elif check == "LM03":
         body.append(
             "<p>Storage → Domains → selected VM-data domain: check Active, attachment and NFS backing. Compute → Hosts → each host → Network Interfaces: check logical network, profile mapping, physical NIC/bond, VLAN and MTU. In Network → Networks and cluster network assignments identify the actual migration role. Run on each host toward its peer:</p>"
@@ -219,6 +320,13 @@ def observation(s, check):
                 "From the running guest log copy the first successful row’s index, scheduled_at, observed_at, result and latency_ms exactly. Use the original monitor action ref. Record only after that sample was observed and while the approved monitor is running. A launch PID or failed first exchange alone does not qualify migration.",
             )
         ]
+        if s.she_walkthrough:
+            rows.append(
+                (
+                    "observer → client fqdn / source address / guest address / run id / started at / first reply at",
+                    "Read the separate workstation log. Match its hostname and route src to the observer, its destination to the test guest and the first timestamped positive reply to the actual collection. Use the same unique run ID for LM11.",
+                )
+            )
     elif check == "LM11":
         rows = [
             (
@@ -230,6 +338,13 @@ def observation(s, check):
                 "Compare guest and Manager clocks, uncertainty and interval against actual migration start/end. Require positive samples before and after. Report failures, missing slots, and longest sampled failure span separately from destination endpoint success. This measures only the selected exchange during the observed window.",
             ),
         ]
+        if s.she_walkthrough:
+            rows.append(
+                (
+                    "observer → last reply at / ended at / sent / received / complete log",
+                    "Copy the last positive reply from the independent workstation and the actual end, then both packet counts from its final summary. Bind these to the original observer run, source and guest. Record loss even if later tests pass.",
+                )
+            )
     else:
         for tvcheck in GUEST_ROWS[check]:
             intro, blocks, example, tips = tv.STEPS[tvcheck]
@@ -258,6 +373,14 @@ def observation(s, check):
                 ):
                     tip = "Use wc’s integer and the separate expected and observed SHA-256 tokens. Compare cat output to the marker. Record actual write/read results and preserve any failure with its time and evidence."
                 rows.append((label, tip))
+        if check == "LM07" and s.she_walkthrough:
+            body.append(commands(tv.BLOCK_DEVICE))
+            rows.append(
+                (
+                    "device is block / device maj min / mount maj min",
+                    "Use the block-device test, lsblk MAJ:MIN and findmnt MAJ:MIN on the running guest. Match the original filesystem UUID, type, mount, disk serial and VM-data domain. A matching device alias may differ.",
+                )
+            )
         if check == "LM08":
             rows.append(
                 (
@@ -380,8 +503,49 @@ def guest_monitor_steps(p, guest, ep, before):
     )
 
 
+def observer_steps(s):
+    """Independent observer traffic has its own direction and evidence reference."""
+    from ipaddress import ip_interface
+
+    latest = s.current("LM09", phase="baseline")
+    network = (
+        latest["values"]["network_values"]
+        if latest and latest["values"]
+        else s.seed.current("TV08")["values"]
+    )
+    dst = str(ip_interface(network["addresses"][0]).ip)
+    flag = "-6" if ip_address(dst).version == 6 else "-4"
+    return (
+        "<p><b>On an independent Oracle Linux observer workstation</b> verify the current guest address and qualify inbound ICMP and its route with the SC. Run this in a separate terminal before migration. The UTC stamps and native iputils reply times identify this observer’s exchanges. Retain the log if the monitor stops early.</p>"
+        + commands(
+            "umask 077\nobserver_log=$(mktemp) && {\n"
+            "  printf 'Observer log: %s\\n' \"$observer_log\"\n"
+            "  { hostname -f\n"
+            f"    ip {flag} route get {dst}\n"
+            "    date -u '+start %Y-%m-%dT%H:%M:%S.%N+00:00'\n"
+            f"    LC_ALL=C ping {flag} -n -D -O -i 2 -c 150 -w 300 {dst}\n"
+            "    date -u '+end %Y-%m-%dT%H:%M:%S.%N+00:00'\n"
+            '  } 2>&1 | tee "$observer_log"\n}'
+        )
+        + "<p>Watch the first actual reply in that terminal. In a second Bash terminal convert its bracketed Unix time. Repeat for the last actual reply after the move. Ignore outstanding-request lines when identifying replies.</p>"
+        + commands(
+            "read -r -p 'Reply timestamp without brackets: ' epoch\ndate -u -d \"@$epoch\" '+%Y-%m-%dT%H:%M:%S.%N+00:00'"
+        )
+        + "<p>LM05 → observer: enter hostname -f, route src, the guest address and a unique run ID for the retained log. Copy start and the first reply UTC. LM11 → observer: identify that same run and endpoints, copy last reply UTC, end UTC and the transmitted/received packet counts. Mark complete log only when you have the entire run and final summary. The guest collector’s JSON samples belong in LM11 → samples. Keep the independent observer log under its own evidence reference.</p>"
+    )
+
+
 def action_steps(s, action, scope):
     if action == "monitor":
+        if s.she_walkthrough:
+            used, cap, other_rows = s.monitor_budget()
+            budget = budget_help(s)
+            if s.plan["observation_protocol"]["max_samples"] > cap - used - other_rows:
+                return (
+                    budget
+                    + "<p>The reviewed fixed-count collector would exceed this budget. Stop before starting either monitor. Revisit the plan before starting and obtain fresh reviews for a site-qualified window, or preserve the record for SC review.</p>"
+                )
+            return budget + monitor_steps(s, scope) + observer_steps(s)
         return monitor_steps(s, scope)
     if action == "migrate":
         return (
@@ -403,6 +567,23 @@ def action_steps(s, action, scope):
 def file_probe_steps(guest, artifact, mapping_check, probe_check):
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,120}", artifact or ""):
         return "<p>The example accepts a simple reviewed basename. Qualify the file path before performing this probe.</p>"
+    marker = guest.get("marker") or {}
+    if marker.get("kind") == "qualified-custom":
+        substitutions = {
+            "QUALIFIED_SIZE": str(guest["probe_bytes"]),
+            "TRUSTED_SHA": marker["expected_sha256"],
+            "REVIEWED_PARENT": quote(guest["test_directory"]),
+            '"$dir/probe.txt"': '"$dir"/' + quote(artifact),
+        }
+        script = re.sub(
+            "|".join(map(re.escape, substitutions)),
+            lambda m: substitutions[m[0]],
+            tv.CUSTOM_MARKER,
+        )
+        return (
+            "<p>In the test guest verify the mapped filesystem and use the qualified custom source marker. Record the new path, bytes, trusted digest, readback and timestamps.</p>"
+            + commands(script)
+        )
     if guest["probe_bytes"] != 23:
         return "<p>Use the site-qualified marker of the reviewed byte count on the mapped filesystem. The following built-in marker requires 23 bytes.</p>"
     parts = {
