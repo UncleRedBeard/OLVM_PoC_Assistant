@@ -113,12 +113,13 @@
 !/tests/test_host_maintenance_return.py
 !/tests/test_host_maintenance_transitions.py
 
-# Reviewed team guide only; raw captures and authoring files stay local.
+# Published PDF guides. Raw captures and authoring files stay local.
 !/output/
 /output/*
 !/output/pdf/
 /output/pdf/*
 !/output/pdf/OLVM_PoC_Assistant_Team_Guide.pdf
+!/output/pdf/OLVM_Deployment_Companion_Guided_Practice.pdf
 
 !/notebooks/standalone_guide.py
 !/notebooks/standalone_field_help.py

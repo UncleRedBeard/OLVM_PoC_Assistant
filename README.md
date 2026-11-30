@@ -29,7 +29,7 @@ A hands-on notebook for an administrator setting up an Oracle Linux Virtualizati
    Run the startup cell. Look for **Checkpoint A → 1 · Plan → Deployment → Choose deployment…**. [Help if the output is blank](docs/GETTING_STARTED_JUPYTER.md#open-the-notebook)
 5. Choose **three-node standalone Manager** (preferred) or **two-node self-hosted engine (SHE)**. The choice reveals the matching architecture. To rehearse by hand, expand the selected topology's **Practice by hand** build sheet, enter the values in the blank plan and select the synthetic evidence origin for practice readings. Continue the same record across tabs. To try the other path from scratch, save your JSON, restart the kernel and run the startup cell again.
 
-For the guided workshop, open [Practice records](Practice%20records/) in your clone and choose **3-node standalone** or **2-node SHE**. When the guide names a stage, open its HTML report in your browser and load the matching JSON in the notebook.
+For the [illustrated workshop walkthrough (PDF)](output/pdf/OLVM_Deployment_Companion_Guided_Practice.pdf), open [Practice records](Practice%20records/) in your clone and choose **3-node standalone** or **2-node SHE**. When the guide names a stage, open its HTML report in your browser and load the matching JSON in the notebook.
 
 ## What you will build
 
