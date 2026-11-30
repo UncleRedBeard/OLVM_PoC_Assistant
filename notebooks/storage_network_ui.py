@@ -241,6 +241,7 @@ class StorageNetworkWorkbook:
             options=[("Standalone practice", "standalone"), ("SHE practice", "she")]
         )
         self.path = w.Text(description="Record path", layout=FULL)
+        self.path.observe(self.clear_preview, names="value")
         self.view = w.VBox(
             [
                 w.HTML(
@@ -357,6 +358,7 @@ class StorageNetworkWorkbook:
         self._dirty.clear()
         self.render()
         self.refresh()
+        self.historical = None
 
     def mutate(self, section, method, *args, **kwargs):
         self.settled(section)
@@ -1200,7 +1202,13 @@ class StorageNetworkWorkbook:
         self.path.value = str(export_report(self.session, self.directory))
         self.message.value = "<p>Exported " + escape(self.path.value) + "</p>"
 
+    def clear_preview(self, _=None):
+        if self.historical is not None:
+            self.historical = None
+            self.message.value = "Open the JSON at the current path to preview it."
+
     def load_current(self):
+        self.clear_preview()
         # Parse first, so malformed import never destroys a draft or active object.
         candidate = load_record(self.path.value, origin=self.origin.value)
         if isinstance(candidate, dict):
@@ -1211,13 +1219,12 @@ class StorageNetworkWorkbook:
             return
         self.settled()
         self.restore_linked(candidate)
-        if candidate.she_nfs_rules:
-            self.message.value = (
-                "<p>Reopened <code>"
-                + escape(self.path.value)
-                + "</code>. Click <b>Begin fresh cycle</b> and collect current observations. "
-                "Your original actions and evidence are preserved.</p>"
-            )
+        self.message.value = (
+            "<p>Reopened <code>"
+            + escape(self.path.value)
+            + "</code>. Click <b>Begin fresh cycle</b> and collect current observations. "
+            "Your original actions and evidence are preserved.</p>"
+        )
 
     def restore_linked(self, candidate):
         if candidate.she_nfs_rules:

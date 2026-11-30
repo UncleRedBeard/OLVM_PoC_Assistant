@@ -2,7 +2,7 @@
 
 Install the tools and open a Jupyter notebook yourself in VS Code. This guide covers installation and access only.
 
-**Current availability:** the [OLVM PoC notebook](../notebooks/olvm_poc_assistant.ipynb) includes the opening experience, Checkpoint A, Checkpoint B and a Deploy and verify tab tested locally with synthetic evidence. Both deployment choices were exercised with synthetic evidence in native VS Code; see the [tested environment and limits](../README.md#notebook-checks-and-validation). The Storage and networks tab was accepted on 20 November 2026 for bounded local synthetic use. The new **Template and test VM** tab adds five stages and schema 6 save/reopen, validated locally with synthetic evidence in native VS Code on 21 November 2026 after 265 offline tests passed. Live migration and Host maintenance are also implemented and accepted for bounded local synthetic use. The administrator still performs every native action; it is not an installer.
+The notebook opens with a blank plan. Its seven tabs cover readiness, preparation, deployment, storage and networking, the template and test VM, live migration, and host maintenance.
 
 ## Install the tools
 
@@ -18,8 +18,8 @@ Install the tools and open a Jupyter notebook yourself in VS Code. This guide co
 2. Choose **Select Kernel** at the top right, then your `.venv` Python environment. If it is not shown initially, choose **Select Another Kernel** and **Python Environments**. [Kernel selection](https://code.visualstudio.com/docs/datascience/jupyter-kernel-management)
 3. Read the introduction, then click **Run** on the code cell below “Start the interactive readiness workflow.” A deployment dropdown should appear below it. [Opening and running a notebook](https://code.visualstudio.com/docs/datascience/jupyter-notebooks)
 
-Access is ready when the notebook opens and the deployment dropdown appears. If Python reports a missing module, confirm the selected kernel is the same environment where you installed the requirements. If only widget text appears, confirm Microsoft's Jupyter extension is enabled and reopen the notebook. OLVM guidance and session controls are explained inside the notebook.
+Access is ready when **Checkpoint A → 1 · Plan** shows **Deployment → Choose deployment…** under the code cell. If you landed lower in the tutorial, select the startup code cell, open the Command Palette, and choose **Notebook: Focus In Active Cell Output**.
 
-The running notebook has seven tabs, ending with **Template and test VM**,
-**Live migration**, and **Host maintenance**. Follow the guidance and practice controls inside the notebook.
+If VS Code shows **Restricted Mode**, use **Manage** to review workspace trust for this project folder. If Python reports a missing module, compare the kernel path with the interpreter where you installed the requirements. If the selected kernel starts but the output stays blank after trusting the folder, open the Command Palette and choose **Developer: Reload Window**. Reopen the notebook, confirm the project kernel and run the startup cell again. **Jupyter: Show Output** shows the kernel path and startup errors.
+
 Its local validation status is recorded in the [project README](../README.md#planned-host-maintenance-continuation).

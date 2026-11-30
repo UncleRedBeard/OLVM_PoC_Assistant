@@ -7,6 +7,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "notebooks"))
 from readiness_model import (
@@ -60,6 +61,29 @@ class ReadinessTests(unittest.TestCase):
         ).isoformat()
         self.assertEqual(s.result("R05|host01|", NOW)[0], "BLOCKED")
         self.assertNotIn("would be ready", s.summary(NOW + timedelta(days=2))["state"])
+
+    def test_reopened_cycle_and_changed_plan_have_separate_time_boundaries(self):
+        s = Session.from_dict(synthetic_session("she", NOW).to_dict(), NOW)
+        plan = copy.deepcopy(s.plan)
+        plan["profile"]["qualification"] = "Updated qualification reference"
+        changed = NOW + timedelta(seconds=12)
+        s.configure(plan, changed)
+        start = NOW + timedelta(seconds=5)
+        s.begin_cycle("Resumed checks", start, NOW + timedelta(hours=1))
+        key = "R01|plan|"
+        old = s.observations[key]
+        for observed, expected in [(start, "STALE"), (changed, "PASS")]:
+            s.submit(
+                key,
+                old["values"],
+                observed.isoformat(),
+                old["origin"],
+                "PASS",
+                "Practice reviewer",
+                "Checked the current plan",
+                changed,
+            )
+            self.assertEqual(s.result(key, changed)[0], expected)
 
     def test_topology_round_trip_never_resurrects_evidence(self):
         s = synthetic_session("standalone", NOW)
@@ -318,6 +342,66 @@ class ReadinessWidgetTests(unittest.TestCase):
         self.assertIn("stale", b.message.value)
         b.export_button.click()
         self.assertTrue(list(self.directory.glob("*.html")))
+
+    def test_cycle_start_collected_after_reopen_before_draft_entry(self):
+        b = self.book
+        b.save_button.click()
+        opened = datetime.now(timezone.utc)
+        with patch("readiness_model.utcnow", return_value=opened):
+            b.reload_button.click()
+        self.assertTrue(b.session.needs_new_cycle)
+        with patch("readiness_ui.utcnow", return_value=opened + timedelta(seconds=12)):
+            b.cycle_name.value = "Resumed checks"
+            b.cycle_expiry.value = (opened + timedelta(hours=1)).isoformat()
+            b.cycle_start.value = (opened - timedelta(seconds=1)).isoformat()
+            b.start_cycle.click()
+            self.assertTrue(b.session.needs_new_cycle)
+            self.assertIn("at or after", b.message.value)
+            b.cycle_start.value = (opened + timedelta(seconds=5)).isoformat()
+            b.start_cycle.click()
+        self.assertFalse(b.session.needs_new_cycle, b.message.value)
+        self.assertFalse(b._cycle_dirty)
+        self.assertEqual(
+            b.session.result("R01|plan|", opened + timedelta(seconds=13))[0], "STALE"
+        )
+
+    def test_later_record_points_to_its_own_tab_and_preserves_checkpoint_a(self):
+        b = self.book
+        active = b.session
+        path = self.directory / "poc-1234567890aa.json"
+        path.write_text(json.dumps({"schema": 8}))
+        b.refresh_files(path.name)
+        b.reload_button.click()
+        self.assertIs(b.session, active)
+        self.assertIn("Host maintenance", b.message.value)
+        self.assertIn(str(path), b.message.value)
+
+    def test_apply_unchanged_upcoming_cycle_after_reopen(self):
+        b = self.book
+        opened = datetime.now(timezone.utc)
+        start = opened + timedelta(seconds=5)
+        b.cycle_name.value = "Planned restart"
+        b.cycle_start.value = start.isoformat()
+        b.cycle_expiry.value = (opened + timedelta(hours=1)).isoformat()
+        b.start_cycle.click()
+        b.save_button.click()
+        with patch("readiness_model.utcnow", return_value=opened):
+            b.reload_button.click()
+        self.assertTrue(b.session.needs_new_cycle)
+        previous_revision = b.session.revision
+        previous_reading = copy.deepcopy(b.session.observations[b.check.value])
+        b.start_cycle.click()
+        self.assertFalse(b.session.needs_new_cycle, b.message.value)
+        self.assertEqual(b.session.revision, previous_revision + 1)
+        self.assertEqual(b.session.result(b.check.value, start)[0], "STALE")
+        observed = start + timedelta(seconds=1)
+        b.observed_at.value = observed.isoformat()
+        with patch("readiness_model.utcnow", return_value=observed):
+            b.submit.click()
+        self.assertEqual(
+            b.session.result(b.check.value, observed)[0], "PASS", b.message.value
+        )
+        self.assertIn(previous_reading, b.session.history)
 
 
 class CollectionFlowTests(unittest.TestCase):

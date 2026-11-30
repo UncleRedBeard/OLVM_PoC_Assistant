@@ -46,6 +46,7 @@ class DeploymentWorkbook:
         self.status, self.message = w.HTML(), w.HTML()
         self.forms = w.VBox()
         self.path = w.Text(description="Record path", layout=w.Layout(width="95%"))
+        self.path.observe(self.clear_preview, names="value")
         self.topology = w.Dropdown(
             options=[("Standalone practice", "standalone"), ("SHE practice", "she")]
         )
@@ -166,6 +167,7 @@ class DeploymentWorkbook:
             self._linked = self.b.session.to_dict()
             self._dirty.clear()
             self.render()
+            self.historical = None
         finally:
             self._updating = False
 
@@ -713,7 +715,13 @@ class DeploymentWorkbook:
             str(export_report(self.session, self.directory))
         )
 
+    def clear_preview(self, _=None):
+        if self.historical is not None:
+            self.historical = None
+            self.message.value = "Open the JSON at the current path to preview it."
+
     def load_current(self):
+        self.clear_preview()
         candidate = load_record(self.path.value)
         require(
             not self._dirty,
@@ -742,6 +750,7 @@ class DeploymentWorkbook:
         )
         self.guard_linked_drafts()
         self.commit(continue_b(self.historical["data"]))
+        self.message.value = "Continued the saved preparation. Record the intended deployment identities and choices."
 
     def guard_linked_drafts(self):
         self.b.sync_a()

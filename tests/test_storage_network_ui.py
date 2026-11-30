@@ -59,6 +59,46 @@ class StorageNetworkDraftTests(unittest.TestCase):
                 return found
         return None
 
+    def test_saved_deployment_preview_is_consumed_and_reopen_clears_it(self):
+        import json
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            p = self.panel(root)
+            saved = root / "storage.json"
+            saved.write_text(json.dumps(p.session.to_dict()))
+            seed = root / "deployment.json"
+            seed.write_text(json.dumps(p.session.base.to_dict()))
+            for open_own in (False, True):
+                p.path.value = str(seed)
+                self.button(p.view, "Open / preview record").click()
+                self.assertIsNotNone(p.historical, p.message.value)
+                if open_own:
+                    p.path.value = str(saved)
+                    self.button(p.view, "Open / preview record").click()
+                else:
+                    self.button(p.view, "Continue historical deployment").click()
+                active = p.session
+                self.assertTrue(p.historical is None, p.message.value)
+                self.button(p.view, "Continue historical deployment").click()
+                self.assertIs(p.session, active)
+            invalid = root / "invalid.json"
+            invalid.write_text("{")
+            original = seed.read_text()
+            for changed_path in (True, False):
+                seed.write_text(original)
+                p.path.value = str(seed)
+                self.button(p.view, "Open / preview record").click()
+                if changed_path:
+                    p.path.value = str(invalid)
+                    self.button(p.view, "Continue historical deployment").click()
+                    self.assertIs(p.session, active)
+                else:
+                    seed.write_text("{")
+                self.button(p.view, "Open / preview record").click()
+                self.button(p.view, "Continue historical deployment").click()
+                self.assertIs(p.session, active)
+
     def test_review_capture_does_not_discard_unfinished_outcome(self):
         with tempfile.TemporaryDirectory() as directory:
             p = self.panel(directory)

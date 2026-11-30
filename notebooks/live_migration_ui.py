@@ -219,7 +219,14 @@ class LiveMigrationWorkbook:
         button.on_click(click)
         return button
 
+    def clear_preview(self):
+        if self.preview is not None:
+            self.preview = None
+            self.message.value = "Open the JSON at the current path to preview it."
+
     def mark(self, group):
+        if group == "import":
+            self.clear_preview()
         if not self.updating:
             self.clear_steps()
             self.dirty.add(group)
@@ -887,6 +894,7 @@ class LiveMigrationWorkbook:
         return path
 
     def load_current(self):
+        self.clear_preview()
         self.settled(exclude="import")
         result = load_record(
             Path(self.import_path.value), self.clock(), self.origin.value
@@ -905,6 +913,7 @@ class LiveMigrationWorkbook:
             )
         else:
             self.install(result)
+            self.message.value = "<p>Reopened the saved migration. Review its action history and collect fresh observations in a new cycle.</p>"
 
     def continue_history(self):
         from template_vm_records import validate_payload
@@ -919,6 +928,7 @@ class LiveMigrationWorkbook:
             seed, self.clock(), self.retained + ([self.session] if self.session else [])
         )
         self.install(session)
+        self.message.value = "<p>Continued the saved test VM. In Identify move, verify the running guest and its source and destination hosts.</p>"
 
 
 class PoCWorkbook(TemplateWorkbook):

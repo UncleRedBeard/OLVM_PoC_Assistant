@@ -341,6 +341,7 @@ class TemplateVMWorkbook:
         self.path = w.Text(
             description="Local record path", style=STYLE, layout=full_layout()
         )
+        self.path.observe(self.clear_preview, names="value")
         self.stages = w.Tab(
             children=[
                 w.HTML(
@@ -456,6 +457,7 @@ class TemplateVMWorkbook:
         )
         self.render()
         self.refresh()
+        self.historical = None
 
     def start(self):
         self.settled()
@@ -1451,7 +1453,13 @@ class TemplateVMWorkbook:
         self.message.value = "<p>Exported " + escape(str(path)) + "</p>"
         return path
 
+    def clear_preview(self, _=None):
+        if self.historical is not None:
+            self.historical = None
+            self.message.value = "Open the JSON at the current path to preview it."
+
     def load_current(self):
+        self.clear_preview()
         candidate = load_record(self.path.value, self.clock(), self.origin.value)
         if isinstance(candidate, dict):
             self.historical = candidate
@@ -1476,6 +1484,7 @@ class TemplateVMWorkbook:
             "Preview a valid schema5 first.",
         )
         self.install(continue_storage(self.historical["data"], self.clock()))
+        self.message.value = "<p>Continued the saved storage and network record. Open Intended plan to verify the OVA and guest assignments.</p>"
 
 
 class PoCWorkbook(StorageWorkbook):

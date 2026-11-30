@@ -348,10 +348,7 @@ def validate_profiles(plan: dict, profiles: object) -> None:
 
 def restore_a(raw: dict) -> Session:
     """Validate without replacing raw historical times with reopen metadata."""
-    checked = Session.from_dict(raw)
-    for key in ("revision", "invalidated_at", "needs_new_cycle"):
-        setattr(checked, key, deepcopy(raw[key]))
-    return checked
+    return Session.from_dict(raw, reopen=False)
 
 
 class PreparationSession:

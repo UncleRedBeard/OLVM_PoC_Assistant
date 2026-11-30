@@ -938,6 +938,7 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
         return path
 
     def load_current(self):
+        self.clear_preview()
         from host_maintenance_records import load_record
 
         self.settled(exclude="import")
@@ -960,6 +961,7 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
             )
         else:
             self.install(result)
+            self.message.value = "<p>Reopened the saved maintenance record. Review the host return and guest history before collecting current evidence.</p>"
 
     def continue_history(self, practice=False):
         from live_migration_records import validate_payload
@@ -992,6 +994,7 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
                 "This practice timeline requires the SHE handoff with both VMs on host01.",
             )
         self.install(candidate, practice_at=now if practice else None)
+        self.message.value = "<p>Continued the saved migration. In Select host, verify the maintenance host, peer and current VM placement.</p>"
 
 
 class PoCWorkbook(MigrationWorkbook):

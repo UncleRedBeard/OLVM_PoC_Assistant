@@ -318,3 +318,33 @@ class SheGuestTests(unittest.TestCase):
                 ui.plan_form.value()["guest"]["marker"]["expected_sha256"],
                 MARKER_SHA256,
             )
+            recorded = ui.session
+            dict(buttons(ui.view))["Continue saved storage record"].click()
+            self.assertIs(ui.session, recorded)
+            self.assertEqual(ui.session.plan, self.guest.plan)
+            saved = Path(directory) / "guest.json"
+            saved.write_text(json.dumps(recorded.to_dict()))
+            dict(buttons(ui.view))["Open / preview record"].click()
+            self.assertIsNotNone(ui.historical)
+            ui.path.value = str(saved.resolve())
+            dict(buttons(ui.view))["Open / preview record"].click()
+            self.assertTrue(ui.historical is None, ui.message.value)
+            reopened = ui.session
+            dict(buttons(ui.view))["Continue saved storage record"].click()
+            self.assertIs(ui.session, reopened)
+            invalid = Path(directory) / "invalid.json"
+            invalid.write_text("{")
+            original = path.read_text()
+            for changed_path in (True, False):
+                path.write_text(original)
+                ui.path.value = str(path)
+                dict(buttons(ui.view))["Open / preview record"].click()
+                if changed_path:
+                    ui.path.value = str(invalid)
+                    dict(buttons(ui.view))["Continue saved storage record"].click()
+                    self.assertIs(ui.session, reopened)
+                else:
+                    path.write_text("{")
+                dict(buttons(ui.view))["Open / preview record"].click()
+                dict(buttons(ui.view))["Continue saved storage record"].click()
+                self.assertIs(ui.session, reopened)

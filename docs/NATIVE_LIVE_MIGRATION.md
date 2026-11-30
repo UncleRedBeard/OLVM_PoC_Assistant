@@ -33,7 +33,7 @@ no Engine move, HA/failover or maintenance procedure.
 
 ## Two-node SHE from the saved test VM
 
-Open **Live migration → Record path → Open record → Continue qualified schema6 preview** with the JSON saved in **Template and test VM**. If the qualified guest is active in the same kernel, use **Continue qualified template/VM**. In the Task 25 example, the test VM runs on host02 and the Manager runs on host01. Read the VM and host IDs from your own record. The tab shows the commands and capture fields for each step.
+Open **Live migration → Record path → Open record → Continue qualified schema6 preview** with the JSON saved in **Template and test VM**. If the qualified guest is active in the same kernel, use **Continue qualified template/VM**. In the two-node walkthrough, the test VM runs on host02 and the Manager runs on host01. Read the VM and host IDs from your own record. The tab shows the commands and capture fields for each step.
 
 1. In **Identify move**, verify the guest and its boot ID, source, selected peer, Manager VM and separate Engine domain. Record the plan. In **Check both hosts** open a baseline cycle.
 2. In **Establish guest baseline** collect LM01 from both HA clients. Run the displayed `hostname -f` and `sudo hosted-engine --vm-status` on each physical host. In the portal verify the IDs and states. In LM02 compare the host headroom with the incoming guest, the protected peer reserve for Manager failover, and the site reserve. In LM03 verify the VM-data domain and guest network on both hosts and check both directions of the actual migration path. Complete LM04 in the test guest.
@@ -51,8 +51,7 @@ the test VM running. In **Live migration**, select **Continue qualified template
 For a saved VM record, use **Record path → Open record → Continue qualified schema6 preview**.
 
 If only VM evidence is due, reopen the saved JSON in **Template and test VM**,
-open a fresh verification cycle and collect the due observations. The published
-Task 20 practice example retains an earlier file-probe issue. If its resolution
+open a fresh verification cycle and collect the due observations. If the guest record has an earlier file-probe issue whose resolution
 is stale, select **Native reviews, outcomes and bindings → Recover ended probe**,
 choose the original file probe and issue, and review a fresh file probe with a new
 request ID. Record its actual result and new TV07 reading, then record the

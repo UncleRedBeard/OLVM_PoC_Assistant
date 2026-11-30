@@ -30,7 +30,9 @@ Guide customers through native Oracle Linux Virtualization Manager (OLVM) instal
 4. **Open and run:** open [notebooks/olvm_poc_assistant.ipynb](notebooks/olvm_poc_assistant.ipynb), select the `.venv` kernel, read the introduction, and run the code cell below **Start the interactive readiness workflow**.
 5. **Choose your deployment:** in **Checkpoint A → 1 · Plan**, select **three-node standalone Manager (preferred)** or **two-node self-hosted engine (SHE)**. The matching architecture diagram appears. Follow the notebook guidance, or use a clearly labeled synthetic practice scenario to explore it.
 
-For the **two-node SHE walkthrough**, select SHE in a blank plan and expand **Practice by hand · two-node SHE build sheet**. Follow Checkpoint A and B, then **Deploy and verify**. Host01 creates the Manager VM. Host02 joins through **Hosted Engine → Deploy**. Finish by verifying the same healthy Manager and both host rows showing **Up**.
+**Trying the companion for the first time?** Choose **three-node standalone Manager** and open **Practice by hand · sample build sheet and first check** in **1 · Plan**. Enter the example in the blank form. In **2 · Checks**, choose the synthetic evidence origin before entering practice readings. Carry the same plan forward using each tab's continuation control. Starting a separate synthetic scenario creates a different practice history.
+
+**To try two-node SHE afterward**, save the standalone JSON and copy its full path. Restart the notebook kernel, run the startup cell and confirm **Choose deployment…** appears. Select SHE and open **Practice by hand · two-node SHE build sheet**. Host01 creates the Manager VM. Host02 joins through **Hosted Engine → Deploy**. Verify the same healthy Manager and both **Up** host rows before continuing. [Saving and resuming a walkthrough](#records-and-sharing)
 
 **Ready to begin:** the deployment dropdown and selected architecture are visible. Administrators run native OLVM actions outside the notebook and supply their results; the notebook records and evaluates evidence. For missing modules or widget controls, see the [setup troubleshooting tips](docs/GETTING_STARTED_JUPYTER.md#open-the-notebook).
 
@@ -38,11 +40,15 @@ For the **two-node SHE walkthrough**, select SHE in a blank plan and expand **Pr
 
 **Continue from both hosts Up.** For the standalone or two-node SHE NFS walkthrough, return to Checkpoint B and prepare the assigned VM-data export on each host. Reconcile the deployment, then use **Storage and networks** to create one NFS data domain, verify both managed connections, define the VM network and vNIC profile, and map host01 and host02 in order. Each check shows what to run or click and which fields take the results. On SHE, open the saved deployment in **Storage and networks → Open / preview record → Continue historical deployment**. Keep the Manager’s Engine domain separate from VM data. Before and after each host change, use both hosts’ HA reports to verify where the Manager is running. Synthetic practice finishes with host-side evidence for both hosts.
 
+**Create and test the guest on either topology.** In **Template and test VM**, choose **Continue Storage and networks**. If you saved and restarted, use **Open / preview record → Continue saved storage record** with your storage JSON. Verify the Oracle Linux OVA against its published checksum, import the template, and create and boot a distinct test VM. Verify its disk, filesystem, DNS and endpoint, then save the JSON with the guest’s host and boot ID. [Template and test VM walkthrough](docs/NATIVE_TEMPLATE_VM.md)
+
+**Finish three-node standalone.** With the tested guest on host01, choose **Live migration → Continue qualified template/VM**. Move it to host02 and verify the same boot and healthy guest there. In **Host maintenance**, continue the qualified migration, confirm host01 is clear, put it into Maintenance and return it to **Up**. Verify the guest stayed on host02. [Live migration walkthrough](docs/NATIVE_LIVE_MIGRATION.md#1-identify-the-intended-move) · [Standalone host maintenance walkthrough](docs/NATIVE_HOST_MAINTENANCE.md#continue-the-three-node-standalone-exercise)
+
 Record the canonical Manager portal address and path. Keep sign-in redirects, credentials and URL tokens out of evidence. Older JSON records preserve the original evidence and belong in approved private storage.
 
 ## Current capabilities
 
-**Move the running guest on two-node SHE.** Open **Live migration → Record path → Open record → Continue qualified schema6 preview** with your saved test-VM JSON. The Task 25 example starts on host02. Follow the two HA readings and memory checks, start the guest and independent observer monitors, then review one move to host01 alongside the resident Manager. Verify the original boot, storage, DNS and endpoint after the move. Save the JSON and export the HTML to retain the observed results. [Live migration walkthrough](docs/NATIVE_LIVE_MIGRATION.md)
+**Move the running guest on two-node SHE.** Open **Live migration → Record path → Open record → Continue qualified schema6 preview** with your saved test-VM JSON. In the SHE walkthrough the test guest starts on host02. Follow the two HA readings and memory checks, start the guest and independent observer monitors, then review one move to host01 alongside the resident Manager. Verify the original boot, storage, DNS and endpoint after the move. Save the JSON and export the HTML to retain the observed results. [Live migration walkthrough](docs/NATIVE_LIVE_MIGRATION.md)
 
 **Return host02 to service on two-node SHE.** Open the saved migration in **Host maintenance**. Follow the host02 already-clear route with the guest and Manager on host01. The notebook supplies the commands, portal steps and fields for verifying both hosts before, during and after the cycle. The saved synthetic example can run on its original practice timeline. [SHE maintenance walkthrough](docs/NATIVE_HOST_MAINTENANCE.md#continue-the-two-node-she-exercise)
 
@@ -93,6 +99,19 @@ The working release order is **general OLVM installation first**, followed by a 
 Each installation step should explain its purpose, prerequisites, operator decisions, native action, expected observations, verification, and safe stopping/recovery boundaries. A successful command or healthy status alone is not acceptance evidence.
 
 ## Records and sharing
+
+Save in the tab where you last recorded evidence. Copy the full **JSON** path from the save confirmation before exporting HTML. Keep the topology and stage with that path, for example, “Standalone — tested VM” or “SHE — host02 returned Up.” The JSON resumes the session. The HTML is a readable snapshot.
+
+| Tab that saved the record | Save | Resume in a freshly run notebook |
+| --- | --- | --- |
+| Checkpoint A → 3 · Review and files | Save new record | Choose its JSON filename under **Saved local record**, then **Reopen selected** |
+| Checkpoint B → 5 · Review and files | Save new B record | Paste the JSON path in **Local record path**, then **Open local record** |
+| Deploy and verify | Save new local record | Paste the JSON path, then **Open record / preview** |
+| Storage and networks | Save new record | Paste the JSON path, then **Open / preview record** |
+| Template and test VM | Save new record | Paste the JSON path in **Local record path**, then **Open / preview record** |
+| Live migration or Host maintenance | Save JSON | Paste the JSON path into the same tab, then **Open record** |
+
+After reopening, check the saved host and guest identities and action history. Start a new observation cycle and collect the current readings requested by that tab. Leave completed native actions in history. To advance directly from a qualified saved stage, use the *next* tab's preview and continuation controls as described in its walkthrough.
 
 Keep populated worksheets, credentials, environment inventories, logs, native answer files, and customer correspondence in approved operational storage outside this project. References here describe reusable material; they do not authorize publication or reuse of customer records.
 
@@ -190,7 +209,7 @@ A postcheck identifies one native execution. An explicit action subject selects 
 
 ## Live migration continuation
 
-On the three-node standalone path, leave the Task 20 VM running and choose **Live migration → Continue qualified template/VM**. The six stages show both hosts’ checks, guest commands, a bounded monitor and the reviewed Manager clicks for one move to the peer. After the move, record the actual host and boot ID, a fresh filesystem readback, DNS answers and an endpoint result. **Review evidence** distinguishes the move outcome from sampled interruptions and missing observations.
+On the three-node standalone path, leave your tested Oracle Linux VM running and choose **Live migration → Continue qualified template/VM**. The six stages show both hosts’ checks, guest commands, a bounded monitor and the reviewed Manager clicks for one move to the peer. After the move, record the actual host and boot ID, a fresh filesystem readback, DNS answers and an endpoint result. **Review evidence** distinguishes the move outcome from sampled interruptions and missing observations.
 
 The sixth tab implements the approved six-stage migration workflow and schema 7 for standalone Manager and SHE. The corrected combined suite passed 325 offline tests; native VS Code validation completed on 21 November 2026. Direct entry recorded failed/corrected host eligibility and review metadata. Native review submission rejected the stale-baseline fixture and accepted the fresh-source fixture. A fixture-prepared same-operation progress report was inspected and submitted through the native form. Fixture-assisted exercises covered both topologies, interruption and missing-coverage outcomes, boot changes, and retained issue/correction history. Independent drafts and rejected imports preserved the active record. An actual kernel restart/reopen retained the original migration and VM start, made current destination evidence stale, and required fresh observations/probes to restore **Practice only** completion. The actual main notebook ran with six tabs and both selected architecture diagrams. The standalone, SHE and retained-issue-history HTML reports were manually confirmed readable; saved JSON and HTML were independently replayed and compared.
 

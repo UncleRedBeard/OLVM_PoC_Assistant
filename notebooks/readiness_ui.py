@@ -205,13 +205,13 @@ class ReadinessWorkbook:
         checks_view = widgets.VBox(
             [
                 paragraph(
-                    "<h2>Guided checks</h2><p>Select a group, then a specific check and target. Inspect the indicated external system yourself and return only the minimal observations. No notebook control connects to a host or performs preparation. A manual PASS cannot override known mismatches or missing qualification.</p>"
+                    "<h2>Guided checks</h2><p>Select a group, check and target. Choose the evidence origin before entering readings. Changing the origin clears the input fields so earlier readings keep their original source. Inspect the indicated system and enter the requested observations. A manual PASS cannot override a mismatch or missing qualification.</p>"
                 ),
                 self.group,
                 self.check,
                 self.guidance,
-                self.evidence_controls,
                 self.origin,
+                self.evidence_controls,
                 self.observed_at,
                 self.observation_help,
                 self.outcome,
@@ -471,7 +471,8 @@ class ReadinessWorkbook:
             return
         if not self._cycle_dirty:
             self.session.revision += 1
-            self.session.invalidated_at = utcnow().isoformat()
+            if not self.session.needs_new_cycle:
+                self.session.invalidated_at = utcnow().isoformat()
         self._cycle_dirty = True
         self._render()
 
@@ -783,7 +784,23 @@ class ReadinessWorkbook:
                 )
             if not re.fullmatch(r"poc-[0-9a-f]{12}\.json", self.files.value):
                 raise ValueError("Choose a saved local record.")
-            payload = read_payload(self.session_dir / self.files.value)
+            path = self.session_dir / self.files.value
+            payload = read_payload(path)
+            stage_by_schema = {
+                3: "Checkpoint B · Preparation → Open local record",
+                4: "Deploy and verify → Open record / preview",
+                5: "Storage and networks → Open / preview record",
+                6: "Template and test VM → Open / preview record",
+                7: "Live migration → Open record",
+                8: "Host maintenance → Open record",
+            }
+            schema = payload.get("schema") if isinstance(payload, dict) else None
+            if type(schema) is int and schema in stage_by_schema:
+                self._tell(
+                    f"To resume this stage, paste {path} into the record path under "
+                    f"{stage_by_schema[schema]}. Your Checkpoint A record is still active."
+                )
+                return
             if (
                 isinstance(payload, dict)
                 and type(payload.get("schema")) is int

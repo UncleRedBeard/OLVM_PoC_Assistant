@@ -371,6 +371,7 @@ class Session:
     invalidated_at: str = ""
     needs_new_cycle: bool = False
     pending_keys: set[str] = field(default_factory=set, repr=False)
+    _reopened_at: datetime | None = field(default=None, init=False, repr=False)
 
     def configure(self, plan: dict, now: datetime | None = None) -> None:
         validate_plan(plan)
@@ -390,12 +391,14 @@ class Session:
             raise ValueError(
                 "Name the cycle and supply timezone-aware start/expiry, with expiry after start."
             )
-        if self.needs_new_cycle and start < stamp(self.invalidated_at):
+        if self.needs_new_cycle and start < (
+            self._reopened_at or stamp(self.invalidated_at)
+        ):
             raise ValueError(
                 "A reopened record requires a new cycle starting at or after it was reopened."
             )
         cycle = {"id": name, "start": start.isoformat(), "expiry": expiry.isoformat()}
-        if cycle != self.cycle:
+        if self.needs_new_cycle or cycle != self.cycle:
             self.revision += 1
             self.cycle = cycle
             self.needs_new_cycle = False
@@ -701,7 +704,9 @@ class Session:
         )
 
     @classmethod
-    def from_dict(cls, data: object, now: datetime | None = None) -> Session:
+    def from_dict(
+        cls, data: object, now: datetime | None = None, *, reopen: bool = True
+    ) -> Session:
         if (
             not shape(
                 data,
@@ -781,9 +786,11 @@ class Session:
                 }
             )
         )
-        result.revision += 1  # Imported conclusions are always historical.
-        result.invalidated_at = (now or utcnow()).isoformat()
-        result.needs_new_cycle = True
+        if reopen:
+            result.revision += 1
+            result._reopened_at = now or utcnow()
+            result.invalidated_at = result._reopened_at.isoformat()
+            result.needs_new_cycle = True
         return result
 
 

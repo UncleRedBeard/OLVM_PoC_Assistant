@@ -318,6 +318,7 @@ class PreparationWorkbook:
         self.path = w.Text(
             description="Local record path", style=STYLE_DESC, layout=FULL
         )
+        self.path.observe(self.clear_preview, names="value")
         self.save = self.button("Save new B record", self.save_current)
         self.load = self.button("Open local record", self.load_current)
         self.migrate = self.button(
@@ -562,6 +563,7 @@ class PreparationWorkbook:
         self.session = candidate
         self._dirty.clear()
         self.render()
+        self.historical = None
 
     def a_settled(self):
         require(
@@ -1126,7 +1128,13 @@ class PreparationWorkbook:
         path = export_report(self.session, self.session_dir)
         self.message.value = "Static HTML report: " + escape(str(path))
 
+    def clear_preview(self, _=None):
+        if self.historical is not None:
+            self.historical = None
+            self.message.value = "Open the JSON at the current path to preview it."
+
     def load_current(self):
+        self.clear_preview()
         self.settled()
         candidate = load_record(Path(self.path.value))
         if isinstance(candidate, PreparationSession):
@@ -1156,6 +1164,7 @@ class PreparationWorkbook:
                 restore_a(self.historical["data"]), historical=True
             )
         )
+        self.message.value = "Created a preparation draft from the saved readiness plan. Review the historical evidence and collect current readings."
 
     def fill_practice(self):
         self.settled()
