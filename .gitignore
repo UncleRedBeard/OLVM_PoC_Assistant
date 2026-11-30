@@ -141,3 +141,10 @@
 !/tests/test_she_host_maintenance.py
 !/tests/test_next_day_storage.py
 !/tests/test_host_maintenance_save_recovery.py
+
+# Illustrated Companion documentation; only the three synthetic widget crops.
+!/docs/images/
+/docs/images/*
+!/docs/images/ova-output-fields.png
+!/docs/images/she-host-health.png
+!/docs/images/next-day-migration.png
