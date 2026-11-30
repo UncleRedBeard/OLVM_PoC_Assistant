@@ -808,12 +808,11 @@ class Operations:
                         return False
         cycle = self.resolve_ref(receipt["cycle_ref"], ("cycle",))
         upstream_ref = cycle["upstream_ref"]
-        snapshot = (
-            self.seed.base.to_dict()
+        cutoff = (
+            len(self.seed.base._data["storage_networking"]["events"])
             if upstream_ref["owner"] != self.owner
-            else self.resolve_ref(upstream_ref, ("upstream-refresh",))["record"]
+            else self.resolve_ref(upstream_ref, ("upstream-refresh",))["storage_cutoff"]
         )
-        cutoff = len(snapshot["storage_networking"]["events"])
         if any(
             c["sequence"] > cutoff
             and (c["effective_at"] is None or stamp(c["effective_at"]) <= start)

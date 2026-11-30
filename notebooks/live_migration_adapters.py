@@ -12,13 +12,11 @@ def reference_inventory(data):
     """Index retained event/row IDs by record owner, never by display name."""
     result = {}
 
-    def visit_she_seed(seed):
+    def visit_lineage(storage, seed=None, migration=None):
         # Compact events belong to their upstream journal even when stored
         # inside an outer reconciliation. Index each one under its real owner.
-        storage = seed["base"]
         deployment = storage["base"]
         preparation = deployment["preparation"]
-        visit(preparation)
 
         def visit_deployment(event):
             nonlocal preparation
@@ -34,19 +32,42 @@ def reference_inventory(data):
 
         def visit_storage(event):
             if event["kind"] == "base-reconcile":
-                for item in event["payload"]["events"]:
-                    visit_deployment(item)
+                payload = event["payload"]
+                if "record" in payload:
+                    visit_deployment_record(payload["record"])
+                else:
+                    for item in payload["events"]:
+                        visit_deployment(item)
             visit_event(event, storage["record_id"], "base-reconcile")
 
-        for event in deployment["deployment"]["events"]:
-            visit_deployment(event)
-        for event in storage["storage_networking"]["events"]:
-            visit_storage(event)
-        for event in seed["template_vm"]["events"]:
-            if event["kind"] == "upstream-reconcile":
-                for item in event["payload"]["events"]:
-                    visit_storage(item)
-            visit_event(event, seed["record_id"], "upstream-reconcile")
+        def visit_deployment_record(record):
+            nonlocal preparation
+            preparation = record["preparation"]
+            visit(preparation)
+            for item in record["deployment"]["events"]:
+                visit_deployment(item)
+
+        def visit_storage_record(record):
+            visit_deployment_record(record["base"])
+            for item in record["storage_networking"]["events"]:
+                visit_storage(item)
+
+        visit_storage_record(storage)
+        for record, extension, refresh in (
+            (seed, "template_vm", "upstream-reconcile"),
+            (migration, "live_migration", "upstream-refresh"),
+        ):
+            if record is None:
+                continue
+            for event in record[extension]["events"]:
+                if event["kind"] == refresh:
+                    payload = event["payload"]
+                    if "record" in payload:
+                        visit_storage_record(payload["record"])
+                    else:
+                        for item in payload["events"]:
+                            visit_storage(item)
+                visit_event(event, record["record_id"], refresh)
 
     def visit_event(event, owner, nested_kind):
         if event["kind"] == nested_kind:
@@ -56,11 +77,24 @@ def reference_inventory(data):
 
     def visit(value, owner=None):
         if isinstance(value, dict):
+            if value.get("schema") == 7 and any(
+                event["kind"] == "upstream-refresh" and "events" in event["payload"]
+                for event in value["live_migration"]["events"]
+            ):
+                seed = value["base"]
+                visit_lineage(seed["base"], seed, value)
+                return
             if (
                 value.get("schema") == 6
                 and value.get("template_vm", {}).get("ruleset") == SHE_RULESET
             ):
-                visit_she_seed(value)
+                visit_lineage(value["base"], value)
+                return
+            if value.get("schema") == 5 and any(
+                event["kind"] == "base-reconcile" and "events" in event["payload"]
+                for event in value["storage_networking"]["events"]
+            ):
+                visit_lineage(value)
                 return
             if "schema" in value and "record_id" in value:
                 owner = value["record_id"]

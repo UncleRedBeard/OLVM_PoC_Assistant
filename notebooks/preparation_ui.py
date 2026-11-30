@@ -448,6 +448,10 @@ class PreparationWorkbook:
     def a_fingerprint(self):
         return json.dumps(self.a.session.to_dict(), sort_keys=True)
 
+    def cycle_expired(self):
+        expiry = self.session.cycle["expiry"]
+        return bool(expiry and stamp(expiry) <= utcnow())
+
     def sync_a(self):
         if self._linked_a is None or self.session is None:
             return
@@ -456,7 +460,8 @@ class PreparationWorkbook:
             or self.a_fingerprint() != self._linked_a
         )
         if changed and not self._a_changed:
-            self.session.invalidate()
+            if not self.cycle_expired():
+                self.session.invalidate()
             self._a_changed = True
         if self._a_changed:
             self.session.pending = True
@@ -489,6 +494,7 @@ class PreparationWorkbook:
             self.session
             and section in ("evidence", "profile", "cycle")
             and section not in self._dirty
+            and not self.cycle_expired()
         ):
             if section == "evidence":
                 # Drafts already block the entire review. Filling a previously
@@ -500,8 +506,16 @@ class PreparationWorkbook:
                 # For SHE, the two host-specific Engine P04 rows must be renewable
                 # independently. Drafts block reviews until settled. submit()
                 # advances the revision when the actual facts or origin change.
+                row = self.session.observations.get(self.check.value, {})
+                binding = row.get("binding", {})
+                prior_cycle = bool(row) and (
+                    binding.get("cycle_id") != self.session.cycle["id"]
+                    or binding.get("cycle_start") != self.session.cycle["start"]
+                    or binding.get("cycle_expiry") != self.session.cycle["expiry"]
+                )
                 if (
-                    not first_walkthrough_entry
+                    not prior_cycle
+                    and not first_walkthrough_entry
                     and self.session.plan["topology"] != "she"
                 ):
                     self.session._data["revision"] += 1

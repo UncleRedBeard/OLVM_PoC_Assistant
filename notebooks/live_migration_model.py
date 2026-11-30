@@ -6,7 +6,7 @@ from readiness_model import stamp, utcnow
 from template_vm_catalog import validate, REF
 from template_vm_records import validate_payload as validate_seed
 from storage_network_records import validate_payload as validate_upstream
-from storage_network_model import all_origins
+from storage_network_model import all_origins, digest
 from live_migration_catalog import (
     RULESET,
     STANDALONE_RULESET,
@@ -199,6 +199,25 @@ class LiveMigrationSession(Operations, Assessment):
         from live_migration_records import check_bounds, owner_inventory
 
         now = now or utcnow()
+        if (
+            kind == "upstream-refresh"
+            and isinstance(payload, dict)
+            and set(payload) == {"record"}
+        ):
+            before = self.upstream.to_dict()
+            incoming = payload["record"]
+            require(
+                isinstance(incoming, dict)
+                and isinstance(incoming.get("storage_networking"), dict)
+                and isinstance(incoming["storage_networking"].get("events"), list),
+                "Expected a schema5 storage record.",
+            )
+            prior_count = len(before["storage_networking"]["events"])
+            payload = dict(
+                events=incoming["storage_networking"]["events"][prior_count:],
+                previous_digest=digest(before),
+                new_digest=digest(incoming),
+            )
         event = dict(
             id=identifier(),
             seq=len(self.events) + 1,
@@ -418,7 +437,15 @@ class LiveMigrationSession(Operations, Assessment):
 
     def _refresh(self, e, at):
         old = self.upstream.to_dict()
-        new = e["record"]
+        if "record" in e:
+            new = e["record"]
+        else:
+            new = self.upstream.to_dict()
+            new["storage_networking"]["events"].extend(e["events"])
+            require(
+                digest(old) == e["previous_digest"] and digest(new) == e["new_digest"],
+                "Refresh must continue the exact storage owner, base and event history.",
+            )
         candidate = validate_upstream(new, at)
         require(
             {k: v for k, v in old.items() if k != "storage_networking"}
@@ -440,6 +467,7 @@ class LiveMigrationSession(Operations, Assessment):
             self.ancestry_contexts,
         )
         self.upstream = candidate
+        e["storage_cutoff"] = len(updated["events"])
         self.upstream_ref = self.ref(e["id"])
         self.needs_cycle = True
 
@@ -555,12 +583,12 @@ class LiveMigrationSession(Operations, Assessment):
 
     def monitor_budget(self):
         """Current observation slots and the minimum rows still needed before a clean finish."""
-        from live_migration_records import counts, CAPS
+        from live_migration_records import counts, CAPS, storage_form
 
         key = len(self.events)
         cached = getattr(self, "_monitor_budget_cache", None)
         if cached is None or cached[0] != key:
-            used = counts(self._data)["observations"]
+            used = counts(storage_form(self._data))["observations"]
             self._monitor_budget_cache = (key, used)
         else:
             used = cached[1]

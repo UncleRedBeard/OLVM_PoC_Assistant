@@ -11,6 +11,7 @@ from template_vm_catalog import (
     ID,
     REF,
     REFS,
+    digest,
     EVIDENCE,
     COMPARISON,
     CONTEXT,
@@ -376,6 +377,14 @@ def validate_event(event, current=False, she=False):
     )
     p = event["payload"]
     schema = PAYLOADS[event["kind"]]
+    if event["kind"] == "upstream-refresh" and "events" in p:
+        schema = dict(
+            events=lambda v: require(
+                isinstance(v, list), "Expected storage event suffix."
+            ),
+            previous_digest=digest,
+            new_digest=digest,
+        )
     if event["kind"] == "reopen" and "ruleset" in p:
         schema = dict(schema, ruleset=enum(STANDALONE_RULESET, SHE_RULESET))
     validate(p, schema)

@@ -11,6 +11,15 @@ from standalone_guide import commands
 import standalone_template_vm_guide as tv
 
 HANDOFF = """<p><b>Start with your running Oracle Linux test VM.</b> In Template and test VM check that TV01–TV10 pass, settle drafts and leave the VM Up. Select Live migration → Continue qualified template/VM. For saved JSON, enter its path in Live migration → Record path → Open record → Continue qualified schema6 preview. For the two-node SHE walkthrough, use the Task 25 save with the guest on host02 and the Manager on host01. The practice buttons open separate examples.</p>
+<details><summary>I already moved the VM and the maintenance handoff says STALE</summary>
+<p>Open the completed migration JSON here. Check the VM ID, its original boot and its recorded destination.
+If storage has expired, click <b>Save retained storage JSON</b>, open that file in <b>Storage and networks</b>,
+and follow its instructions to renew A, B, deployment and each host’s storage and network readbacks.
+Save the renewed storage JSON. Here select <b>upstream-refresh → Schema5 record path → Record exact schema5 refresh</b>.</p>
+<p>Record a new <b>destination</b> cycle within the current upstream horizon. Recollect LM01–03 on the Manager and both hosts.
+Verify the guest’s actual host, boot and attached storage in LM06–07. Review a new file probe, capture its outcome and record LM08.
+Collect LM09, then review a fresh endpoint probe and record LM10 for each endpoint. Keep the original migration task and LM11 samples.
+Click <b>Save JSON</b> and open this new path in <b>Host maintenance → Open record → Continue qualified schema7 preview</b>.</p></details>
 <details><summary>My saved VM checks have expired</summary><p>Open the schema 6 JSON in Template and test VM → Local record path → Open / preview record. Read its blockers. This loads the VM tab only. For each due upstream dependency, use that deployment’s matching saved records in the same workbook:</p>
 <ol><li>Checkpoint A → Saved local record → choose its schema 2 file → Reopen selected. Apply a new observation window and collect the due A rows.</li>
 <li>Checkpoint B → Open local record with the matching schema 3 file. Settle A/B drafts, select Refresh current A dependencies, start a fresh cycle and collect due preparation facts.</li>

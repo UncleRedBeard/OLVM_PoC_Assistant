@@ -79,6 +79,7 @@
 !/notebooks/live_migration_model.py
 !/notebooks/live_migration_operations.py
 !/notebooks/live_migration_practice.py
+!/notebooks/migration_snapshot.py
 !/notebooks/live_migration_records.py
 !/notebooks/live_migration_ui.py
 !/tests/test_live_migration.py
@@ -87,6 +88,7 @@
 
 !/notebooks/live_migration_forms.py
 !/tests/test_live_migration_operations.py
+!/tests/test_migration_snapshot.py
 !/tests/test_live_migration_records.py
 !/tests/test_live_migration_boundaries.py
 !/tests/test_live_migration_review_evidence.py
@@ -137,3 +139,5 @@
 
 !/tests/test_she_live_migration.py
 !/tests/test_she_host_maintenance.py
+!/tests/test_next_day_storage.py
+!/tests/test_host_maintenance_save_recovery.py

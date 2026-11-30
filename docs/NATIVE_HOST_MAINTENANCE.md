@@ -37,6 +37,14 @@ Open **Host maintenance → Record path → Open record** with your migration JS
 
 The new SHE continuation validates the embedded migration against its own 1,000-observation limit. The new maintenance segment has a separate 1,000-observation limit. It charges every new occurrence, including copied snapshots, samples and both named HA readings. The entire JSON still has a 4 MiB limit. Other record-wide caps apply across the complete history. If a limit prevents further work, keep the last complete file and original observations for review.
 
+## Reopen after an overnight break or a size warning
+
+For a completed migration, open its JSON in **Host maintenance** and choose **Continue qualified schema7 preview**. A message listing stale migration checks means the current handoff needs fresh evidence. Follow the [next-day migration steps](NATIVE_LIVE_MIGRATION.md#resume-the-day-after-a-completed-migration). After renewal, verify the selected host, the peer, and the original guest and boot. In the standalone exercise select host01 while the guest runs on host02. In the SHE exercise select host02 while the guest and Manager run on host01.
+
+The JSON file limit is **4,194,304 bytes**. Choose **Save JSON** and keep the path shown after a successful save. If **Record** rejects a new entry at the size limit, its draft is still on screen. Copy the new observations into your issue notes before restarting. If **Save JSON** reports a failure, use the last successful JSON path shown in the message. An HTML export is a report for reading.
+
+To recover, restart the project kernel, run the notebook, paste that JSON path into **Host maintenance → Record path** and select **Open record**. Compare the host, VM and last recorded event with your notes. If there is room for a reopen event, the record opens for further work. A full file can open as a read-only history. Keep that JSON and the new observations together for the SC. If this maintenance session has no saved JSON yet, retain its upstream migration JSON.
+
 ## Sources and qualification
 
 See S55–S59 in [Sources](SOURCES.md#planned-host-maintenance-primary-sources),

@@ -17,6 +17,7 @@ from template_vm_ui import (
 )
 from template_vm_catalog import COMPARISON
 from storage_network_model import digest
+from storage_network_records import save_record as save_storage_record
 from live_migration_forms import MigrationForm
 from live_migration_catalog import PAYLOADS, CHECKS, LABELS, observation_schema
 from live_migration_model import LiveMigrationSession
@@ -71,11 +72,14 @@ def form_initial(schema):
 
 
 class LiveMigrationWorkbook:
+    record_schema = 7
+
     def __init__(self, directory, template, clock=utcnow):
         self.directory = Path(directory)
         self.tv = template
         self.clock = clock
         self.session = None
+        self.last_json = None
         self.preview = None
         self.retained = []
         self.dirty = set()
@@ -265,6 +269,7 @@ class LiveMigrationWorkbook:
         require(not self.linked_pending(), "Settle linked upstream drafts first.")
 
     def check_link(self):
+        self.check_editable_preview()
         require(not self.linked_pending(), "Settle linked upstream drafts first.")
         if self.linked_digest and self.tv and self.tv.session:
             require(
@@ -282,6 +287,7 @@ class LiveMigrationWorkbook:
         if self.session:
             self.retained.append(self.session.to_dict())
         self.session = session
+        self.last_json = None
         self.preview = None
         self.forms = {}
         self.reset_sample_log()
@@ -406,7 +412,19 @@ class LiveMigrationWorkbook:
         self.cycle_panel = self.draft_panel(
             "cycle", PAYLOADS["cycle"], cycle, lambda: self.submit("cycle")
         )
-        self.stage_controls[1].children = (self.cycle_panel,)
+        self.stage_controls[1].children = (
+            w.HTML(
+                "<p>To renew expired prerequisites, save the storage record held by this "
+                "migration. Copy the displayed path into <b>Storage and networks</b> "
+                "and click <b>Open / preview record</b>. Follow the renewal instructions "
+                "there and click <b>Save new record</b>. In <b>Review and migrate</b>, "
+                "set <b>Record event</b> to <b>upstream-refresh</b>, paste the new path "
+                "into <b>Schema5 record path</b>, and click "
+                "<b>Record exact schema5 refresh</b>.</p>"
+            ),
+            self.button("Save retained storage JSON", self.save_retained_storage),
+            self.cycle_panel,
+        )
         self.stage_controls[2].children = (
             w.HTML(
                 "<p>New observation editors have blank collection times and unverified comparisons. Original facts remain in Review evidence.</p>"
@@ -759,7 +777,7 @@ class LiveMigrationWorkbook:
         payload = dict(record=read_payload(Path(self.refresh_path.value)))
         candidate = deepcopy(self.session)
         candidate.pending = False
-        candidate.append("upstream-refresh", payload, self.origin.value, self.clock())
+        self.record_event(candidate, "upstream-refresh", payload, self.clock())
         self.session = candidate
         self.dirty.discard("upstream-refresh")
         candidate.pending = bool(self.dirty)
@@ -821,7 +839,7 @@ class LiveMigrationWorkbook:
                 seed_certificate=deepcopy(candidate.certificate),
                 upstream_ref=candidate.upstream_ref,
             )
-        ref = candidate.append(kind, payload, self.origin.value, self.clock())
+        ref = self.record_event(candidate, kind, payload, self.clock())
         if group == "observe/LM11":
             self.reset_sample_log()
         self.session = candidate
@@ -877,12 +895,58 @@ class LiveMigrationWorkbook:
             + "</div>"
         )
 
+    def recovery_instructions(self):
+        preserve = (
+            "Copy any unsaved observations into your issue notes before restarting."
+        )
+        if self.last_json is None:
+            return (
+                f"{preserve} No JSON has been saved or reopened for this session. "
+                "Keep the upstream files and review the next step with your SC."
+            )
+        return (
+            f"{preserve} In a fresh kernel, run the notebook, return to this tab, "
+            f"paste {self.last_json} into Record path and click Open record. "
+            "If it opens read-only, keep that file and review the next step with your SC."
+        )
+
+    def record_event(self, candidate, kind, payload, now):
+        try:
+            return candidate.append(kind, payload, self.origin.value, now)
+        except ValueError as exc:
+            if str(exc) != "Canonical record exceeds 4 MiB.":
+                raise
+            raise ValueError(
+                f"Draft was not recorded. {exc} {self.recovery_instructions()}"
+            ) from exc
+
+    def write_json(self, writer, now):
+        try:
+            path = writer(self.session, self.directory, now)
+        except (ValueError, OSError) as exc:
+            raise ValueError(
+                f"Save JSON failed. {exc} {self.recovery_instructions()}"
+            ) from exc
+        self.last_json = path
+        self.message.value = "<p>Saved " + escape(str(path)) + "</p>"
+        return path
+
     def save_current(self):
         self.settled()
         self.check_link()
         require(self.session is not None, "No active migration record.")
-        path = save_record(self.session, self.directory, self.clock())
-        self.message.value = "<p>Saved " + escape(str(path)) + "</p>"
+        return self.write_json(save_record, self.clock())
+
+    def save_retained_storage(self):
+        self.settled()
+        self.check_link()
+        require(self.session is not None, "Open a migration record first.")
+        path = save_storage_record(self.session.upstream, self.directory, self.clock())
+        self.message.value = (
+            "<p>Saved retained storage JSON. Copy this path into "
+            "<b>Storage and networks</b> and click <b>Open / preview record</b>.</p>"
+            "<p><code>" + escape(str(path)) + "</code></p>"
+        )
         return path
 
     def export_current(self):
@@ -893,26 +957,45 @@ class LiveMigrationWorkbook:
         self.message.value = "<p>Exported " + escape(str(path)) + "</p>"
         return path
 
+    def check_editable_preview(self):
+        require(
+            not self.preview
+            or self.preview["data"].get("schema") != self.record_schema,
+            "This preview is read-only. To edit or save, open a JSON with room for another event.",
+        )
+
+    def show_preview(self, result, path):
+        self.preview = result
+        self.dirty.discard("import")
+        if self.session:
+            self.session.pending = bool(self.dirty)
+        description = ". Read-only historical preview."
+        if result["data"].get("schema") == self.record_schema:
+            description = (
+                ". Saved history opened read-only from "
+                + escape(str(path))
+                + ". Appending the reopen event would exceed a record limit. "
+                "Keep this JSON and any new observations for review with your SC."
+            )
+        self.message.value = (
+            "<p>"
+            + escape(result["label"])
+            + description
+            + "</p><details><summary>Historical record contents</summary><pre style='white-space:pre-wrap;overflow-wrap:anywhere'>"
+            + escape(report_json(result["data"], indent=2))
+            + "</pre></details>"
+        )
+
     def load_current(self):
         self.clear_preview()
         self.settled(exclude="import")
-        result = load_record(
-            Path(self.import_path.value), self.clock(), self.origin.value
-        )
+        path = Path(self.import_path.value).absolute()
+        result = load_record(path, self.clock(), self.origin.value)
         if isinstance(result, dict):
-            self.preview = result
-            self.dirty.discard("import")
-            if self.session:
-                self.session.pending = bool(self.dirty)
-            self.message.value = (
-                "<p>"
-                + escape(result["label"])
-                + ". This is a read-only historical preview.</p><details><summary>Historical record contents</summary><pre style='white-space:pre-wrap;overflow-wrap:anywhere'>"
-                + escape(report_json(result["data"], indent=2))
-                + "</pre></details>"
-            )
+            self.show_preview(result, path)
         else:
             self.install(result)
+            self.last_json = path
             self.message.value = "<p>Reopened the saved migration. Review its action history and collect fresh observations in a new cycle.</p>"
 
     def continue_history(self):

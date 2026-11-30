@@ -153,16 +153,28 @@ class OperationTests(unittest.TestCase):
 
             gaps = ancestry_gaps(s.seed, upstream, self.at, s.ancestry_contexts)
             self.assertEqual(bool(gaps), offset in (None, 0), gaps)
-            # This valid large seed has no room for another whole schema5 tree.
             before = s.to_dict()
+            s.append(
+                "upstream-refresh",
+                dict(record=upstream.to_dict()),
+                "synthetic",
+                later,
+            )
+            saved = s.to_dict()
+            self.assertEqual(saved["base"], before["base"])
+            self.assertEqual(
+                saved["live_migration"]["events"][:-1],
+                before["live_migration"]["events"],
+            )
+            self.assertEqual(bool(s.ancestry_blockers), offset in (None, 0))
+            # These older full-snapshot bytes still exceed the original aggregate cap.
+            from live_migration_records import check_bounds
+
+            saved["live_migration"]["events"][-1]["payload"] = dict(
+                record=upstream.to_dict()
+            )
             with self.assertRaisesRegex(ValueError, "Aggregate observations"):
-                s.append(
-                    "upstream-refresh",
-                    dict(record=upstream.to_dict()),
-                    "synthetic",
-                    later,
-                )
-            self.assertEqual(s.to_dict(), before)
+                check_bounds(saved)
 
     def test_stopped_monitor_blocks_migration_review(self):
         s = deepcopy(self.base)

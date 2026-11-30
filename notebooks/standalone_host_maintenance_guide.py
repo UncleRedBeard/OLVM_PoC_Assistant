@@ -12,7 +12,9 @@ import standalone_template_vm_guide as guest
 
 HANDOFF = """<p><b>Continue the saved live migration.</b> In the standalone example the guest is on host02. In the two-node SHE example the guest and Manager are on host01 and you will service host02. In Live migration verify the destination guest results, settle drafts and select Host maintenance → Continue qualified live migration. With a saved migration JSON, enter its full path in Record path below, click Open record, inspect the historical preview, then click Continue qualified schema7 preview. Start a new maintenance cycle with fresh host readings and two new observers.</p>
 <p><b>Practicing with the saved two-node SHE example on a later date?</b> Open its JSON, then click <b>Practice on saved timeline</b>. Read the displayed time, enter each simulated collection or action time in Practice time and click Apply practice time before recording it. Keep both the original migration history and its clock. This control accepts only wholly synthetic evidence.</p>
-<p>If the migration handoff is stale, open that same record in Live migration and inspect the due checks. Renew guest evidence there while upstream storage remains current. Follow the Live migration recovery instructions if upstream evidence has expired. The aged Task 21 example can reach the 4 MiB record limit during a full upstream renewal. Preserve the original and stop at that limit. Use the actual customer clock for observations.</p>"""
+<p>If the migration handoff is stale, open the same JSON in Live migration and expand
+<b>I already moved the VM and the maintenance handoff says STALE</b>. Renew the due readings on the original
+migration and save the new JSON. Use its file path here. On a customer deployment use actual collection times.</p>"""
 
 HOST_ID = "hostname -f\ncat /proc/sys/kernel/random/boot_id\n" + NOW
 HOST_PATHS = """findmnt -rn -t nfs,nfs4 -o SOURCE,TARGET,FSTYPE,OPTIONS

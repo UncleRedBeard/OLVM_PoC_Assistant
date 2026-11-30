@@ -260,6 +260,19 @@ class StorageNetworkSession:
         # Keep the immutable seed once. The ordered suffix reconstructs the exact
         # next deployment and both digests bind it to the retained history.
         times = deployment_change_times(self.base, deployment)
+        suffix = self.she_nfs_rules or (
+            self.nfs_walkthrough()
+            and (
+                any(
+                    cycle["expiry"] and now >= stamp(cycle["expiry"])
+                    for cycle in (self.cycle, self.base.cycle, self.base.b.cycle)
+                )
+                or any(
+                    e["kind"] == "base-reconcile" and "events" in e["payload"]
+                    for e in self._data["storage_networking"]["events"]
+                )
+            )
+        )
         return self._event(
             "base-reconcile",
             dict(
@@ -269,7 +282,7 @@ class StorageNetworkSession:
                             len(self.base._data["deployment"]["events"]) :
                         ]
                     }
-                    if self.she_nfs_rules
+                    if suffix
                     else {"record": raw}
                 ),
                 previous_digest=self.base_digest,
@@ -690,7 +703,11 @@ class StorageNetworkSession:
     def _apply_base_reconcile(self, e, p, at):
         suffix = "events" in p
         require(
-            suffix == self.she_nfs_rules,
+            (
+                (self.nfs_walkthrough() or self.she_nfs_rules)
+                if suffix
+                else not self.she_nfs_rules
+            ),
             "Deployment reconciliation representation does not match the ruleset.",
         )
         exact(
@@ -707,7 +724,7 @@ class StorageNetworkSession:
         text(p["rationale"], "reconciliation rationale")
         if suffix:
             require(
-                self.she_nfs_rules and isinstance(p["events"], list),
+                isinstance(p["events"], list),
                 "Invalid deployment continuation.",
             )
             raw = self.base.to_dict()

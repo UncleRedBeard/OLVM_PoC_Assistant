@@ -1219,18 +1219,40 @@ class StorageNetworkWorkbook:
             return
         self.settled()
         self.restore_linked(candidate)
+        renewal = ""
+        upstream = candidate.base
+        now = utcnow()
+        if self._linked_digest and any(
+            not cycle["expiry"] or now >= stamp(cycle["expiry"])
+            for cycle in (upstream.cycle, upstream.b.cycle)
+        ):
+            renewal = (
+                "The saved upstream window needs renewal. In Checkpoint A, use "
+                "<b>Apply verification cycle</b> and record current readiness readings. "
+                "In Checkpoint B, use <b>Refresh current A dependencies</b>, "
+                "<b>Apply new verification cycle</b>, and verify each host. "
+                "In Deploy and verify, use <b>Reconcile preparation</b>, "
+                "<b>Begin fresh observation cycle</b>, and record current deployment readings. "
+                "Return here and click <b>Reconcile deployment</b>. "
+            )
         self.message.value = (
             "<p>Reopened <code>"
             + escape(self.path.value)
-            + "</code>. Click <b>Begin fresh cycle</b> and collect current observations. "
+            + "</code>. "
+            + renewal
+            + "Click <b>Begin fresh cycle</b> and collect current storage and network observations. "
             "Your original actions and evidence are preserved.</p>"
         )
 
     def restore_linked(self, candidate):
-        if candidate.she_nfs_rules:
+        linked = candidate.she_nfs_rules or (
+            candidate.base.plan["topology"] == "standalone"
+            and guide.applies(candidate.base.plan)
+        )
+        if linked:
             self.d.guard_linked_drafts()
             self.d.commit(deepcopy(candidate.base), restore_links=True)
-        self.install(candidate, linked=candidate.she_nfs_rules)
+        self.install(candidate, linked=linked)
 
     def continue_history(self):
         self.settled()

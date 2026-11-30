@@ -731,8 +731,7 @@ class DeploymentWorkbook:
         if isinstance(candidate, DeploymentSession):
             self.commit(
                 candidate,
-                restore_links=candidate.plan["topology"] == "she"
-                and sn_guide.applies(candidate.plan),
+                restore_links=sn_guide.applies(candidate.plan),
             )
             self.message.value = "Reopened as stale historical evidence. Begin a new cycle and recollect observations."
         else:

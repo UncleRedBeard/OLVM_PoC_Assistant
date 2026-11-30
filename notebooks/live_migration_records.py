@@ -63,7 +63,36 @@ def counts(data):
     return result
 
 
+def storage_form(data):
+    from migration_snapshot import compact
+
+    return compact(data, counts, CAPS["observations"])
+
+
+def stored_input(data):
+    from migration_snapshot import expand
+
+    wire_bounds(data)
+    return expand(data, counts, CAPS["observations"])
+
+
 def check_bounds(data):
+    try:
+        return wire_bounds(data)
+    except ValueError as exc:
+        if str(exc) not in {
+            "Canonical record exceeds 4 MiB.",
+            "Inherited migration observations limit exceeded.",
+            "Aggregate observations limit exceeded; preserve original history.",
+        }:
+            raise
+        stored = storage_form(data)
+        if stored is data:
+            raise
+        return wire_bounds(stored)
+
+
+def wire_bounds(data):
     limits(data)
     require(
         len(json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False).encode())
@@ -88,8 +117,13 @@ def owner_inventory(data):
     )
     snapshots = {}
 
-    def visit(v):
+    def visit(v, storage_suffix=False):
         if isinstance(v, dict):
+            if storage_suffix and "events" in v:
+                require(
+                    all(event["id"] not in owners for event in v["events"]),
+                    "Storage suffix event ID collides with a retained record owner.",
+                )
             if v.get("schema") in (4, 5, 6) and "record_id" in v:
                 extension = {
                     4: "deployment",
@@ -105,11 +139,16 @@ def owner_inventory(data):
                         "Same owner snapshots are not append-only prefixes.",
                     )
                 snapshots[v["record_id"]] = events
-            for item in v.values():
-                visit(item)
+            for key, item in v.items():
+                compact = (
+                    key == "payload"
+                    and v.get("kind") == "upstream-refresh"
+                    and "events" in item
+                )
+                visit(item, storage_suffix or compact)
         elif isinstance(v, list):
             for item in v:
-                visit(item)
+                visit(item, storage_suffix)
 
     visit(data)
     for event in data["live_migration"]["events"]:
@@ -119,7 +158,7 @@ def owner_inventory(data):
         )
         if event["kind"] == "upstream-refresh":
             require(
-                owner not in retained_ids(event["payload"]["record"]),
+                owner not in retained_ids(event["payload"]),
                 "Outer owner collides with refresh.",
             )
     return owners
@@ -128,8 +167,12 @@ def owner_inventory(data):
 def validate_payload(data, now=None):
     from live_migration_model import LiveMigrationSession
 
+    from migration_snapshot import has_encoding
+
     now = now or utcnow()
     try:
+        if has_encoding(data):
+            data = stored_input(data)
         check_bounds(data)
         exact(data, ("schema", "record_id", "created_at", "base", "live_migration"))
         require(
@@ -187,7 +230,11 @@ def read_payload(path):
             ),
         )
         limits(data)
+        if isinstance(data, dict) and data.get("schema") == 7:
+            return stored_input(data)
         return data
+    except (KeyError, TypeError, AttributeError, IndexError) as exc:
+        raise ValueError("Malformed snapshot encoding or envelope.") from exc
     except (UnicodeError, RecursionError, OverflowError) as exc:
         raise ValueError("Malformed UTF-8 or excessive nesting.") from exc
     finally:
@@ -238,7 +285,7 @@ def save_record(session, directory, now=None):
     return write_new(
         safe_path(directory),
         "json",
-        json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False),
+        json.dumps(storage_form(data), indent=2, ensure_ascii=False, allow_nan=False),
     )
 
 

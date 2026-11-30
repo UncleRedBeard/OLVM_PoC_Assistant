@@ -44,6 +44,18 @@ The accepted Task 25 example starts with 973 of 1,000 observation slots in use. 
 
 The long Task 25 practice save can reach the existing 1,000-observation limit when renewing every upstream stage after expiry. Preserve the original and renewed records for the SC. Use the actual collection time for customer evidence.
 
+## Resume the day after a completed migration
+
+Keep the migration JSON from the end of the move. In **Host maintenance**, paste its path into **Record path**, choose **Open record**, then **Continue qualified schema7 preview**. The notebook checks the readings against the current clock. If it lists stale checks, the VM's recorded move and its original coverage are still in the file.
+
+1. Open the same JSON in **Live migration**. Check the VM ID, original boot ID and recorded destination. On the standalone example the guest is on host02. On the SHE example the guest and the single Manager are on host01.
+2. If the upstream storage evidence has expired, click **Save retained storage JSON** in **Live migration**, then open that VM-data storage/network JSON in **Storage and networks → Open / preview record**. In **Checkpoint A**, start a fresh cycle and recollect the due readings. In **Checkpoint B**, choose **Refresh current A dependencies**, use a fresh cycle and review both hosts. Keep the original package receipts and action IDs. On SHE also collect each HA client's current Engine storage readings.
+3. In **Deploy and verify**, choose **Reconcile preparation**, start a fresh cycle and record the portal and host readbacks. Confirm both hosts are Up and, on SHE, both clients agree on the healthy Manager. In **Storage and networks**, choose **Reconcile deployment**, start a fresh cycle, and collect VM-data preparation, managed access and effective VM-network mappings on each host. Save the qualified storage/network JSON. Back in **Live migration**, select the **upstream-refresh** event, paste that saved path in **Schema5 record path**, and click **Record exact schema5 refresh**. If the original upstream evidence is still current, go straight to the next step.
+4. Record a **destination** cycle within the displayed upstream horizon. Recollect LM01–LM03 on the Manager and both hosts, LM06 for actual VM placement and boot, and LM07 for the attached disk and filesystem. Review a fresh **file-probe**, use a new marker and record its actual outcome in LM08. In the guest, verify the interface, route and DNS for LM09. Review and record a fresh **endpoint-probe** for each agreed endpoint and enter the results in LM10. Use the commands beside each field and enter the time of each new reading.
+5. Check that the original migration task and LM11 continuity samples, including any misses, are still visible. Choose **Save JSON**. In **Host maintenance**, open the newly saved migration JSON and click **Continue qualified schema7 preview**. Verify the proposed maintenance host and the peer hosting the guest before recording the plan.
+
+Use **Practice on saved timeline** only for a wholly synthetic two-node SHE exercise with both VMs on host01. That button uses the saved practice time. A current deployment requires current observations from the actual systems.
+
 ## 1. Identify the intended move
 
 In **Template and test VM**, finish the ten guest and infrastructure checks and leave

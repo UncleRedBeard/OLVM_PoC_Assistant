@@ -817,17 +817,21 @@ class DeploymentSession:
         return self._event("choices", dict(values=values), origin, now)
 
     def sync_b(self, b, origin, now=None):
+        now = now or utcnow()
         raw = b.to_dict()
         payload = dict(record=raw)
-        if (
-            self.plan["topology"] == "she"
-            and vm_data_nfs(self.plan)
-            and (
-                b.stage == "storage-attach"
-                or any(key.startswith("storage-attach|") for key in b.observations)
-                or any(
-                    e["kind"] == "preparation" and "updates" in e["payload"]
-                    for e in self._data["deployment"]["events"]
+        already_compact = any(
+            e["kind"] == "preparation" and "updates" in e["payload"]
+            for e in self._data["deployment"]["events"]
+        )
+        expired = self.b.cycle["expiry"] and now >= stamp(self.b.cycle["expiry"])
+        if vm_data_nfs(self.plan) and (
+            already_compact
+            or (
+                (self.plan["topology"] == "she" or expired)
+                and (
+                    b.stage == "storage-attach"
+                    or any(key.startswith("storage-attach|") for key in b.observations)
                 )
             )
         ):
@@ -1050,8 +1054,8 @@ class DeploymentSession:
                 raw = p["record"]
             else:
                 require(
-                    self.plan["topology"] == "she" and vm_data_nfs(self.plan),
-                    "Preparation continuation requires a SHE NFS source.",
+                    vm_data_nfs(self.plan),
+                    "Preparation continuation requires a VM-data NFS source.",
                 )
                 raw = updated_preparation(self.b._data, p)
             b = validate_b(raw)

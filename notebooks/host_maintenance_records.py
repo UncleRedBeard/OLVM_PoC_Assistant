@@ -77,7 +77,48 @@ def counts(data):
     return totals
 
 
+def storage_form(data):
+    from live_migration_records import storage_form as migration_storage
+
+    if (
+        not isinstance(data, dict)
+        or data.get("schema") != 8
+        or not isinstance(data.get("base"), dict)
+    ):
+        return data
+    base = data["base"]
+    migration = migration_storage(base)
+    return data if migration is base else {**data, "base": migration}
+
+
+def stored_input(data):
+    from live_migration_records import stored_input as read_migration
+
+    if data.get("schema") == 7:
+        return read_migration(data)
+    wire_bounds(data)
+    base = data["base"]
+    migration = read_migration(base)
+    return data if migration is base else {**data, "base": migration}
+
+
 def check_bounds(data):
+    try:
+        return wire_bounds(data)
+    except ValueError as exc:
+        if str(exc) not in {
+            "Canonical record exceeds 4 MiB.",
+            "Inherited migration observations limit exceeded.",
+            "Aggregate observations limit exceeded; preserve original history.",
+        }:
+            raise
+        stored = storage_form(data)
+        if stored is data:
+            raise
+        return wire_bounds(stored)
+
+
+def wire_bounds(data):
     limits(data)
     require(
         len(
@@ -184,8 +225,12 @@ def validate_payload(data, now=None):
     """Replay a detached candidate, without appending a synthetic reopen event."""
     from host_maintenance_model import HostMaintenanceSession
 
+    from migration_snapshot import has_encoding
+
     now = now or utcnow()
     try:
+        if has_encoding(data.get("base") if isinstance(data, dict) else None):
+            data = stored_input(data)
         check_bounds(data)
         exact(data, ("schema", "record_id", "created_at", "base", "host_maintenance"))
         require(
@@ -266,7 +311,11 @@ def read_payload(path):
             <= MAX_BYTES,
             "Canonical record exceeds 4 MiB.",
         )
+        if isinstance(data, dict) and data.get("schema") in (7, 8):
+            return stored_input(data)
         return data
+    except (KeyError, TypeError, AttributeError, IndexError) as exc:
+        raise ValueError("Malformed snapshot encoding or envelope.") from exc
     except (UnicodeError, RecursionError, OverflowError) as exc:
         raise ValueError("Malformed UTF-8 or excessive nesting.") from exc
     finally:
@@ -318,7 +367,7 @@ def save_record(session, directory, now=None):
     return write_new(
         safe_path(directory),
         "json",
-        json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False),
+        json.dumps(storage_form(data), indent=2, ensure_ascii=False, allow_nan=False),
     )
 
 

@@ -113,6 +113,8 @@ Save in the tab where you last recorded evidence. Copy the full **JSON** path fr
 
 After reopening, check the saved host and guest identities and action history. Start a new observation cycle and collect the current readings requested by that tab. Leave completed native actions in history. To advance directly from a qualified saved stage, use the *next* tab's preview and continuation controls as described in its walkthrough.
 
+**Returning after a completed migration?** If Host maintenance lists stale readings, reopen the migration JSON, verify the guest on its recorded destination, and save the renewed evidence. If a save reaches **4 MiB**, keep the last successfully saved JSON and copy any unsaved observations into your notes. [Next-day migration steps](docs/NATIVE_LIVE_MIGRATION.md#resume-the-day-after-a-completed-migration) · [Recover the last saved file](docs/NATIVE_HOST_MAINTENANCE.md#reopen-after-an-overnight-break-or-a-size-warning)
+
 Keep populated worksheets, credentials, environment inventories, logs, native answer files, and customer correspondence in approved operational storage outside this project. References here describe reusable material; they do not authorize publication or reuse of customer records.
 
 The conservative `.gitignore` allows only explicitly listed reusable documentation, notebook, helper, dependency, and test files. Notebook session JSON and HTML exports under `notebooks/.poc-sessions/` remain ignored. Notebook saves can embed widget state: clear outputs and review notebook metadata before sharing. Keep local coordination instructions and customer source material excluded, and review the actual content and destination before publication.

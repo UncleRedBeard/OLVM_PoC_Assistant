@@ -4,7 +4,6 @@ from copy import deepcopy
 from datetime import timedelta
 from html import escape
 import json
-from deployment_records import report_json
 from pathlib import Path
 import ipywidgets as w
 from preparation_model import require, identifier
@@ -67,6 +66,8 @@ def wholly_synthetic(data):
 class HostMaintenanceWorkbook(LiveMigrationWorkbook):
     """Compose the prior workbook while preserving independent transaction drafts."""
 
+    record_schema = 8
+
     def __init__(self, directory, migration, clock=utcnow):
         self.directory = Path(directory)
         self.lm = migration
@@ -84,6 +85,7 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
         )
         self.practice_panel.layout.display = "none"
         self.session = self.preview = self.linked_digest = None
+        self.last_json = None
         self.retained = []
         self.dirty = set()
         self.forms = {}
@@ -281,6 +283,7 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
             )
 
     def check_link(self):
+        self.check_editable_preview()
         require(not self.linked_pending(), "Settle linked upstream drafts first.")
         if self.linked_digest and self.lm and self.lm.session:
             require(
@@ -318,6 +321,7 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
         if self.session:
             self.retained.append(self.session.to_dict())
         self.session, self.preview = session, None
+        self.last_json = None
         self.forms = {}
         self.dirty.clear()
         session.pending = False
@@ -768,7 +772,7 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
                 **{
                     key: deepcopy(latest[key])
                     for key in ("returned", "effects", "ended_at", "outcome")
-                }
+                },
             )
         elif kind == "monitor-status":
             require(source["action"] == "monitor", "Select an original monitor action.")
@@ -813,7 +817,7 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
                 seed_certificate=deepcopy(candidate.certificate),
                 upstream_ref=candidate.upstream_ref,
             )
-        ref = candidate.append(kind, payload, self.origin.value, self.evidence_time())
+        ref = self.record_event(candidate, kind, payload, self.evidence_time())
         self.session = candidate
         if group == "observe/HM14":
             self.clear_logs()
@@ -842,9 +846,7 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
             )
         candidate = deepcopy(self.session)
         candidate.pending = False
-        candidate.append(
-            "upstream-refresh", payload, self.origin.value, self.evidence_time()
-        )
+        self.record_event(candidate, "upstream-refresh", payload, self.evidence_time())
         self.session = candidate
         self.dirty.discard("upstream-refresh")
         candidate.pending = bool(self.dirty)
@@ -914,20 +916,18 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
         )
 
     def active_for_save(self):
+        self.check_link()
         require(
             self.session is not None,
             "Continue qualified live migration or choose a practice scenario before saving or exporting maintenance evidence.",
         )
         self.settled()
-        self.check_link()
 
     def save_current(self):
         from host_maintenance_records import save_record
 
         self.active_for_save()
-        path = save_record(self.session, self.directory, self.evidence_time())
-        self.message.value = "<p>Saved " + escape(str(path)) + "</p>"
-        return path
+        return self.write_json(save_record, self.evidence_time())
 
     def export_current(self):
         from host_maintenance_records import export_html
@@ -942,25 +942,17 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
         from host_maintenance_records import load_record
 
         self.settled(exclude="import")
+        path = Path(self.import_path.value).absolute()
         result = load_record(
-            Path(self.import_path.value),
+            path,
             self.clock(),
             "administrator" if self.practice_at is not None else self.origin.value,
         )
         if isinstance(result, dict):
-            self.preview = result
-            self.dirty.discard("import")
-            if self.session:
-                self.session.pending = bool(self.dirty)
-            self.message.value = (
-                "<p>"
-                + escape(result["label"])
-                + ". Read-only historical preview.</p><details><summary>Historical record contents</summary><pre style='white-space:pre-wrap;overflow-wrap:anywhere'>"
-                + escape(report_json(result["data"], indent=2))
-                + "</pre></details>"
-            )
+            self.show_preview(result, path)
         else:
             self.install(result)
+            self.last_json = path
             self.message.value = "<p>Reopened the saved maintenance record. Review the host return and guest history before collecting current evidence.</p>"
 
     def continue_history(self, practice=False):

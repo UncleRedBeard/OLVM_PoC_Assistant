@@ -113,6 +113,69 @@ class UpstreamRefreshEvidenceTests(unittest.TestCase):
         ):
             cls.seed, cls.at = template_practice("standalone", NOW)
 
+    def test_storage_suffix_replays_with_exact_owner_history_and_counts(self):
+        from live_migration_adapters import reference_inventory
+        from live_migration_records import counts
+        from storage_network_model import digest
+
+        session = LiveMigrationSession.from_template(self.seed, self.at)
+        before = session.to_dict()
+        storage = deepcopy(session.upstream)
+        previous = storage.to_dict()
+        storage.invalidate(["SN02"], None, "Practice change", "synthetic", self.at)
+        incoming = storage.to_dict()
+        owner_collision = deepcopy(incoming)
+        owner_collision["storage_networking"]["events"][-1]["id"] = self.seed.owner
+        with self.assertRaisesRegex(ValueError, "collides"):
+            session.append(
+                "upstream-refresh", dict(record=owner_collision), "synthetic", self.at
+            )
+        self.assertEqual(session.to_dict(), before)
+        last = incoming["storage_networking"]["events"][-1]
+        session.append("upstream-refresh", dict(record=incoming), "synthetic", self.at)
+        saved = session.to_dict()
+        payload = saved["live_migration"]["events"][-1]["payload"]
+        self.assertEqual(
+            payload,
+            dict(
+                events=[last],
+                previous_digest=digest(previous),
+                new_digest=digest(incoming),
+            ),
+        )
+        self.assertEqual(counts(saved)["events"] - counts(before)["events"], 2)
+        self.assertEqual(counts(saved)["observations"], counts(before)["observations"])
+        inventory = reference_inventory(saved)
+        self.assertEqual(inventory[(incoming["record_id"], last["id"])], last)
+        self.assertNotIn((session.owner, last["id"]), inventory)
+        replay = validate_payload(saved, self.at)
+        self.assertEqual(replay.to_dict(), saved)
+        self.assertEqual(replay.upstream.to_dict(), incoming)
+        self.assertTrue(replay.needs_cycle)
+        # The original representation still replays without rewriting saved bytes.
+        historical = deepcopy(saved)
+        historical["live_migration"]["events"][-1]["payload"] = dict(record=incoming)
+        replay = validate_payload(historical, self.at)
+        self.assertEqual(replay.to_dict(), historical)
+        self.assertEqual(replay.upstream.to_dict(), incoming)
+        for key in ("previous_digest", "new_digest"):
+            altered = deepcopy(saved)
+            altered["live_migration"]["events"][-1]["payload"][key] = "0" * 64
+            with self.assertRaisesRegex(ValueError, "exact storage"):
+                validate_payload(altered, self.at)
+        for mutate in (
+            lambda d: d.update(record_id="other-owner"),
+            lambda d: d["storage_networking"]["events"].pop(0),
+            lambda d: d["storage_networking"]["events"][0].update(origin="changed"),
+        ):
+            changed = deepcopy(incoming)
+            mutate(changed)
+            with self.assertRaises(ValueError):
+                session.append(
+                    "upstream-refresh", dict(record=changed), "synthetic", self.at
+                )
+            self.assertEqual(session.to_dict(), saved)
+
     def test_accepted_refresh_retains_history_and_distinguishes_effect_time(self):
         self.assertTrue(self.seed.summary(self.at)["satisfied"])
         original_seed = self.seed.to_dict()
