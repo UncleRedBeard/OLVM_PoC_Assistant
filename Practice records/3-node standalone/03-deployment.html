@@ -1,0 +1,4188 @@
+<!doctype html><html lang='en'><meta charset='utf-8'><title>OLVM Deploy and verify</title><style>body{font:16px system-ui;max-width:1200px;margin:2rem auto;padding:1rem;color:#243333}table{border-collapse:collapse;width:100%;table-layout:fixed}th,td{border:1px solid #bbb;padding:.5rem;text-align:left;vertical-align:top;overflow-wrap:anywhere}pre{white-space:pre-wrap;overflow-wrap:anywhere}h2{margin-top:2rem}</style><main><h1>OLVM Deploy and verify</h1><p>Practice only — deployment checks satisfied</p><p>Assessment time: 2026-11-29T21:29:14.317965+00:00</p><h2>Topology and intended bindings</h2><p>standalone</p><table><thead><tr><th>Target</th><th>Inventory</th><th>FQDN</th></tr></thead><tbody><tr><td>engine</td><td>sample-engine</td><td>engine.example.test</td></tr><tr><td>host01</td><td>sample-host01</td><td>host01.example.test</td></tr><tr><td>host02</td><td>sample-host02</td><td>host02.example.test</td></tr></tbody></table><table><thead><tr><th>Choice</th><th>Intended value</th></tr></thead><tbody><tr><td>engine_address</td><td>192.0.2.10</td></tr><tr><td>auth_mode</td><td>Keycloak</td></tr><tr><td>ca_identity</td><td>synthetic-ca</td></tr><tr><td>dc_name</td><td>Default</td></tr><tr><td>dc_id</td><td>sample-dc</td></tr><tr><td>cluster_name</td><td>Default</td></tr><tr><td>cluster_id</td><td>sample-cluster</td></tr><tr><td>cpu</td><td>synthetic-x86_64</td></tr><tr><td>compatibility</td><td>4.7</td></tr><tr><td>network</td><td>ovirtmgmt</td></tr><tr><td>placement_mode</td><td>existing</td></tr><tr><td>engine_id</td><td>sample-engine</td></tr><tr><td>host01_address</td><td>192.0.2.11</td></tr><tr><td>host02_address</td><td>192.0.2.12</td></tr><tr><td>host01_id</td><td>sample-manager-host01</td></tr><tr><td>host02_id</td><td>sample-manager-host02</td></tr><tr><td>host01_agent</td><td>synthetic-vdsm</td></tr><tr><td>host02_agent</td><td>synthetic-vdsm</td></tr><tr><td>domain_id</td><td></td></tr></tbody></table><h2>Independent verification</h2><table><thead><tr><th>Binding</th><th>State</th><th>Reason</th></tr></thead><tbody><tr><td>E01|engine</td><td>PASS</td><td>Independent supplied postconditions match the intended binding.</td></tr><tr><td>E02|placement</td><td>PASS</td><td>Independent supplied postconditions match the intended binding.</td></tr><tr><td>E03|host01</td><td>PASS</td><td>Independent supplied postconditions match the intended binding.</td></tr><tr><td>E03|host02</td><td>PASS</td><td>Independent supplied postconditions match the intended binding.</td></tr></tbody></table><h2>Observations and original collection times</h2><table><thead><tr><th>Binding / ID</th><th>Observed / supplied</th><th>Action / provenance</th><th>Typed observed values</th></tr></thead><tbody><tr><td>E01|engine / e990482f1b394e17a2b713f8e16b324c</td><td>2026-11-29T21:28:25.317965+00:00 / 2026-11-29T21:28:25.317965+00:00</td><td>56f194f68d6b4f69984a133e131985ab / synthetic</td><td>{&quot;fqdn&quot;: &quot;engine.example.test&quot;, &quot;address&quot;: &quot;192.0.2.10&quot;, &quot;engine_id&quot;: &quot;sample-engine&quot;, &quot;build&quot;: &quot;4.5.5-1.71&quot;, &quot;os_version&quot;: &quot;8.10&quot;, &quot;service&quot;: &quot;active&quot;, &quot;portal&quot;: &quot;https://engine.example.test/ovirt-engine/&quot;, &quot;auth_mode&quot;: &quot;Keycloak&quot;, &quot;ca_identity&quot;: &quot;synthetic-ca&quot;, &quot;trust_verified&quot;: true}</td></tr><tr><td>E02|placement / e0e5c8b52dc4406fa0ac0ea62f0ca8c0</td><td>2026-11-29T21:28:25.317965+00:00 / 2026-11-29T21:28:25.317965+00:00</td><td>56f194f68d6b4f69984a133e131985ab / synthetic</td><td>{&quot;dc_id&quot;: &quot;sample-dc&quot;, &quot;dc_name&quot;: &quot;Default&quot;, &quot;cluster_id&quot;: &quot;sample-cluster&quot;, &quot;cluster_name&quot;: &quot;Default&quot;, &quot;cpu&quot;: &quot;synthetic-x86_64&quot;, &quot;compatibility&quot;: &quot;4.7&quot;, &quot;network&quot;: &quot;ovirtmgmt&quot;, &quot;dc_state&quot;: &quot;Uninitialized&quot;, &quot;storage_pending&quot;: true}</td></tr><tr><td>E03|host01 / ec1e9dd3d74d44f28690eed751824817</td><td>2026-11-29T21:28:25.317965+00:00 / 2026-11-29T21:28:25.317965+00:00</td><td>cf3281278c5248749dec5d29f6cf61cf / synthetic</td><td>{&quot;manager_host_id&quot;: &quot;sample-manager-host01&quot;, &quot;fqdn&quot;: &quot;host01.example.test&quot;, &quot;address&quot;: &quot;192.0.2.11&quot;, &quot;os_version&quot;: &quot;8.10&quot;, &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;, &quot;agent_build&quot;: &quot;synthetic-vdsm&quot;, &quot;cluster_id&quot;: &quot;sample-cluster&quot;, &quot;status&quot;: &quot;Up&quot;, &quot;management_verified&quot;: true}</td></tr><tr><td>E03|host02 / 8d57156dc5904810b00dd474878031e6</td><td>2026-11-29T21:28:25.317965+00:00 / 2026-11-29T21:28:25.317965+00:00</td><td>4353e9c8034049b190e258acdae8e185 / synthetic</td><td>{&quot;manager_host_id&quot;: &quot;sample-manager-host02&quot;, &quot;fqdn&quot;: &quot;host02.example.test&quot;, &quot;address&quot;: &quot;192.0.2.12&quot;, &quot;os_version&quot;: &quot;8.10&quot;, &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;, &quot;agent_build&quot;: &quot;synthetic-vdsm&quot;, &quot;cluster_id&quot;: &quot;sample-cluster&quot;, &quot;status&quot;: &quot;Up&quot;, &quot;management_verified&quot;: true}</td></tr></tbody></table><h2>Pre-action reviews</h2><table><thead><tr><th>ID / action / target</th><th>Reviewed / expiry</th><th>Reviewer / rationale</th></tr></thead><tbody><tr><td>adef2b0a18ab421d93a6c6c4a229fbff / standalone-setup / engine</td><td>2026-11-29T21:28:19.317965+00:00 / 2026-11-29T23:23:19.317965+00:00</td><td>SC / Practice only</td></tr><tr><td>c7c09768d6e047b8947a2e86443ffc9d / host-enroll / host01</td><td>2026-11-29T21:28:21.317965+00:00 / 2026-11-29T23:23:19.317965+00:00</td><td>SC / Practice only</td></tr><tr><td>f573becd797c476ebb69dcece3cbe158 / host-enroll / host02</td><td>2026-11-29T21:28:23.317965+00:00 / 2026-11-29T23:23:19.317965+00:00</td><td>SC / Practice only</td></tr></tbody></table><h2>Actual native outcomes</h2><table><thead><tr><th>Action / target</th><th>Actual start / end / reported</th><th>Receipt / qualified</th><th>Outcome / details</th></tr></thead><tbody><tr><td>standalone-setup / engine</td><td>2026-11-29T21:28:19.317965+00:00 / 2026-11-29T21:28:20.317965+00:00 / 2026-11-29T21:28:20.317965+00:00</td><td>adef2b0a18ab421d93a6c6c4a229fbff / True</td><td>completed / Simulated completion</td></tr><tr><td>host-enroll / host01</td><td>2026-11-29T21:28:21.317965+00:00 / 2026-11-29T21:28:22.317965+00:00 / 2026-11-29T21:28:22.317965+00:00</td><td>c7c09768d6e047b8947a2e86443ffc9d / True</td><td>completed / Simulated completion</td></tr><tr><td>host-enroll / host02</td><td>2026-11-29T21:28:23.317965+00:00 / 2026-11-29T21:28:24.317965+00:00 / 2026-11-29T21:28:24.317965+00:00</td><td>f573becd797c476ebb69dcece3cbe158 / True</td><td>completed / Simulated completion</td></tr></tbody></table><h2>Issues and corrections</h2><table><thead><tr><th>ID / affected</th><th>State / facts</th><th>Correction / resolution history</th></tr></thead><tbody></tbody></table><h2>Retained observation history</h2><pre>[
+  {
+    &quot;id&quot;: &quot;50c0b25b884e46c8a1ef30fd757d3132&quot;,
+    &quot;at&quot;: &quot;2026-11-29T21:28:21.317965+00:00&quot;,
+    &quot;origin&quot;: &quot;synthetic&quot;,
+    &quot;key&quot;: &quot;E01|engine&quot;,
+    &quot;values&quot;: {
+      &quot;fqdn&quot;: &quot;engine.example.test&quot;,
+      &quot;address&quot;: &quot;192.0.2.10&quot;,
+      &quot;engine_id&quot;: &quot;sample-engine&quot;,
+      &quot;build&quot;: &quot;4.5.5-1.71&quot;,
+      &quot;os_version&quot;: &quot;8.10&quot;,
+      &quot;service&quot;: &quot;active&quot;,
+      &quot;portal&quot;: &quot;https://engine.example.test/ovirt-engine/&quot;,
+      &quot;auth_mode&quot;: &quot;Keycloak&quot;,
+      &quot;ca_identity&quot;: &quot;synthetic-ca&quot;,
+      &quot;trust_verified&quot;: true
+    },
+    &quot;observed_at&quot;: &quot;2026-11-29T21:28:21.317965+00:00&quot;,
+    &quot;action_id&quot;: &quot;56f194f68d6b4f69984a133e131985ab&quot;,
+    &quot;outcome&quot;: &quot;PASS&quot;,
+    &quot;reviewer&quot;: &quot;Practice reviewer&quot;,
+    &quot;rationale&quot;: &quot;Synthetic observation&quot;,
+    &quot;method&quot;: &quot;Practice console&quot;,
+    &quot;issue_id&quot;: &quot;&quot;,
+    &quot;plan&quot;: {
+      &quot;topology&quot;: &quot;standalone&quot;,
+      &quot;targets&quot;: [
+        {
+          &quot;id&quot;: &quot;engine&quot;,
+          &quot;inventory_id&quot;: &quot;sample-engine&quot;,
+          &quot;fqdn&quot;: &quot;engine.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host01&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host01&quot;,
+          &quot;fqdn&quot;: &quot;host01.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host02&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host02&quot;,
+          &quot;fqdn&quot;: &quot;host02.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        }
+      ],
+      &quot;profile&quot;: {
+        &quot;engine_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;cluster&quot;: &quot;4.7&quot;,
+        &quot;guest_os&quot;: &quot;unknown&quot;,
+        &quot;appliance_build&quot;: &quot;&quot;,
+        &quot;qualification&quot;: &quot;Synthetic site qualification 2026-11-29 · three OL8.10 Minimal nodes, UEK R7, practice only&quot;,
+        &quot;security&quot;: &quot;standard&quot;
+      },
+      &quot;resources&quot;: [
+        {
+          &quot;id&quot;: &quot;vm-data&quot;,
+          &quot;identity&quot;: &quot;nfs01.example.test:/exports/olvm-vm-data&quot;,
+          &quot;protocol&quot;: &quot;NFS&quot;,
+          &quot;target&quot;: &quot;&quot;
+        }
+      ]
+    },
+    &quot;profiles&quot;: {
+      &quot;engine&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;ovirt-engine&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host01&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host02&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      }
+    },
+    &quot;choices&quot;: {
+      &quot;engine_address&quot;: &quot;192.0.2.10&quot;,
+      &quot;auth_mode&quot;: &quot;Keycloak&quot;,
+      &quot;ca_identity&quot;: &quot;synthetic-ca&quot;,
+      &quot;dc_name&quot;: &quot;Default&quot;,
+      &quot;dc_id&quot;: &quot;sample-dc&quot;,
+      &quot;cluster_name&quot;: &quot;Default&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;cpu&quot;: &quot;synthetic-x86_64&quot;,
+      &quot;compatibility&quot;: &quot;4.7&quot;,
+      &quot;network&quot;: &quot;ovirtmgmt&quot;,
+      &quot;placement_mode&quot;: &quot;existing&quot;,
+      &quot;engine_id&quot;: &quot;sample-engine&quot;,
+      &quot;host01_address&quot;: &quot;192.0.2.11&quot;,
+      &quot;host02_address&quot;: &quot;192.0.2.12&quot;,
+      &quot;host01_id&quot;: &quot;&quot;,
+      &quot;host02_id&quot;: &quot;&quot;,
+      &quot;host01_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;host02_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;domain_id&quot;: &quot;&quot;
+    },
+    &quot;cycle&quot;: {
+      &quot;id&quot;: &quot;Practice continuation&quot;,
+      &quot;start&quot;: &quot;2026-11-29T21:23:24.317965+00:00&quot;,
+      &quot;expiry&quot;: &quot;2026-11-29T23:23:19.317965+00:00&quot;
+    },
+    &quot;generation&quot;: 2
+  },
+  {
+    &quot;id&quot;: &quot;dba38351f6b64e89ac5922c1cce00d98&quot;,
+    &quot;at&quot;: &quot;2026-11-29T21:28:21.317965+00:00&quot;,
+    &quot;origin&quot;: &quot;synthetic&quot;,
+    &quot;key&quot;: &quot;E02|placement&quot;,
+    &quot;values&quot;: {
+      &quot;dc_id&quot;: &quot;sample-dc&quot;,
+      &quot;dc_name&quot;: &quot;Default&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;cluster_name&quot;: &quot;Default&quot;,
+      &quot;cpu&quot;: &quot;synthetic-x86_64&quot;,
+      &quot;compatibility&quot;: &quot;4.7&quot;,
+      &quot;network&quot;: &quot;ovirtmgmt&quot;,
+      &quot;dc_state&quot;: &quot;Uninitialized&quot;,
+      &quot;storage_pending&quot;: true
+    },
+    &quot;observed_at&quot;: &quot;2026-11-29T21:28:21.317965+00:00&quot;,
+    &quot;action_id&quot;: &quot;56f194f68d6b4f69984a133e131985ab&quot;,
+    &quot;outcome&quot;: &quot;PASS&quot;,
+    &quot;reviewer&quot;: &quot;Practice reviewer&quot;,
+    &quot;rationale&quot;: &quot;Synthetic observation&quot;,
+    &quot;method&quot;: &quot;Practice console&quot;,
+    &quot;issue_id&quot;: &quot;&quot;,
+    &quot;plan&quot;: {
+      &quot;topology&quot;: &quot;standalone&quot;,
+      &quot;targets&quot;: [
+        {
+          &quot;id&quot;: &quot;engine&quot;,
+          &quot;inventory_id&quot;: &quot;sample-engine&quot;,
+          &quot;fqdn&quot;: &quot;engine.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host01&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host01&quot;,
+          &quot;fqdn&quot;: &quot;host01.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host02&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host02&quot;,
+          &quot;fqdn&quot;: &quot;host02.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        }
+      ],
+      &quot;profile&quot;: {
+        &quot;engine_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;cluster&quot;: &quot;4.7&quot;,
+        &quot;guest_os&quot;: &quot;unknown&quot;,
+        &quot;appliance_build&quot;: &quot;&quot;,
+        &quot;qualification&quot;: &quot;Synthetic site qualification 2026-11-29 · three OL8.10 Minimal nodes, UEK R7, practice only&quot;,
+        &quot;security&quot;: &quot;standard&quot;
+      },
+      &quot;resources&quot;: [
+        {
+          &quot;id&quot;: &quot;vm-data&quot;,
+          &quot;identity&quot;: &quot;nfs01.example.test:/exports/olvm-vm-data&quot;,
+          &quot;protocol&quot;: &quot;NFS&quot;,
+          &quot;target&quot;: &quot;&quot;
+        }
+      ]
+    },
+    &quot;profiles&quot;: {
+      &quot;engine&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;ovirt-engine&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host01&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host02&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      }
+    },
+    &quot;choices&quot;: {
+      &quot;engine_address&quot;: &quot;192.0.2.10&quot;,
+      &quot;auth_mode&quot;: &quot;Keycloak&quot;,
+      &quot;ca_identity&quot;: &quot;synthetic-ca&quot;,
+      &quot;dc_name&quot;: &quot;Default&quot;,
+      &quot;dc_id&quot;: &quot;sample-dc&quot;,
+      &quot;cluster_name&quot;: &quot;Default&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;cpu&quot;: &quot;synthetic-x86_64&quot;,
+      &quot;compatibility&quot;: &quot;4.7&quot;,
+      &quot;network&quot;: &quot;ovirtmgmt&quot;,
+      &quot;placement_mode&quot;: &quot;existing&quot;,
+      &quot;engine_id&quot;: &quot;sample-engine&quot;,
+      &quot;host01_address&quot;: &quot;192.0.2.11&quot;,
+      &quot;host02_address&quot;: &quot;192.0.2.12&quot;,
+      &quot;host01_id&quot;: &quot;&quot;,
+      &quot;host02_id&quot;: &quot;&quot;,
+      &quot;host01_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;host02_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;domain_id&quot;: &quot;&quot;
+    },
+    &quot;cycle&quot;: {
+      &quot;id&quot;: &quot;Practice continuation&quot;,
+      &quot;start&quot;: &quot;2026-11-29T21:23:24.317965+00:00&quot;,
+      &quot;expiry&quot;: &quot;2026-11-29T23:23:19.317965+00:00&quot;
+    },
+    &quot;generation&quot;: 2
+  },
+  {
+    &quot;id&quot;: &quot;8a12012630a74cbabd5286df0389fc9c&quot;,
+    &quot;at&quot;: &quot;2026-11-29T21:28:21.317965+00:00&quot;,
+    &quot;origin&quot;: &quot;synthetic&quot;,
+    &quot;key&quot;: &quot;E01|engine&quot;,
+    &quot;values&quot;: {
+      &quot;fqdn&quot;: &quot;engine.example.test&quot;,
+      &quot;address&quot;: &quot;192.0.2.10&quot;,
+      &quot;engine_id&quot;: &quot;sample-engine&quot;,
+      &quot;build&quot;: &quot;4.5.5-1.71&quot;,
+      &quot;os_version&quot;: &quot;8.10&quot;,
+      &quot;service&quot;: &quot;active&quot;,
+      &quot;portal&quot;: &quot;https://engine.example.test/ovirt-engine/&quot;,
+      &quot;auth_mode&quot;: &quot;Keycloak&quot;,
+      &quot;ca_identity&quot;: &quot;synthetic-ca&quot;,
+      &quot;trust_verified&quot;: true
+    },
+    &quot;observed_at&quot;: &quot;2026-11-29T21:28:21.317965+00:00&quot;,
+    &quot;action_id&quot;: &quot;56f194f68d6b4f69984a133e131985ab&quot;,
+    &quot;outcome&quot;: &quot;PASS&quot;,
+    &quot;reviewer&quot;: &quot;Practice reviewer&quot;,
+    &quot;rationale&quot;: &quot;Synthetic observation&quot;,
+    &quot;method&quot;: &quot;Practice console&quot;,
+    &quot;issue_id&quot;: &quot;&quot;,
+    &quot;plan&quot;: {
+      &quot;topology&quot;: &quot;standalone&quot;,
+      &quot;targets&quot;: [
+        {
+          &quot;id&quot;: &quot;engine&quot;,
+          &quot;inventory_id&quot;: &quot;sample-engine&quot;,
+          &quot;fqdn&quot;: &quot;engine.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host01&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host01&quot;,
+          &quot;fqdn&quot;: &quot;host01.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host02&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host02&quot;,
+          &quot;fqdn&quot;: &quot;host02.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        }
+      ],
+      &quot;profile&quot;: {
+        &quot;engine_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;cluster&quot;: &quot;4.7&quot;,
+        &quot;guest_os&quot;: &quot;unknown&quot;,
+        &quot;appliance_build&quot;: &quot;&quot;,
+        &quot;qualification&quot;: &quot;Synthetic site qualification 2026-11-29 · three OL8.10 Minimal nodes, UEK R7, practice only&quot;,
+        &quot;security&quot;: &quot;standard&quot;
+      },
+      &quot;resources&quot;: [
+        {
+          &quot;id&quot;: &quot;vm-data&quot;,
+          &quot;identity&quot;: &quot;nfs01.example.test:/exports/olvm-vm-data&quot;,
+          &quot;protocol&quot;: &quot;NFS&quot;,
+          &quot;target&quot;: &quot;&quot;
+        }
+      ]
+    },
+    &quot;profiles&quot;: {
+      &quot;engine&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;ovirt-engine&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host01&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host02&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      }
+    },
+    &quot;choices&quot;: {
+      &quot;engine_address&quot;: &quot;192.0.2.10&quot;,
+      &quot;auth_mode&quot;: &quot;Keycloak&quot;,
+      &quot;ca_identity&quot;: &quot;synthetic-ca&quot;,
+      &quot;dc_name&quot;: &quot;Default&quot;,
+      &quot;dc_id&quot;: &quot;sample-dc&quot;,
+      &quot;cluster_name&quot;: &quot;Default&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;cpu&quot;: &quot;synthetic-x86_64&quot;,
+      &quot;compatibility&quot;: &quot;4.7&quot;,
+      &quot;network&quot;: &quot;ovirtmgmt&quot;,
+      &quot;placement_mode&quot;: &quot;existing&quot;,
+      &quot;engine_id&quot;: &quot;sample-engine&quot;,
+      &quot;host01_address&quot;: &quot;192.0.2.11&quot;,
+      &quot;host02_address&quot;: &quot;192.0.2.12&quot;,
+      &quot;host01_id&quot;: &quot;&quot;,
+      &quot;host02_id&quot;: &quot;&quot;,
+      &quot;host01_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;host02_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;domain_id&quot;: &quot;&quot;
+    },
+    &quot;cycle&quot;: {
+      &quot;id&quot;: &quot;Practice continuation&quot;,
+      &quot;start&quot;: &quot;2026-11-29T21:23:24.317965+00:00&quot;,
+      &quot;expiry&quot;: &quot;2026-11-29T23:23:19.317965+00:00&quot;
+    },
+    &quot;generation&quot;: 3
+  },
+  {
+    &quot;id&quot;: &quot;812560962781434ab6eaa6f88755133d&quot;,
+    &quot;at&quot;: &quot;2026-11-29T21:28:21.317965+00:00&quot;,
+    &quot;origin&quot;: &quot;synthetic&quot;,
+    &quot;key&quot;: &quot;E02|placement&quot;,
+    &quot;values&quot;: {
+      &quot;dc_id&quot;: &quot;sample-dc&quot;,
+      &quot;dc_name&quot;: &quot;Default&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;cluster_name&quot;: &quot;Default&quot;,
+      &quot;cpu&quot;: &quot;synthetic-x86_64&quot;,
+      &quot;compatibility&quot;: &quot;4.7&quot;,
+      &quot;network&quot;: &quot;ovirtmgmt&quot;,
+      &quot;dc_state&quot;: &quot;Uninitialized&quot;,
+      &quot;storage_pending&quot;: true
+    },
+    &quot;observed_at&quot;: &quot;2026-11-29T21:28:21.317965+00:00&quot;,
+    &quot;action_id&quot;: &quot;56f194f68d6b4f69984a133e131985ab&quot;,
+    &quot;outcome&quot;: &quot;PASS&quot;,
+    &quot;reviewer&quot;: &quot;Practice reviewer&quot;,
+    &quot;rationale&quot;: &quot;Synthetic observation&quot;,
+    &quot;method&quot;: &quot;Practice console&quot;,
+    &quot;issue_id&quot;: &quot;&quot;,
+    &quot;plan&quot;: {
+      &quot;topology&quot;: &quot;standalone&quot;,
+      &quot;targets&quot;: [
+        {
+          &quot;id&quot;: &quot;engine&quot;,
+          &quot;inventory_id&quot;: &quot;sample-engine&quot;,
+          &quot;fqdn&quot;: &quot;engine.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host01&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host01&quot;,
+          &quot;fqdn&quot;: &quot;host01.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host02&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host02&quot;,
+          &quot;fqdn&quot;: &quot;host02.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        }
+      ],
+      &quot;profile&quot;: {
+        &quot;engine_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;cluster&quot;: &quot;4.7&quot;,
+        &quot;guest_os&quot;: &quot;unknown&quot;,
+        &quot;appliance_build&quot;: &quot;&quot;,
+        &quot;qualification&quot;: &quot;Synthetic site qualification 2026-11-29 · three OL8.10 Minimal nodes, UEK R7, practice only&quot;,
+        &quot;security&quot;: &quot;standard&quot;
+      },
+      &quot;resources&quot;: [
+        {
+          &quot;id&quot;: &quot;vm-data&quot;,
+          &quot;identity&quot;: &quot;nfs01.example.test:/exports/olvm-vm-data&quot;,
+          &quot;protocol&quot;: &quot;NFS&quot;,
+          &quot;target&quot;: &quot;&quot;
+        }
+      ]
+    },
+    &quot;profiles&quot;: {
+      &quot;engine&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;ovirt-engine&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host01&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host02&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      }
+    },
+    &quot;choices&quot;: {
+      &quot;engine_address&quot;: &quot;192.0.2.10&quot;,
+      &quot;auth_mode&quot;: &quot;Keycloak&quot;,
+      &quot;ca_identity&quot;: &quot;synthetic-ca&quot;,
+      &quot;dc_name&quot;: &quot;Default&quot;,
+      &quot;dc_id&quot;: &quot;sample-dc&quot;,
+      &quot;cluster_name&quot;: &quot;Default&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;cpu&quot;: &quot;synthetic-x86_64&quot;,
+      &quot;compatibility&quot;: &quot;4.7&quot;,
+      &quot;network&quot;: &quot;ovirtmgmt&quot;,
+      &quot;placement_mode&quot;: &quot;existing&quot;,
+      &quot;engine_id&quot;: &quot;sample-engine&quot;,
+      &quot;host01_address&quot;: &quot;192.0.2.11&quot;,
+      &quot;host02_address&quot;: &quot;192.0.2.12&quot;,
+      &quot;host01_id&quot;: &quot;&quot;,
+      &quot;host02_id&quot;: &quot;&quot;,
+      &quot;host01_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;host02_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;domain_id&quot;: &quot;&quot;
+    },
+    &quot;cycle&quot;: {
+      &quot;id&quot;: &quot;Practice continuation&quot;,
+      &quot;start&quot;: &quot;2026-11-29T21:23:24.317965+00:00&quot;,
+      &quot;expiry&quot;: &quot;2026-11-29T23:23:19.317965+00:00&quot;
+    },
+    &quot;generation&quot;: 3
+  },
+  {
+    &quot;id&quot;: &quot;abfbc1672467447d82f501e850635509&quot;,
+    &quot;at&quot;: &quot;2026-11-29T21:28:23.317965+00:00&quot;,
+    &quot;origin&quot;: &quot;synthetic&quot;,
+    &quot;key&quot;: &quot;E01|engine&quot;,
+    &quot;values&quot;: {
+      &quot;fqdn&quot;: &quot;engine.example.test&quot;,
+      &quot;address&quot;: &quot;192.0.2.10&quot;,
+      &quot;engine_id&quot;: &quot;sample-engine&quot;,
+      &quot;build&quot;: &quot;4.5.5-1.71&quot;,
+      &quot;os_version&quot;: &quot;8.10&quot;,
+      &quot;service&quot;: &quot;active&quot;,
+      &quot;portal&quot;: &quot;https://engine.example.test/ovirt-engine/&quot;,
+      &quot;auth_mode&quot;: &quot;Keycloak&quot;,
+      &quot;ca_identity&quot;: &quot;synthetic-ca&quot;,
+      &quot;trust_verified&quot;: true
+    },
+    &quot;observed_at&quot;: &quot;2026-11-29T21:28:23.317965+00:00&quot;,
+    &quot;action_id&quot;: &quot;56f194f68d6b4f69984a133e131985ab&quot;,
+    &quot;outcome&quot;: &quot;PASS&quot;,
+    &quot;reviewer&quot;: &quot;Practice reviewer&quot;,
+    &quot;rationale&quot;: &quot;Synthetic observation&quot;,
+    &quot;method&quot;: &quot;Practice console&quot;,
+    &quot;issue_id&quot;: &quot;&quot;,
+    &quot;plan&quot;: {
+      &quot;topology&quot;: &quot;standalone&quot;,
+      &quot;targets&quot;: [
+        {
+          &quot;id&quot;: &quot;engine&quot;,
+          &quot;inventory_id&quot;: &quot;sample-engine&quot;,
+          &quot;fqdn&quot;: &quot;engine.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host01&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host01&quot;,
+          &quot;fqdn&quot;: &quot;host01.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host02&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host02&quot;,
+          &quot;fqdn&quot;: &quot;host02.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        }
+      ],
+      &quot;profile&quot;: {
+        &quot;engine_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;cluster&quot;: &quot;4.7&quot;,
+        &quot;guest_os&quot;: &quot;unknown&quot;,
+        &quot;appliance_build&quot;: &quot;&quot;,
+        &quot;qualification&quot;: &quot;Synthetic site qualification 2026-11-29 · three OL8.10 Minimal nodes, UEK R7, practice only&quot;,
+        &quot;security&quot;: &quot;standard&quot;
+      },
+      &quot;resources&quot;: [
+        {
+          &quot;id&quot;: &quot;vm-data&quot;,
+          &quot;identity&quot;: &quot;nfs01.example.test:/exports/olvm-vm-data&quot;,
+          &quot;protocol&quot;: &quot;NFS&quot;,
+          &quot;target&quot;: &quot;&quot;
+        }
+      ]
+    },
+    &quot;profiles&quot;: {
+      &quot;engine&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;ovirt-engine&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host01&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host02&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      }
+    },
+    &quot;choices&quot;: {
+      &quot;engine_address&quot;: &quot;192.0.2.10&quot;,
+      &quot;auth_mode&quot;: &quot;Keycloak&quot;,
+      &quot;ca_identity&quot;: &quot;synthetic-ca&quot;,
+      &quot;dc_name&quot;: &quot;Default&quot;,
+      &quot;dc_id&quot;: &quot;sample-dc&quot;,
+      &quot;cluster_name&quot;: &quot;Default&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;cpu&quot;: &quot;synthetic-x86_64&quot;,
+      &quot;compatibility&quot;: &quot;4.7&quot;,
+      &quot;network&quot;: &quot;ovirtmgmt&quot;,
+      &quot;placement_mode&quot;: &quot;existing&quot;,
+      &quot;engine_id&quot;: &quot;sample-engine&quot;,
+      &quot;host01_address&quot;: &quot;192.0.2.11&quot;,
+      &quot;host02_address&quot;: &quot;192.0.2.12&quot;,
+      &quot;host01_id&quot;: &quot;sample-manager-host01&quot;,
+      &quot;host02_id&quot;: &quot;&quot;,
+      &quot;host01_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;host02_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;domain_id&quot;: &quot;&quot;
+    },
+    &quot;cycle&quot;: {
+      &quot;id&quot;: &quot;Practice continuation&quot;,
+      &quot;start&quot;: &quot;2026-11-29T21:23:24.317965+00:00&quot;,
+      &quot;expiry&quot;: &quot;2026-11-29T23:23:19.317965+00:00&quot;
+    },
+    &quot;generation&quot;: 4
+  },
+  {
+    &quot;id&quot;: &quot;99bfef7863b1464fab60c7c194bd6bc9&quot;,
+    &quot;at&quot;: &quot;2026-11-29T21:28:23.317965+00:00&quot;,
+    &quot;origin&quot;: &quot;synthetic&quot;,
+    &quot;key&quot;: &quot;E02|placement&quot;,
+    &quot;values&quot;: {
+      &quot;dc_id&quot;: &quot;sample-dc&quot;,
+      &quot;dc_name&quot;: &quot;Default&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;cluster_name&quot;: &quot;Default&quot;,
+      &quot;cpu&quot;: &quot;synthetic-x86_64&quot;,
+      &quot;compatibility&quot;: &quot;4.7&quot;,
+      &quot;network&quot;: &quot;ovirtmgmt&quot;,
+      &quot;dc_state&quot;: &quot;Uninitialized&quot;,
+      &quot;storage_pending&quot;: true
+    },
+    &quot;observed_at&quot;: &quot;2026-11-29T21:28:23.317965+00:00&quot;,
+    &quot;action_id&quot;: &quot;56f194f68d6b4f69984a133e131985ab&quot;,
+    &quot;outcome&quot;: &quot;PASS&quot;,
+    &quot;reviewer&quot;: &quot;Practice reviewer&quot;,
+    &quot;rationale&quot;: &quot;Synthetic observation&quot;,
+    &quot;method&quot;: &quot;Practice console&quot;,
+    &quot;issue_id&quot;: &quot;&quot;,
+    &quot;plan&quot;: {
+      &quot;topology&quot;: &quot;standalone&quot;,
+      &quot;targets&quot;: [
+        {
+          &quot;id&quot;: &quot;engine&quot;,
+          &quot;inventory_id&quot;: &quot;sample-engine&quot;,
+          &quot;fqdn&quot;: &quot;engine.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host01&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host01&quot;,
+          &quot;fqdn&quot;: &quot;host01.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host02&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host02&quot;,
+          &quot;fqdn&quot;: &quot;host02.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        }
+      ],
+      &quot;profile&quot;: {
+        &quot;engine_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;cluster&quot;: &quot;4.7&quot;,
+        &quot;guest_os&quot;: &quot;unknown&quot;,
+        &quot;appliance_build&quot;: &quot;&quot;,
+        &quot;qualification&quot;: &quot;Synthetic site qualification 2026-11-29 · three OL8.10 Minimal nodes, UEK R7, practice only&quot;,
+        &quot;security&quot;: &quot;standard&quot;
+      },
+      &quot;resources&quot;: [
+        {
+          &quot;id&quot;: &quot;vm-data&quot;,
+          &quot;identity&quot;: &quot;nfs01.example.test:/exports/olvm-vm-data&quot;,
+          &quot;protocol&quot;: &quot;NFS&quot;,
+          &quot;target&quot;: &quot;&quot;
+        }
+      ]
+    },
+    &quot;profiles&quot;: {
+      &quot;engine&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;ovirt-engine&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host01&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host02&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      }
+    },
+    &quot;choices&quot;: {
+      &quot;engine_address&quot;: &quot;192.0.2.10&quot;,
+      &quot;auth_mode&quot;: &quot;Keycloak&quot;,
+      &quot;ca_identity&quot;: &quot;synthetic-ca&quot;,
+      &quot;dc_name&quot;: &quot;Default&quot;,
+      &quot;dc_id&quot;: &quot;sample-dc&quot;,
+      &quot;cluster_name&quot;: &quot;Default&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;cpu&quot;: &quot;synthetic-x86_64&quot;,
+      &quot;compatibility&quot;: &quot;4.7&quot;,
+      &quot;network&quot;: &quot;ovirtmgmt&quot;,
+      &quot;placement_mode&quot;: &quot;existing&quot;,
+      &quot;engine_id&quot;: &quot;sample-engine&quot;,
+      &quot;host01_address&quot;: &quot;192.0.2.11&quot;,
+      &quot;host02_address&quot;: &quot;192.0.2.12&quot;,
+      &quot;host01_id&quot;: &quot;sample-manager-host01&quot;,
+      &quot;host02_id&quot;: &quot;&quot;,
+      &quot;host01_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;host02_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;domain_id&quot;: &quot;&quot;
+    },
+    &quot;cycle&quot;: {
+      &quot;id&quot;: &quot;Practice continuation&quot;,
+      &quot;start&quot;: &quot;2026-11-29T21:23:24.317965+00:00&quot;,
+      &quot;expiry&quot;: &quot;2026-11-29T23:23:19.317965+00:00&quot;
+    },
+    &quot;generation&quot;: 4
+  },
+  {
+    &quot;id&quot;: &quot;97ab02d359834c77856b5f16047c8a60&quot;,
+    &quot;at&quot;: &quot;2026-11-29T21:28:23.317965+00:00&quot;,
+    &quot;origin&quot;: &quot;synthetic&quot;,
+    &quot;key&quot;: &quot;E03|host01&quot;,
+    &quot;values&quot;: {
+      &quot;manager_host_id&quot;: &quot;sample-manager-host01&quot;,
+      &quot;fqdn&quot;: &quot;host01.example.test&quot;,
+      &quot;address&quot;: &quot;192.0.2.11&quot;,
+      &quot;os_version&quot;: &quot;8.10&quot;,
+      &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+      &quot;agent_build&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;status&quot;: &quot;Up&quot;,
+      &quot;management_verified&quot;: true
+    },
+    &quot;observed_at&quot;: &quot;2026-11-29T21:28:23.317965+00:00&quot;,
+    &quot;action_id&quot;: &quot;cf3281278c5248749dec5d29f6cf61cf&quot;,
+    &quot;outcome&quot;: &quot;PASS&quot;,
+    &quot;reviewer&quot;: &quot;Practice reviewer&quot;,
+    &quot;rationale&quot;: &quot;Synthetic observation&quot;,
+    &quot;method&quot;: &quot;Practice console&quot;,
+    &quot;issue_id&quot;: &quot;&quot;,
+    &quot;plan&quot;: {
+      &quot;topology&quot;: &quot;standalone&quot;,
+      &quot;targets&quot;: [
+        {
+          &quot;id&quot;: &quot;engine&quot;,
+          &quot;inventory_id&quot;: &quot;sample-engine&quot;,
+          &quot;fqdn&quot;: &quot;engine.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host01&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host01&quot;,
+          &quot;fqdn&quot;: &quot;host01.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host02&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host02&quot;,
+          &quot;fqdn&quot;: &quot;host02.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        }
+      ],
+      &quot;profile&quot;: {
+        &quot;engine_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;cluster&quot;: &quot;4.7&quot;,
+        &quot;guest_os&quot;: &quot;unknown&quot;,
+        &quot;appliance_build&quot;: &quot;&quot;,
+        &quot;qualification&quot;: &quot;Synthetic site qualification 2026-11-29 · three OL8.10 Minimal nodes, UEK R7, practice only&quot;,
+        &quot;security&quot;: &quot;standard&quot;
+      },
+      &quot;resources&quot;: [
+        {
+          &quot;id&quot;: &quot;vm-data&quot;,
+          &quot;identity&quot;: &quot;nfs01.example.test:/exports/olvm-vm-data&quot;,
+          &quot;protocol&quot;: &quot;NFS&quot;,
+          &quot;target&quot;: &quot;&quot;
+        }
+      ]
+    },
+    &quot;profiles&quot;: {
+      &quot;engine&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;ovirt-engine&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host01&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host02&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      }
+    },
+    &quot;choices&quot;: {
+      &quot;engine_address&quot;: &quot;192.0.2.10&quot;,
+      &quot;auth_mode&quot;: &quot;Keycloak&quot;,
+      &quot;ca_identity&quot;: &quot;synthetic-ca&quot;,
+      &quot;dc_name&quot;: &quot;Default&quot;,
+      &quot;dc_id&quot;: &quot;sample-dc&quot;,
+      &quot;cluster_name&quot;: &quot;Default&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;cpu&quot;: &quot;synthetic-x86_64&quot;,
+      &quot;compatibility&quot;: &quot;4.7&quot;,
+      &quot;network&quot;: &quot;ovirtmgmt&quot;,
+      &quot;placement_mode&quot;: &quot;existing&quot;,
+      &quot;engine_id&quot;: &quot;sample-engine&quot;,
+      &quot;host01_address&quot;: &quot;192.0.2.11&quot;,
+      &quot;host02_address&quot;: &quot;192.0.2.12&quot;,
+      &quot;host01_id&quot;: &quot;sample-manager-host01&quot;,
+      &quot;host02_id&quot;: &quot;&quot;,
+      &quot;host01_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;host02_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;domain_id&quot;: &quot;&quot;
+    },
+    &quot;cycle&quot;: {
+      &quot;id&quot;: &quot;Practice continuation&quot;,
+      &quot;start&quot;: &quot;2026-11-29T21:23:24.317965+00:00&quot;,
+      &quot;expiry&quot;: &quot;2026-11-29T23:23:19.317965+00:00&quot;
+    },
+    &quot;generation&quot;: 5
+  },
+  {
+    &quot;id&quot;: &quot;0656cb83d18e403db77cd434e41a7f79&quot;,
+    &quot;at&quot;: &quot;2026-11-29T21:28:23.317965+00:00&quot;,
+    &quot;origin&quot;: &quot;synthetic&quot;,
+    &quot;key&quot;: &quot;E01|engine&quot;,
+    &quot;values&quot;: {
+      &quot;fqdn&quot;: &quot;engine.example.test&quot;,
+      &quot;address&quot;: &quot;192.0.2.10&quot;,
+      &quot;engine_id&quot;: &quot;sample-engine&quot;,
+      &quot;build&quot;: &quot;4.5.5-1.71&quot;,
+      &quot;os_version&quot;: &quot;8.10&quot;,
+      &quot;service&quot;: &quot;active&quot;,
+      &quot;portal&quot;: &quot;https://engine.example.test/ovirt-engine/&quot;,
+      &quot;auth_mode&quot;: &quot;Keycloak&quot;,
+      &quot;ca_identity&quot;: &quot;synthetic-ca&quot;,
+      &quot;trust_verified&quot;: true
+    },
+    &quot;observed_at&quot;: &quot;2026-11-29T21:28:23.317965+00:00&quot;,
+    &quot;action_id&quot;: &quot;56f194f68d6b4f69984a133e131985ab&quot;,
+    &quot;outcome&quot;: &quot;PASS&quot;,
+    &quot;reviewer&quot;: &quot;Practice reviewer&quot;,
+    &quot;rationale&quot;: &quot;Synthetic observation&quot;,
+    &quot;method&quot;: &quot;Practice console&quot;,
+    &quot;issue_id&quot;: &quot;&quot;,
+    &quot;plan&quot;: {
+      &quot;topology&quot;: &quot;standalone&quot;,
+      &quot;targets&quot;: [
+        {
+          &quot;id&quot;: &quot;engine&quot;,
+          &quot;inventory_id&quot;: &quot;sample-engine&quot;,
+          &quot;fqdn&quot;: &quot;engine.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host01&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host01&quot;,
+          &quot;fqdn&quot;: &quot;host01.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host02&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host02&quot;,
+          &quot;fqdn&quot;: &quot;host02.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        }
+      ],
+      &quot;profile&quot;: {
+        &quot;engine_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;cluster&quot;: &quot;4.7&quot;,
+        &quot;guest_os&quot;: &quot;unknown&quot;,
+        &quot;appliance_build&quot;: &quot;&quot;,
+        &quot;qualification&quot;: &quot;Synthetic site qualification 2026-11-29 · three OL8.10 Minimal nodes, UEK R7, practice only&quot;,
+        &quot;security&quot;: &quot;standard&quot;
+      },
+      &quot;resources&quot;: [
+        {
+          &quot;id&quot;: &quot;vm-data&quot;,
+          &quot;identity&quot;: &quot;nfs01.example.test:/exports/olvm-vm-data&quot;,
+          &quot;protocol&quot;: &quot;NFS&quot;,
+          &quot;target&quot;: &quot;&quot;
+        }
+      ]
+    },
+    &quot;profiles&quot;: {
+      &quot;engine&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;ovirt-engine&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host01&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host02&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      }
+    },
+    &quot;choices&quot;: {
+      &quot;engine_address&quot;: &quot;192.0.2.10&quot;,
+      &quot;auth_mode&quot;: &quot;Keycloak&quot;,
+      &quot;ca_identity&quot;: &quot;synthetic-ca&quot;,
+      &quot;dc_name&quot;: &quot;Default&quot;,
+      &quot;dc_id&quot;: &quot;sample-dc&quot;,
+      &quot;cluster_name&quot;: &quot;Default&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;cpu&quot;: &quot;synthetic-x86_64&quot;,
+      &quot;compatibility&quot;: &quot;4.7&quot;,
+      &quot;network&quot;: &quot;ovirtmgmt&quot;,
+      &quot;placement_mode&quot;: &quot;existing&quot;,
+      &quot;engine_id&quot;: &quot;sample-engine&quot;,
+      &quot;host01_address&quot;: &quot;192.0.2.11&quot;,
+      &quot;host02_address&quot;: &quot;192.0.2.12&quot;,
+      &quot;host01_id&quot;: &quot;sample-manager-host01&quot;,
+      &quot;host02_id&quot;: &quot;&quot;,
+      &quot;host01_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;host02_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;domain_id&quot;: &quot;&quot;
+    },
+    &quot;cycle&quot;: {
+      &quot;id&quot;: &quot;Practice continuation&quot;,
+      &quot;start&quot;: &quot;2026-11-29T21:23:24.317965+00:00&quot;,
+      &quot;expiry&quot;: &quot;2026-11-29T23:23:19.317965+00:00&quot;
+    },
+    &quot;generation&quot;: 5
+  },
+  {
+    &quot;id&quot;: &quot;dedd463694e344b29967bc2ee3f7a886&quot;,
+    &quot;at&quot;: &quot;2026-11-29T21:28:23.317965+00:00&quot;,
+    &quot;origin&quot;: &quot;synthetic&quot;,
+    &quot;key&quot;: &quot;E02|placement&quot;,
+    &quot;values&quot;: {
+      &quot;dc_id&quot;: &quot;sample-dc&quot;,
+      &quot;dc_name&quot;: &quot;Default&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;cluster_name&quot;: &quot;Default&quot;,
+      &quot;cpu&quot;: &quot;synthetic-x86_64&quot;,
+      &quot;compatibility&quot;: &quot;4.7&quot;,
+      &quot;network&quot;: &quot;ovirtmgmt&quot;,
+      &quot;dc_state&quot;: &quot;Uninitialized&quot;,
+      &quot;storage_pending&quot;: true
+    },
+    &quot;observed_at&quot;: &quot;2026-11-29T21:28:23.317965+00:00&quot;,
+    &quot;action_id&quot;: &quot;56f194f68d6b4f69984a133e131985ab&quot;,
+    &quot;outcome&quot;: &quot;PASS&quot;,
+    &quot;reviewer&quot;: &quot;Practice reviewer&quot;,
+    &quot;rationale&quot;: &quot;Synthetic observation&quot;,
+    &quot;method&quot;: &quot;Practice console&quot;,
+    &quot;issue_id&quot;: &quot;&quot;,
+    &quot;plan&quot;: {
+      &quot;topology&quot;: &quot;standalone&quot;,
+      &quot;targets&quot;: [
+        {
+          &quot;id&quot;: &quot;engine&quot;,
+          &quot;inventory_id&quot;: &quot;sample-engine&quot;,
+          &quot;fqdn&quot;: &quot;engine.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host01&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host01&quot;,
+          &quot;fqdn&quot;: &quot;host01.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host02&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host02&quot;,
+          &quot;fqdn&quot;: &quot;host02.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        }
+      ],
+      &quot;profile&quot;: {
+        &quot;engine_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;cluster&quot;: &quot;4.7&quot;,
+        &quot;guest_os&quot;: &quot;unknown&quot;,
+        &quot;appliance_build&quot;: &quot;&quot;,
+        &quot;qualification&quot;: &quot;Synthetic site qualification 2026-11-29 · three OL8.10 Minimal nodes, UEK R7, practice only&quot;,
+        &quot;security&quot;: &quot;standard&quot;
+      },
+      &quot;resources&quot;: [
+        {
+          &quot;id&quot;: &quot;vm-data&quot;,
+          &quot;identity&quot;: &quot;nfs01.example.test:/exports/olvm-vm-data&quot;,
+          &quot;protocol&quot;: &quot;NFS&quot;,
+          &quot;target&quot;: &quot;&quot;
+        }
+      ]
+    },
+    &quot;profiles&quot;: {
+      &quot;engine&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;ovirt-engine&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host01&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host02&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      }
+    },
+    &quot;choices&quot;: {
+      &quot;engine_address&quot;: &quot;192.0.2.10&quot;,
+      &quot;auth_mode&quot;: &quot;Keycloak&quot;,
+      &quot;ca_identity&quot;: &quot;synthetic-ca&quot;,
+      &quot;dc_name&quot;: &quot;Default&quot;,
+      &quot;dc_id&quot;: &quot;sample-dc&quot;,
+      &quot;cluster_name&quot;: &quot;Default&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;cpu&quot;: &quot;synthetic-x86_64&quot;,
+      &quot;compatibility&quot;: &quot;4.7&quot;,
+      &quot;network&quot;: &quot;ovirtmgmt&quot;,
+      &quot;placement_mode&quot;: &quot;existing&quot;,
+      &quot;engine_id&quot;: &quot;sample-engine&quot;,
+      &quot;host01_address&quot;: &quot;192.0.2.11&quot;,
+      &quot;host02_address&quot;: &quot;192.0.2.12&quot;,
+      &quot;host01_id&quot;: &quot;sample-manager-host01&quot;,
+      &quot;host02_id&quot;: &quot;&quot;,
+      &quot;host01_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;host02_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;domain_id&quot;: &quot;&quot;
+    },
+    &quot;cycle&quot;: {
+      &quot;id&quot;: &quot;Practice continuation&quot;,
+      &quot;start&quot;: &quot;2026-11-29T21:23:24.317965+00:00&quot;,
+      &quot;expiry&quot;: &quot;2026-11-29T23:23:19.317965+00:00&quot;
+    },
+    &quot;generation&quot;: 5
+  },
+  {
+    &quot;id&quot;: &quot;49c7f6e8b32a4f95bf369c95af1686f0&quot;,
+    &quot;at&quot;: &quot;2026-11-29T21:28:23.317965+00:00&quot;,
+    &quot;origin&quot;: &quot;synthetic&quot;,
+    &quot;key&quot;: &quot;E03|host01&quot;,
+    &quot;values&quot;: {
+      &quot;manager_host_id&quot;: &quot;sample-manager-host01&quot;,
+      &quot;fqdn&quot;: &quot;host01.example.test&quot;,
+      &quot;address&quot;: &quot;192.0.2.11&quot;,
+      &quot;os_version&quot;: &quot;8.10&quot;,
+      &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+      &quot;agent_build&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;status&quot;: &quot;Up&quot;,
+      &quot;management_verified&quot;: true
+    },
+    &quot;observed_at&quot;: &quot;2026-11-29T21:28:23.317965+00:00&quot;,
+    &quot;action_id&quot;: &quot;cf3281278c5248749dec5d29f6cf61cf&quot;,
+    &quot;outcome&quot;: &quot;PASS&quot;,
+    &quot;reviewer&quot;: &quot;Practice reviewer&quot;,
+    &quot;rationale&quot;: &quot;Synthetic observation&quot;,
+    &quot;method&quot;: &quot;Practice console&quot;,
+    &quot;issue_id&quot;: &quot;&quot;,
+    &quot;plan&quot;: {
+      &quot;topology&quot;: &quot;standalone&quot;,
+      &quot;targets&quot;: [
+        {
+          &quot;id&quot;: &quot;engine&quot;,
+          &quot;inventory_id&quot;: &quot;sample-engine&quot;,
+          &quot;fqdn&quot;: &quot;engine.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host01&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host01&quot;,
+          &quot;fqdn&quot;: &quot;host01.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host02&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host02&quot;,
+          &quot;fqdn&quot;: &quot;host02.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        }
+      ],
+      &quot;profile&quot;: {
+        &quot;engine_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;cluster&quot;: &quot;4.7&quot;,
+        &quot;guest_os&quot;: &quot;unknown&quot;,
+        &quot;appliance_build&quot;: &quot;&quot;,
+        &quot;qualification&quot;: &quot;Synthetic site qualification 2026-11-29 · three OL8.10 Minimal nodes, UEK R7, practice only&quot;,
+        &quot;security&quot;: &quot;standard&quot;
+      },
+      &quot;resources&quot;: [
+        {
+          &quot;id&quot;: &quot;vm-data&quot;,
+          &quot;identity&quot;: &quot;nfs01.example.test:/exports/olvm-vm-data&quot;,
+          &quot;protocol&quot;: &quot;NFS&quot;,
+          &quot;target&quot;: &quot;&quot;
+        }
+      ]
+    },
+    &quot;profiles&quot;: {
+      &quot;engine&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;ovirt-engine&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host01&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host02&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      }
+    },
+    &quot;choices&quot;: {
+      &quot;engine_address&quot;: &quot;192.0.2.10&quot;,
+      &quot;auth_mode&quot;: &quot;Keycloak&quot;,
+      &quot;ca_identity&quot;: &quot;synthetic-ca&quot;,
+      &quot;dc_name&quot;: &quot;Default&quot;,
+      &quot;dc_id&quot;: &quot;sample-dc&quot;,
+      &quot;cluster_name&quot;: &quot;Default&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;cpu&quot;: &quot;synthetic-x86_64&quot;,
+      &quot;compatibility&quot;: &quot;4.7&quot;,
+      &quot;network&quot;: &quot;ovirtmgmt&quot;,
+      &quot;placement_mode&quot;: &quot;existing&quot;,
+      &quot;engine_id&quot;: &quot;sample-engine&quot;,
+      &quot;host01_address&quot;: &quot;192.0.2.11&quot;,
+      &quot;host02_address&quot;: &quot;192.0.2.12&quot;,
+      &quot;host01_id&quot;: &quot;sample-manager-host01&quot;,
+      &quot;host02_id&quot;: &quot;&quot;,
+      &quot;host01_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;host02_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;domain_id&quot;: &quot;&quot;
+    },
+    &quot;cycle&quot;: {
+      &quot;id&quot;: &quot;Practice continuation&quot;,
+      &quot;start&quot;: &quot;2026-11-29T21:23:24.317965+00:00&quot;,
+      &quot;expiry&quot;: &quot;2026-11-29T23:23:19.317965+00:00&quot;
+    },
+    &quot;generation&quot;: 6
+  },
+  {
+    &quot;id&quot;: &quot;b73c447549ef49379f4dbfb86c9d2c35&quot;,
+    &quot;at&quot;: &quot;2026-11-29T21:28:25.317965+00:00&quot;,
+    &quot;origin&quot;: &quot;synthetic&quot;,
+    &quot;key&quot;: &quot;E03|host02&quot;,
+    &quot;values&quot;: {
+      &quot;manager_host_id&quot;: &quot;sample-manager-host02&quot;,
+      &quot;fqdn&quot;: &quot;host01.example.test&quot;,
+      &quot;address&quot;: &quot;192.0.2.12&quot;,
+      &quot;os_version&quot;: &quot;8.10&quot;,
+      &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+      &quot;agent_build&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;status&quot;: &quot;Up&quot;,
+      &quot;management_verified&quot;: true
+    },
+    &quot;observed_at&quot;: &quot;2026-11-29T21:28:25.317965+00:00&quot;,
+    &quot;action_id&quot;: &quot;4353e9c8034049b190e258acdae8e185&quot;,
+    &quot;outcome&quot;: &quot;PASS&quot;,
+    &quot;reviewer&quot;: &quot;Practice reviewer&quot;,
+    &quot;rationale&quot;: &quot;Synthetic observation&quot;,
+    &quot;method&quot;: &quot;Practice console&quot;,
+    &quot;issue_id&quot;: &quot;&quot;,
+    &quot;plan&quot;: {
+      &quot;topology&quot;: &quot;standalone&quot;,
+      &quot;targets&quot;: [
+        {
+          &quot;id&quot;: &quot;engine&quot;,
+          &quot;inventory_id&quot;: &quot;sample-engine&quot;,
+          &quot;fqdn&quot;: &quot;engine.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host01&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host01&quot;,
+          &quot;fqdn&quot;: &quot;host01.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host02&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host02&quot;,
+          &quot;fqdn&quot;: &quot;host02.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        }
+      ],
+      &quot;profile&quot;: {
+        &quot;engine_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;cluster&quot;: &quot;4.7&quot;,
+        &quot;guest_os&quot;: &quot;unknown&quot;,
+        &quot;appliance_build&quot;: &quot;&quot;,
+        &quot;qualification&quot;: &quot;Synthetic site qualification 2026-11-29 · three OL8.10 Minimal nodes, UEK R7, practice only&quot;,
+        &quot;security&quot;: &quot;standard&quot;
+      },
+      &quot;resources&quot;: [
+        {
+          &quot;id&quot;: &quot;vm-data&quot;,
+          &quot;identity&quot;: &quot;nfs01.example.test:/exports/olvm-vm-data&quot;,
+          &quot;protocol&quot;: &quot;NFS&quot;,
+          &quot;target&quot;: &quot;&quot;
+        }
+      ]
+    },
+    &quot;profiles&quot;: {
+      &quot;engine&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;ovirt-engine&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host01&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host02&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      }
+    },
+    &quot;choices&quot;: {
+      &quot;engine_address&quot;: &quot;192.0.2.10&quot;,
+      &quot;auth_mode&quot;: &quot;Keycloak&quot;,
+      &quot;ca_identity&quot;: &quot;synthetic-ca&quot;,
+      &quot;dc_name&quot;: &quot;Default&quot;,
+      &quot;dc_id&quot;: &quot;sample-dc&quot;,
+      &quot;cluster_name&quot;: &quot;Default&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;cpu&quot;: &quot;synthetic-x86_64&quot;,
+      &quot;compatibility&quot;: &quot;4.7&quot;,
+      &quot;network&quot;: &quot;ovirtmgmt&quot;,
+      &quot;placement_mode&quot;: &quot;existing&quot;,
+      &quot;engine_id&quot;: &quot;sample-engine&quot;,
+      &quot;host01_address&quot;: &quot;192.0.2.11&quot;,
+      &quot;host02_address&quot;: &quot;192.0.2.12&quot;,
+      &quot;host01_id&quot;: &quot;sample-manager-host01&quot;,
+      &quot;host02_id&quot;: &quot;sample-manager-host02&quot;,
+      &quot;host01_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;host02_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;domain_id&quot;: &quot;&quot;
+    },
+    &quot;cycle&quot;: {
+      &quot;id&quot;: &quot;Practice continuation&quot;,
+      &quot;start&quot;: &quot;2026-11-29T21:23:24.317965+00:00&quot;,
+      &quot;expiry&quot;: &quot;2026-11-29T23:23:19.317965+00:00&quot;
+    },
+    &quot;generation&quot;: 7
+  },
+  {
+    &quot;id&quot;: &quot;4c13beb44bd0436e9562a2b63337dbfb&quot;,
+    &quot;at&quot;: &quot;2026-11-29T21:28:25.317965+00:00&quot;,
+    &quot;origin&quot;: &quot;synthetic&quot;,
+    &quot;key&quot;: &quot;E03|host02&quot;,
+    &quot;values&quot;: {
+      &quot;manager_host_id&quot;: &quot;sample-manager-host02&quot;,
+      &quot;fqdn&quot;: &quot;host02.example.test&quot;,
+      &quot;address&quot;: &quot;192.0.2.12&quot;,
+      &quot;os_version&quot;: &quot;8.10&quot;,
+      &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+      &quot;agent_build&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;status&quot;: &quot;Installing&quot;,
+      &quot;management_verified&quot;: true
+    },
+    &quot;observed_at&quot;: &quot;2026-11-29T21:28:25.317965+00:00&quot;,
+    &quot;action_id&quot;: &quot;4353e9c8034049b190e258acdae8e185&quot;,
+    &quot;outcome&quot;: &quot;PASS&quot;,
+    &quot;reviewer&quot;: &quot;Practice reviewer&quot;,
+    &quot;rationale&quot;: &quot;Synthetic observation&quot;,
+    &quot;method&quot;: &quot;Practice console&quot;,
+    &quot;issue_id&quot;: &quot;&quot;,
+    &quot;plan&quot;: {
+      &quot;topology&quot;: &quot;standalone&quot;,
+      &quot;targets&quot;: [
+        {
+          &quot;id&quot;: &quot;engine&quot;,
+          &quot;inventory_id&quot;: &quot;sample-engine&quot;,
+          &quot;fqdn&quot;: &quot;engine.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host01&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host01&quot;,
+          &quot;fqdn&quot;: &quot;host01.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host02&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host02&quot;,
+          &quot;fqdn&quot;: &quot;host02.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        }
+      ],
+      &quot;profile&quot;: {
+        &quot;engine_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;cluster&quot;: &quot;4.7&quot;,
+        &quot;guest_os&quot;: &quot;unknown&quot;,
+        &quot;appliance_build&quot;: &quot;&quot;,
+        &quot;qualification&quot;: &quot;Synthetic site qualification 2026-11-29 · three OL8.10 Minimal nodes, UEK R7, practice only&quot;,
+        &quot;security&quot;: &quot;standard&quot;
+      },
+      &quot;resources&quot;: [
+        {
+          &quot;id&quot;: &quot;vm-data&quot;,
+          &quot;identity&quot;: &quot;nfs01.example.test:/exports/olvm-vm-data&quot;,
+          &quot;protocol&quot;: &quot;NFS&quot;,
+          &quot;target&quot;: &quot;&quot;
+        }
+      ]
+    },
+    &quot;profiles&quot;: {
+      &quot;engine&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;ovirt-engine&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host01&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host02&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      }
+    },
+    &quot;choices&quot;: {
+      &quot;engine_address&quot;: &quot;192.0.2.10&quot;,
+      &quot;auth_mode&quot;: &quot;Keycloak&quot;,
+      &quot;ca_identity&quot;: &quot;synthetic-ca&quot;,
+      &quot;dc_name&quot;: &quot;Default&quot;,
+      &quot;dc_id&quot;: &quot;sample-dc&quot;,
+      &quot;cluster_name&quot;: &quot;Default&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;cpu&quot;: &quot;synthetic-x86_64&quot;,
+      &quot;compatibility&quot;: &quot;4.7&quot;,
+      &quot;network&quot;: &quot;ovirtmgmt&quot;,
+      &quot;placement_mode&quot;: &quot;existing&quot;,
+      &quot;engine_id&quot;: &quot;sample-engine&quot;,
+      &quot;host01_address&quot;: &quot;192.0.2.11&quot;,
+      &quot;host02_address&quot;: &quot;192.0.2.12&quot;,
+      &quot;host01_id&quot;: &quot;sample-manager-host01&quot;,
+      &quot;host02_id&quot;: &quot;sample-manager-host02&quot;,
+      &quot;host01_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;host02_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;domain_id&quot;: &quot;&quot;
+    },
+    &quot;cycle&quot;: {
+      &quot;id&quot;: &quot;Practice continuation&quot;,
+      &quot;start&quot;: &quot;2026-11-29T21:23:24.317965+00:00&quot;,
+      &quot;expiry&quot;: &quot;2026-11-29T23:23:19.317965+00:00&quot;
+    },
+    &quot;generation&quot;: 7
+  },
+  {
+    &quot;id&quot;: &quot;d924ae17daf24992a803fca7b010b4b1&quot;,
+    &quot;at&quot;: &quot;2026-11-29T21:28:25.317965+00:00&quot;,
+    &quot;origin&quot;: &quot;synthetic&quot;,
+    &quot;key&quot;: &quot;E01|engine&quot;,
+    &quot;values&quot;: {
+      &quot;fqdn&quot;: &quot;engine.example.test&quot;,
+      &quot;address&quot;: &quot;192.0.2.10&quot;,
+      &quot;engine_id&quot;: &quot;sample-engine&quot;,
+      &quot;build&quot;: &quot;4.5.5-1.71&quot;,
+      &quot;os_version&quot;: &quot;8.10&quot;,
+      &quot;service&quot;: &quot;active&quot;,
+      &quot;portal&quot;: &quot;https://engine.example.test/ovirt-engine/&quot;,
+      &quot;auth_mode&quot;: &quot;Keycloak&quot;,
+      &quot;ca_identity&quot;: &quot;synthetic-ca&quot;,
+      &quot;trust_verified&quot;: true
+    },
+    &quot;observed_at&quot;: &quot;2026-11-29T21:28:25.317965+00:00&quot;,
+    &quot;action_id&quot;: &quot;56f194f68d6b4f69984a133e131985ab&quot;,
+    &quot;outcome&quot;: &quot;PASS&quot;,
+    &quot;reviewer&quot;: &quot;Practice reviewer&quot;,
+    &quot;rationale&quot;: &quot;Synthetic observation&quot;,
+    &quot;method&quot;: &quot;Practice console&quot;,
+    &quot;issue_id&quot;: &quot;&quot;,
+    &quot;plan&quot;: {
+      &quot;topology&quot;: &quot;standalone&quot;,
+      &quot;targets&quot;: [
+        {
+          &quot;id&quot;: &quot;engine&quot;,
+          &quot;inventory_id&quot;: &quot;sample-engine&quot;,
+          &quot;fqdn&quot;: &quot;engine.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host01&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host01&quot;,
+          &quot;fqdn&quot;: &quot;host01.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host02&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host02&quot;,
+          &quot;fqdn&quot;: &quot;host02.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        }
+      ],
+      &quot;profile&quot;: {
+        &quot;engine_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;cluster&quot;: &quot;4.7&quot;,
+        &quot;guest_os&quot;: &quot;unknown&quot;,
+        &quot;appliance_build&quot;: &quot;&quot;,
+        &quot;qualification&quot;: &quot;Synthetic site qualification 2026-11-29 · three OL8.10 Minimal nodes, UEK R7, practice only&quot;,
+        &quot;security&quot;: &quot;standard&quot;
+      },
+      &quot;resources&quot;: [
+        {
+          &quot;id&quot;: &quot;vm-data&quot;,
+          &quot;identity&quot;: &quot;nfs01.example.test:/exports/olvm-vm-data&quot;,
+          &quot;protocol&quot;: &quot;NFS&quot;,
+          &quot;target&quot;: &quot;&quot;
+        }
+      ]
+    },
+    &quot;profiles&quot;: {
+      &quot;engine&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;ovirt-engine&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host01&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host02&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      }
+    },
+    &quot;choices&quot;: {
+      &quot;engine_address&quot;: &quot;192.0.2.10&quot;,
+      &quot;auth_mode&quot;: &quot;Keycloak&quot;,
+      &quot;ca_identity&quot;: &quot;synthetic-ca&quot;,
+      &quot;dc_name&quot;: &quot;Default&quot;,
+      &quot;dc_id&quot;: &quot;sample-dc&quot;,
+      &quot;cluster_name&quot;: &quot;Default&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;cpu&quot;: &quot;synthetic-x86_64&quot;,
+      &quot;compatibility&quot;: &quot;4.7&quot;,
+      &quot;network&quot;: &quot;ovirtmgmt&quot;,
+      &quot;placement_mode&quot;: &quot;existing&quot;,
+      &quot;engine_id&quot;: &quot;sample-engine&quot;,
+      &quot;host01_address&quot;: &quot;192.0.2.11&quot;,
+      &quot;host02_address&quot;: &quot;192.0.2.12&quot;,
+      &quot;host01_id&quot;: &quot;sample-manager-host01&quot;,
+      &quot;host02_id&quot;: &quot;sample-manager-host02&quot;,
+      &quot;host01_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;host02_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;domain_id&quot;: &quot;&quot;
+    },
+    &quot;cycle&quot;: {
+      &quot;id&quot;: &quot;Practice continuation&quot;,
+      &quot;start&quot;: &quot;2026-11-29T21:23:24.317965+00:00&quot;,
+      &quot;expiry&quot;: &quot;2026-11-29T23:23:19.317965+00:00&quot;
+    },
+    &quot;generation&quot;: 6
+  },
+  {
+    &quot;id&quot;: &quot;1ff1ca715e4745889e060bedc9439228&quot;,
+    &quot;at&quot;: &quot;2026-11-29T21:28:25.317965+00:00&quot;,
+    &quot;origin&quot;: &quot;synthetic&quot;,
+    &quot;key&quot;: &quot;E02|placement&quot;,
+    &quot;values&quot;: {
+      &quot;dc_id&quot;: &quot;sample-dc&quot;,
+      &quot;dc_name&quot;: &quot;Default&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;cluster_name&quot;: &quot;Default&quot;,
+      &quot;cpu&quot;: &quot;synthetic-x86_64&quot;,
+      &quot;compatibility&quot;: &quot;4.7&quot;,
+      &quot;network&quot;: &quot;ovirtmgmt&quot;,
+      &quot;dc_state&quot;: &quot;Uninitialized&quot;,
+      &quot;storage_pending&quot;: true
+    },
+    &quot;observed_at&quot;: &quot;2026-11-29T21:28:25.317965+00:00&quot;,
+    &quot;action_id&quot;: &quot;56f194f68d6b4f69984a133e131985ab&quot;,
+    &quot;outcome&quot;: &quot;PASS&quot;,
+    &quot;reviewer&quot;: &quot;Practice reviewer&quot;,
+    &quot;rationale&quot;: &quot;Synthetic observation&quot;,
+    &quot;method&quot;: &quot;Practice console&quot;,
+    &quot;issue_id&quot;: &quot;&quot;,
+    &quot;plan&quot;: {
+      &quot;topology&quot;: &quot;standalone&quot;,
+      &quot;targets&quot;: [
+        {
+          &quot;id&quot;: &quot;engine&quot;,
+          &quot;inventory_id&quot;: &quot;sample-engine&quot;,
+          &quot;fqdn&quot;: &quot;engine.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host01&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host01&quot;,
+          &quot;fqdn&quot;: &quot;host01.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host02&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host02&quot;,
+          &quot;fqdn&quot;: &quot;host02.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        }
+      ],
+      &quot;profile&quot;: {
+        &quot;engine_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;cluster&quot;: &quot;4.7&quot;,
+        &quot;guest_os&quot;: &quot;unknown&quot;,
+        &quot;appliance_build&quot;: &quot;&quot;,
+        &quot;qualification&quot;: &quot;Synthetic site qualification 2026-11-29 · three OL8.10 Minimal nodes, UEK R7, practice only&quot;,
+        &quot;security&quot;: &quot;standard&quot;
+      },
+      &quot;resources&quot;: [
+        {
+          &quot;id&quot;: &quot;vm-data&quot;,
+          &quot;identity&quot;: &quot;nfs01.example.test:/exports/olvm-vm-data&quot;,
+          &quot;protocol&quot;: &quot;NFS&quot;,
+          &quot;target&quot;: &quot;&quot;
+        }
+      ]
+    },
+    &quot;profiles&quot;: {
+      &quot;engine&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;ovirt-engine&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host01&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host02&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      }
+    },
+    &quot;choices&quot;: {
+      &quot;engine_address&quot;: &quot;192.0.2.10&quot;,
+      &quot;auth_mode&quot;: &quot;Keycloak&quot;,
+      &quot;ca_identity&quot;: &quot;synthetic-ca&quot;,
+      &quot;dc_name&quot;: &quot;Default&quot;,
+      &quot;dc_id&quot;: &quot;sample-dc&quot;,
+      &quot;cluster_name&quot;: &quot;Default&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;cpu&quot;: &quot;synthetic-x86_64&quot;,
+      &quot;compatibility&quot;: &quot;4.7&quot;,
+      &quot;network&quot;: &quot;ovirtmgmt&quot;,
+      &quot;placement_mode&quot;: &quot;existing&quot;,
+      &quot;engine_id&quot;: &quot;sample-engine&quot;,
+      &quot;host01_address&quot;: &quot;192.0.2.11&quot;,
+      &quot;host02_address&quot;: &quot;192.0.2.12&quot;,
+      &quot;host01_id&quot;: &quot;sample-manager-host01&quot;,
+      &quot;host02_id&quot;: &quot;sample-manager-host02&quot;,
+      &quot;host01_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;host02_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;domain_id&quot;: &quot;&quot;
+    },
+    &quot;cycle&quot;: {
+      &quot;id&quot;: &quot;Practice continuation&quot;,
+      &quot;start&quot;: &quot;2026-11-29T21:23:24.317965+00:00&quot;,
+      &quot;expiry&quot;: &quot;2026-11-29T23:23:19.317965+00:00&quot;
+    },
+    &quot;generation&quot;: 6
+  },
+  {
+    &quot;id&quot;: &quot;86a69ee839554b68be3215762404e4a7&quot;,
+    &quot;at&quot;: &quot;2026-11-29T21:28:25.317965+00:00&quot;,
+    &quot;origin&quot;: &quot;synthetic&quot;,
+    &quot;key&quot;: &quot;E03|host01&quot;,
+    &quot;values&quot;: {
+      &quot;manager_host_id&quot;: &quot;sample-manager-host01&quot;,
+      &quot;fqdn&quot;: &quot;host01.example.test&quot;,
+      &quot;address&quot;: &quot;192.0.2.11&quot;,
+      &quot;os_version&quot;: &quot;8.10&quot;,
+      &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+      &quot;agent_build&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;status&quot;: &quot;Up&quot;,
+      &quot;management_verified&quot;: true
+    },
+    &quot;observed_at&quot;: &quot;2026-11-29T21:28:25.317965+00:00&quot;,
+    &quot;action_id&quot;: &quot;cf3281278c5248749dec5d29f6cf61cf&quot;,
+    &quot;outcome&quot;: &quot;PASS&quot;,
+    &quot;reviewer&quot;: &quot;Practice reviewer&quot;,
+    &quot;rationale&quot;: &quot;Synthetic observation&quot;,
+    &quot;method&quot;: &quot;Practice console&quot;,
+    &quot;issue_id&quot;: &quot;&quot;,
+    &quot;plan&quot;: {
+      &quot;topology&quot;: &quot;standalone&quot;,
+      &quot;targets&quot;: [
+        {
+          &quot;id&quot;: &quot;engine&quot;,
+          &quot;inventory_id&quot;: &quot;sample-engine&quot;,
+          &quot;fqdn&quot;: &quot;engine.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host01&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host01&quot;,
+          &quot;fqdn&quot;: &quot;host01.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host02&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host02&quot;,
+          &quot;fqdn&quot;: &quot;host02.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        }
+      ],
+      &quot;profile&quot;: {
+        &quot;engine_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;cluster&quot;: &quot;4.7&quot;,
+        &quot;guest_os&quot;: &quot;unknown&quot;,
+        &quot;appliance_build&quot;: &quot;&quot;,
+        &quot;qualification&quot;: &quot;Synthetic site qualification 2026-11-29 · three OL8.10 Minimal nodes, UEK R7, practice only&quot;,
+        &quot;security&quot;: &quot;standard&quot;
+      },
+      &quot;resources&quot;: [
+        {
+          &quot;id&quot;: &quot;vm-data&quot;,
+          &quot;identity&quot;: &quot;nfs01.example.test:/exports/olvm-vm-data&quot;,
+          &quot;protocol&quot;: &quot;NFS&quot;,
+          &quot;target&quot;: &quot;&quot;
+        }
+      ]
+    },
+    &quot;profiles&quot;: {
+      &quot;engine&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;ovirt-engine&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host01&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host02&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      }
+    },
+    &quot;choices&quot;: {
+      &quot;engine_address&quot;: &quot;192.0.2.10&quot;,
+      &quot;auth_mode&quot;: &quot;Keycloak&quot;,
+      &quot;ca_identity&quot;: &quot;synthetic-ca&quot;,
+      &quot;dc_name&quot;: &quot;Default&quot;,
+      &quot;dc_id&quot;: &quot;sample-dc&quot;,
+      &quot;cluster_name&quot;: &quot;Default&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;cpu&quot;: &quot;synthetic-x86_64&quot;,
+      &quot;compatibility&quot;: &quot;4.7&quot;,
+      &quot;network&quot;: &quot;ovirtmgmt&quot;,
+      &quot;placement_mode&quot;: &quot;existing&quot;,
+      &quot;engine_id&quot;: &quot;sample-engine&quot;,
+      &quot;host01_address&quot;: &quot;192.0.2.11&quot;,
+      &quot;host02_address&quot;: &quot;192.0.2.12&quot;,
+      &quot;host01_id&quot;: &quot;sample-manager-host01&quot;,
+      &quot;host02_id&quot;: &quot;sample-manager-host02&quot;,
+      &quot;host01_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;host02_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;domain_id&quot;: &quot;&quot;
+    },
+    &quot;cycle&quot;: {
+      &quot;id&quot;: &quot;Practice continuation&quot;,
+      &quot;start&quot;: &quot;2026-11-29T21:23:24.317965+00:00&quot;,
+      &quot;expiry&quot;: &quot;2026-11-29T23:23:19.317965+00:00&quot;
+    },
+    &quot;generation&quot;: 7
+  },
+  {
+    &quot;id&quot;: &quot;af65f76c083049488cbe1fcd640d5cfe&quot;,
+    &quot;at&quot;: &quot;2026-11-29T21:28:25.317965+00:00&quot;,
+    &quot;origin&quot;: &quot;synthetic&quot;,
+    &quot;key&quot;: &quot;E03|host02&quot;,
+    &quot;values&quot;: {
+      &quot;manager_host_id&quot;: &quot;sample-manager-host02&quot;,
+      &quot;fqdn&quot;: &quot;host02.example.test&quot;,
+      &quot;address&quot;: &quot;192.0.2.12&quot;,
+      &quot;os_version&quot;: &quot;8.10&quot;,
+      &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+      &quot;agent_build&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;status&quot;: &quot;Up&quot;,
+      &quot;management_verified&quot;: true
+    },
+    &quot;observed_at&quot;: &quot;2026-11-29T21:28:25.317965+00:00&quot;,
+    &quot;action_id&quot;: &quot;4353e9c8034049b190e258acdae8e185&quot;,
+    &quot;outcome&quot;: &quot;PASS&quot;,
+    &quot;reviewer&quot;: &quot;Practice reviewer&quot;,
+    &quot;rationale&quot;: &quot;Synthetic observation&quot;,
+    &quot;method&quot;: &quot;Practice console&quot;,
+    &quot;issue_id&quot;: &quot;&quot;,
+    &quot;plan&quot;: {
+      &quot;topology&quot;: &quot;standalone&quot;,
+      &quot;targets&quot;: [
+        {
+          &quot;id&quot;: &quot;engine&quot;,
+          &quot;inventory_id&quot;: &quot;sample-engine&quot;,
+          &quot;fqdn&quot;: &quot;engine.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host01&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host01&quot;,
+          &quot;fqdn&quot;: &quot;host01.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host02&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host02&quot;,
+          &quot;fqdn&quot;: &quot;host02.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        }
+      ],
+      &quot;profile&quot;: {
+        &quot;engine_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;cluster&quot;: &quot;4.7&quot;,
+        &quot;guest_os&quot;: &quot;unknown&quot;,
+        &quot;appliance_build&quot;: &quot;&quot;,
+        &quot;qualification&quot;: &quot;Synthetic site qualification 2026-11-29 · three OL8.10 Minimal nodes, UEK R7, practice only&quot;,
+        &quot;security&quot;: &quot;standard&quot;
+      },
+      &quot;resources&quot;: [
+        {
+          &quot;id&quot;: &quot;vm-data&quot;,
+          &quot;identity&quot;: &quot;nfs01.example.test:/exports/olvm-vm-data&quot;,
+          &quot;protocol&quot;: &quot;NFS&quot;,
+          &quot;target&quot;: &quot;&quot;
+        }
+      ]
+    },
+    &quot;profiles&quot;: {
+      &quot;engine&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;ovirt-engine&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host01&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host02&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      }
+    },
+    &quot;choices&quot;: {
+      &quot;engine_address&quot;: &quot;192.0.2.10&quot;,
+      &quot;auth_mode&quot;: &quot;Keycloak&quot;,
+      &quot;ca_identity&quot;: &quot;synthetic-ca&quot;,
+      &quot;dc_name&quot;: &quot;Default&quot;,
+      &quot;dc_id&quot;: &quot;sample-dc&quot;,
+      &quot;cluster_name&quot;: &quot;Default&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;cpu&quot;: &quot;synthetic-x86_64&quot;,
+      &quot;compatibility&quot;: &quot;4.7&quot;,
+      &quot;network&quot;: &quot;ovirtmgmt&quot;,
+      &quot;placement_mode&quot;: &quot;existing&quot;,
+      &quot;engine_id&quot;: &quot;sample-engine&quot;,
+      &quot;host01_address&quot;: &quot;192.0.2.11&quot;,
+      &quot;host02_address&quot;: &quot;192.0.2.12&quot;,
+      &quot;host01_id&quot;: &quot;sample-manager-host01&quot;,
+      &quot;host02_id&quot;: &quot;sample-manager-host02&quot;,
+      &quot;host01_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;host02_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;domain_id&quot;: &quot;&quot;
+    },
+    &quot;cycle&quot;: {
+      &quot;id&quot;: &quot;Practice continuation&quot;,
+      &quot;start&quot;: &quot;2026-11-29T21:23:24.317965+00:00&quot;,
+      &quot;expiry&quot;: &quot;2026-11-29T23:23:19.317965+00:00&quot;
+    },
+    &quot;generation&quot;: 7
+  },
+  {
+    &quot;id&quot;: &quot;890e3402b985402d9ed96c0985fabbd1&quot;,
+    &quot;at&quot;: &quot;2026-11-29T21:28:25.317965+00:00&quot;,
+    &quot;origin&quot;: &quot;synthetic&quot;,
+    &quot;key&quot;: &quot;E01|engine&quot;,
+    &quot;values&quot;: {
+      &quot;fqdn&quot;: &quot;engine.example.test&quot;,
+      &quot;address&quot;: &quot;192.0.2.10&quot;,
+      &quot;engine_id&quot;: &quot;sample-engine&quot;,
+      &quot;build&quot;: &quot;4.5.5-1.71&quot;,
+      &quot;os_version&quot;: &quot;8.10&quot;,
+      &quot;service&quot;: &quot;active&quot;,
+      &quot;portal&quot;: &quot;https://engine.example.test/ovirt-engine/&quot;,
+      &quot;auth_mode&quot;: &quot;Keycloak&quot;,
+      &quot;ca_identity&quot;: &quot;synthetic-ca&quot;,
+      &quot;trust_verified&quot;: true
+    },
+    &quot;observed_at&quot;: &quot;2026-11-29T21:28:25.317965+00:00&quot;,
+    &quot;action_id&quot;: &quot;56f194f68d6b4f69984a133e131985ab&quot;,
+    &quot;outcome&quot;: &quot;PASS&quot;,
+    &quot;reviewer&quot;: &quot;Practice reviewer&quot;,
+    &quot;rationale&quot;: &quot;Synthetic observation&quot;,
+    &quot;method&quot;: &quot;Practice console&quot;,
+    &quot;issue_id&quot;: &quot;&quot;,
+    &quot;plan&quot;: {
+      &quot;topology&quot;: &quot;standalone&quot;,
+      &quot;targets&quot;: [
+        {
+          &quot;id&quot;: &quot;engine&quot;,
+          &quot;inventory_id&quot;: &quot;sample-engine&quot;,
+          &quot;fqdn&quot;: &quot;engine.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host01&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host01&quot;,
+          &quot;fqdn&quot;: &quot;host01.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host02&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host02&quot;,
+          &quot;fqdn&quot;: &quot;host02.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        }
+      ],
+      &quot;profile&quot;: {
+        &quot;engine_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;cluster&quot;: &quot;4.7&quot;,
+        &quot;guest_os&quot;: &quot;unknown&quot;,
+        &quot;appliance_build&quot;: &quot;&quot;,
+        &quot;qualification&quot;: &quot;Synthetic site qualification 2026-11-29 · three OL8.10 Minimal nodes, UEK R7, practice only&quot;,
+        &quot;security&quot;: &quot;standard&quot;
+      },
+      &quot;resources&quot;: [
+        {
+          &quot;id&quot;: &quot;vm-data&quot;,
+          &quot;identity&quot;: &quot;nfs01.example.test:/exports/olvm-vm-data&quot;,
+          &quot;protocol&quot;: &quot;NFS&quot;,
+          &quot;target&quot;: &quot;&quot;
+        }
+      ]
+    },
+    &quot;profiles&quot;: {
+      &quot;engine&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;ovirt-engine&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host01&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host02&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      }
+    },
+    &quot;choices&quot;: {
+      &quot;engine_address&quot;: &quot;192.0.2.10&quot;,
+      &quot;auth_mode&quot;: &quot;Keycloak&quot;,
+      &quot;ca_identity&quot;: &quot;synthetic-ca&quot;,
+      &quot;dc_name&quot;: &quot;Default&quot;,
+      &quot;dc_id&quot;: &quot;sample-dc&quot;,
+      &quot;cluster_name&quot;: &quot;Default&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;cpu&quot;: &quot;synthetic-x86_64&quot;,
+      &quot;compatibility&quot;: &quot;4.7&quot;,
+      &quot;network&quot;: &quot;ovirtmgmt&quot;,
+      &quot;placement_mode&quot;: &quot;existing&quot;,
+      &quot;engine_id&quot;: &quot;sample-engine&quot;,
+      &quot;host01_address&quot;: &quot;192.0.2.11&quot;,
+      &quot;host02_address&quot;: &quot;192.0.2.12&quot;,
+      &quot;host01_id&quot;: &quot;sample-manager-host01&quot;,
+      &quot;host02_id&quot;: &quot;sample-manager-host02&quot;,
+      &quot;host01_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;host02_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;domain_id&quot;: &quot;&quot;
+    },
+    &quot;cycle&quot;: {
+      &quot;id&quot;: &quot;Practice continuation&quot;,
+      &quot;start&quot;: &quot;2026-11-29T21:23:24.317965+00:00&quot;,
+      &quot;expiry&quot;: &quot;2026-11-29T23:23:19.317965+00:00&quot;
+    },
+    &quot;generation&quot;: 7
+  },
+  {
+    &quot;id&quot;: &quot;364360a541e14d9299544f90b7062ccd&quot;,
+    &quot;at&quot;: &quot;2026-11-29T21:28:25.317965+00:00&quot;,
+    &quot;origin&quot;: &quot;synthetic&quot;,
+    &quot;key&quot;: &quot;E02|placement&quot;,
+    &quot;values&quot;: {
+      &quot;dc_id&quot;: &quot;sample-dc&quot;,
+      &quot;dc_name&quot;: &quot;Default&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;cluster_name&quot;: &quot;Default&quot;,
+      &quot;cpu&quot;: &quot;synthetic-x86_64&quot;,
+      &quot;compatibility&quot;: &quot;4.7&quot;,
+      &quot;network&quot;: &quot;ovirtmgmt&quot;,
+      &quot;dc_state&quot;: &quot;Uninitialized&quot;,
+      &quot;storage_pending&quot;: true
+    },
+    &quot;observed_at&quot;: &quot;2026-11-29T21:28:25.317965+00:00&quot;,
+    &quot;action_id&quot;: &quot;56f194f68d6b4f69984a133e131985ab&quot;,
+    &quot;outcome&quot;: &quot;PASS&quot;,
+    &quot;reviewer&quot;: &quot;Practice reviewer&quot;,
+    &quot;rationale&quot;: &quot;Synthetic observation&quot;,
+    &quot;method&quot;: &quot;Practice console&quot;,
+    &quot;issue_id&quot;: &quot;&quot;,
+    &quot;plan&quot;: {
+      &quot;topology&quot;: &quot;standalone&quot;,
+      &quot;targets&quot;: [
+        {
+          &quot;id&quot;: &quot;engine&quot;,
+          &quot;inventory_id&quot;: &quot;sample-engine&quot;,
+          &quot;fqdn&quot;: &quot;engine.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host01&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host01&quot;,
+          &quot;fqdn&quot;: &quot;host01.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host02&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host02&quot;,
+          &quot;fqdn&quot;: &quot;host02.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        }
+      ],
+      &quot;profile&quot;: {
+        &quot;engine_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;cluster&quot;: &quot;4.7&quot;,
+        &quot;guest_os&quot;: &quot;unknown&quot;,
+        &quot;appliance_build&quot;: &quot;&quot;,
+        &quot;qualification&quot;: &quot;Synthetic site qualification 2026-11-29 · three OL8.10 Minimal nodes, UEK R7, practice only&quot;,
+        &quot;security&quot;: &quot;standard&quot;
+      },
+      &quot;resources&quot;: [
+        {
+          &quot;id&quot;: &quot;vm-data&quot;,
+          &quot;identity&quot;: &quot;nfs01.example.test:/exports/olvm-vm-data&quot;,
+          &quot;protocol&quot;: &quot;NFS&quot;,
+          &quot;target&quot;: &quot;&quot;
+        }
+      ]
+    },
+    &quot;profiles&quot;: {
+      &quot;engine&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;ovirt-engine&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host01&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host02&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      }
+    },
+    &quot;choices&quot;: {
+      &quot;engine_address&quot;: &quot;192.0.2.10&quot;,
+      &quot;auth_mode&quot;: &quot;Keycloak&quot;,
+      &quot;ca_identity&quot;: &quot;synthetic-ca&quot;,
+      &quot;dc_name&quot;: &quot;Default&quot;,
+      &quot;dc_id&quot;: &quot;sample-dc&quot;,
+      &quot;cluster_name&quot;: &quot;Default&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;cpu&quot;: &quot;synthetic-x86_64&quot;,
+      &quot;compatibility&quot;: &quot;4.7&quot;,
+      &quot;network&quot;: &quot;ovirtmgmt&quot;,
+      &quot;placement_mode&quot;: &quot;existing&quot;,
+      &quot;engine_id&quot;: &quot;sample-engine&quot;,
+      &quot;host01_address&quot;: &quot;192.0.2.11&quot;,
+      &quot;host02_address&quot;: &quot;192.0.2.12&quot;,
+      &quot;host01_id&quot;: &quot;sample-manager-host01&quot;,
+      &quot;host02_id&quot;: &quot;sample-manager-host02&quot;,
+      &quot;host01_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;host02_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;domain_id&quot;: &quot;&quot;
+    },
+    &quot;cycle&quot;: {
+      &quot;id&quot;: &quot;Practice continuation&quot;,
+      &quot;start&quot;: &quot;2026-11-29T21:23:24.317965+00:00&quot;,
+      &quot;expiry&quot;: &quot;2026-11-29T23:23:19.317965+00:00&quot;
+    },
+    &quot;generation&quot;: 7
+  },
+  {
+    &quot;id&quot;: &quot;453e11adfbe44658ab2155b1201b3bdb&quot;,
+    &quot;at&quot;: &quot;2026-11-29T21:28:25.317965+00:00&quot;,
+    &quot;origin&quot;: &quot;synthetic&quot;,
+    &quot;key&quot;: &quot;E03|host01&quot;,
+    &quot;values&quot;: {
+      &quot;manager_host_id&quot;: &quot;sample-manager-host01&quot;,
+      &quot;fqdn&quot;: &quot;host01.example.test&quot;,
+      &quot;address&quot;: &quot;192.0.2.11&quot;,
+      &quot;os_version&quot;: &quot;8.10&quot;,
+      &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+      &quot;agent_build&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;status&quot;: &quot;Up&quot;,
+      &quot;management_verified&quot;: true
+    },
+    &quot;observed_at&quot;: &quot;2026-11-29T21:28:25.317965+00:00&quot;,
+    &quot;action_id&quot;: &quot;cf3281278c5248749dec5d29f6cf61cf&quot;,
+    &quot;outcome&quot;: &quot;PASS&quot;,
+    &quot;reviewer&quot;: &quot;Practice reviewer&quot;,
+    &quot;rationale&quot;: &quot;Synthetic observation&quot;,
+    &quot;method&quot;: &quot;Practice console&quot;,
+    &quot;issue_id&quot;: &quot;&quot;,
+    &quot;plan&quot;: {
+      &quot;topology&quot;: &quot;standalone&quot;,
+      &quot;targets&quot;: [
+        {
+          &quot;id&quot;: &quot;engine&quot;,
+          &quot;inventory_id&quot;: &quot;sample-engine&quot;,
+          &quot;fqdn&quot;: &quot;engine.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host01&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host01&quot;,
+          &quot;fqdn&quot;: &quot;host01.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host02&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host02&quot;,
+          &quot;fqdn&quot;: &quot;host02.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        }
+      ],
+      &quot;profile&quot;: {
+        &quot;engine_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;cluster&quot;: &quot;4.7&quot;,
+        &quot;guest_os&quot;: &quot;unknown&quot;,
+        &quot;appliance_build&quot;: &quot;&quot;,
+        &quot;qualification&quot;: &quot;Synthetic site qualification 2026-11-29 · three OL8.10 Minimal nodes, UEK R7, practice only&quot;,
+        &quot;security&quot;: &quot;standard&quot;
+      },
+      &quot;resources&quot;: [
+        {
+          &quot;id&quot;: &quot;vm-data&quot;,
+          &quot;identity&quot;: &quot;nfs01.example.test:/exports/olvm-vm-data&quot;,
+          &quot;protocol&quot;: &quot;NFS&quot;,
+          &quot;target&quot;: &quot;&quot;
+        }
+      ]
+    },
+    &quot;profiles&quot;: {
+      &quot;engine&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;ovirt-engine&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host01&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host02&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      }
+    },
+    &quot;choices&quot;: {
+      &quot;engine_address&quot;: &quot;192.0.2.10&quot;,
+      &quot;auth_mode&quot;: &quot;Keycloak&quot;,
+      &quot;ca_identity&quot;: &quot;synthetic-ca&quot;,
+      &quot;dc_name&quot;: &quot;Default&quot;,
+      &quot;dc_id&quot;: &quot;sample-dc&quot;,
+      &quot;cluster_name&quot;: &quot;Default&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;cpu&quot;: &quot;synthetic-x86_64&quot;,
+      &quot;compatibility&quot;: &quot;4.7&quot;,
+      &quot;network&quot;: &quot;ovirtmgmt&quot;,
+      &quot;placement_mode&quot;: &quot;existing&quot;,
+      &quot;engine_id&quot;: &quot;sample-engine&quot;,
+      &quot;host01_address&quot;: &quot;192.0.2.11&quot;,
+      &quot;host02_address&quot;: &quot;192.0.2.12&quot;,
+      &quot;host01_id&quot;: &quot;sample-manager-host01&quot;,
+      &quot;host02_id&quot;: &quot;sample-manager-host02&quot;,
+      &quot;host01_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;host02_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;domain_id&quot;: &quot;&quot;
+    },
+    &quot;cycle&quot;: {
+      &quot;id&quot;: &quot;Practice continuation&quot;,
+      &quot;start&quot;: &quot;2026-11-29T21:23:24.317965+00:00&quot;,
+      &quot;expiry&quot;: &quot;2026-11-29T23:23:19.317965+00:00&quot;
+    },
+    &quot;generation&quot;: 8
+  },
+  {
+    &quot;id&quot;: &quot;e1a0aa86ee034acd8dcff9501671f7ac&quot;,
+    &quot;at&quot;: &quot;2026-11-29T21:28:25.317965+00:00&quot;,
+    &quot;origin&quot;: &quot;synthetic&quot;,
+    &quot;key&quot;: &quot;E03|host02&quot;,
+    &quot;values&quot;: {
+      &quot;manager_host_id&quot;: &quot;sample-manager-host02&quot;,
+      &quot;fqdn&quot;: &quot;host02.example.test&quot;,
+      &quot;address&quot;: &quot;192.0.2.12&quot;,
+      &quot;os_version&quot;: &quot;8.10&quot;,
+      &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+      &quot;agent_build&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;status&quot;: &quot;Up&quot;,
+      &quot;management_verified&quot;: true
+    },
+    &quot;observed_at&quot;: &quot;2026-11-29T21:28:25.317965+00:00&quot;,
+    &quot;action_id&quot;: &quot;4353e9c8034049b190e258acdae8e185&quot;,
+    &quot;outcome&quot;: &quot;PASS&quot;,
+    &quot;reviewer&quot;: &quot;Practice reviewer&quot;,
+    &quot;rationale&quot;: &quot;Synthetic observation&quot;,
+    &quot;method&quot;: &quot;Practice console&quot;,
+    &quot;issue_id&quot;: &quot;&quot;,
+    &quot;plan&quot;: {
+      &quot;topology&quot;: &quot;standalone&quot;,
+      &quot;targets&quot;: [
+        {
+          &quot;id&quot;: &quot;engine&quot;,
+          &quot;inventory_id&quot;: &quot;sample-engine&quot;,
+          &quot;fqdn&quot;: &quot;engine.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host01&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host01&quot;,
+          &quot;fqdn&quot;: &quot;host01.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        },
+        {
+          &quot;id&quot;: &quot;host02&quot;,
+          &quot;inventory_id&quot;: &quot;sample-host02&quot;,
+          &quot;fqdn&quot;: &quot;host02.example.test&quot;,
+          &quot;os_major&quot;: &quot;8&quot;,
+          &quot;kernel&quot;: &quot;UEK R7&quot;
+        }
+      ],
+      &quot;profile&quot;: {
+        &quot;engine_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;cluster&quot;: &quot;4.7&quot;,
+        &quot;guest_os&quot;: &quot;unknown&quot;,
+        &quot;appliance_build&quot;: &quot;&quot;,
+        &quot;qualification&quot;: &quot;Synthetic site qualification 2026-11-29 · three OL8.10 Minimal nodes, UEK R7, practice only&quot;,
+        &quot;security&quot;: &quot;standard&quot;
+      },
+      &quot;resources&quot;: [
+        {
+          &quot;id&quot;: &quot;vm-data&quot;,
+          &quot;identity&quot;: &quot;nfs01.example.test:/exports/olvm-vm-data&quot;,
+          &quot;protocol&quot;: &quot;NFS&quot;,
+          &quot;target&quot;: &quot;&quot;
+        }
+      ]
+    },
+    &quot;profiles&quot;: {
+      &quot;engine&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;ovirt-engine&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host01&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      },
+      &quot;host02&quot;: {
+        &quot;os_version&quot;: &quot;8.10&quot;,
+        &quot;architecture&quot;: &quot;x86_64&quot;,
+        &quot;kernel&quot;: &quot;5.15.0-synthetic.el8uek.x86_64&quot;,
+        &quot;packages&quot;: [
+          {
+            &quot;name&quot;: &quot;oracle-ovirt-release-45-el8&quot;,
+            &quot;epoch&quot;: 0,
+            &quot;version&quot;: &quot;4.5.5&quot;,
+            &quot;release&quot;: &quot;1.71&quot;,
+            &quot;architecture&quot;: &quot;x86_64&quot;,
+            &quot;source&quot;: &quot;synthetic-qualified-content&quot;
+          }
+        ],
+        &quot;repositories&quot;: [
+          &quot;synthetic-qualified-content&quot;
+        ],
+        &quot;modules&quot;: [],
+        &quot;guest_os&quot;: &quot;8.10&quot;,
+        &quot;guest_build&quot;: &quot;4.5.5-1.71&quot;,
+        &quot;appliance&quot;: &quot;synthetic-OL8-appliance&quot;,
+        &quot;guest_cpu&quot;: 4,
+        &quot;guest_ram&quot;: 16,
+        &quot;guest_disk&quot;: 50,
+        &quot;qualification&quot;: &quot;Synthetic practice qualification only&quot;,
+        &quot;content_route&quot;: &quot;synthetic public yum&quot;,
+        &quot;security&quot;: &quot;standard&quot;,
+        &quot;selinux&quot;: &quot;enforcing&quot;,
+        &quot;firewall&quot;: &quot;enabled&quot;,
+        &quot;services&quot;: [
+          {
+            &quot;name&quot;: &quot;firewalld&quot;,
+            &quot;expected&quot;: &quot;active&quot;
+          }
+        ],
+        &quot;paths&quot;: &quot;Synthetic path evidence&quot;,
+        &quot;source_snapshot_id&quot;: &quot;oracle-2026-11-18-preparation-1&quot;
+      }
+    },
+    &quot;choices&quot;: {
+      &quot;engine_address&quot;: &quot;192.0.2.10&quot;,
+      &quot;auth_mode&quot;: &quot;Keycloak&quot;,
+      &quot;ca_identity&quot;: &quot;synthetic-ca&quot;,
+      &quot;dc_name&quot;: &quot;Default&quot;,
+      &quot;dc_id&quot;: &quot;sample-dc&quot;,
+      &quot;cluster_name&quot;: &quot;Default&quot;,
+      &quot;cluster_id&quot;: &quot;sample-cluster&quot;,
+      &quot;cpu&quot;: &quot;synthetic-x86_64&quot;,
+      &quot;compatibility&quot;: &quot;4.7&quot;,
+      &quot;network&quot;: &quot;ovirtmgmt&quot;,
+      &quot;placement_mode&quot;: &quot;existing&quot;,
+      &quot;engine_id&quot;: &quot;sample-engine&quot;,
+      &quot;host01_address&quot;: &quot;192.0.2.11&quot;,
+      &quot;host02_address&quot;: &quot;192.0.2.12&quot;,
+      &quot;host01_id&quot;: &quot;sample-manager-host01&quot;,
+      &quot;host02_id&quot;: &quot;sample-manager-host02&quot;,
+      &quot;host01_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;host02_agent&quot;: &quot;synthetic-vdsm&quot;,
+      &quot;domain_id&quot;: &quot;&quot;
+    },
+    &quot;cycle&quot;: {
+      &quot;id&quot;: &quot;Practice continuation&quot;,
+      &quot;start&quot;: &quot;2026-11-29T21:23:24.317965+00:00&quot;,
+      &quot;expiry&quot;: &quot;2026-11-29T23:23:19.317965+00:00&quot;
+    },
+    &quot;generation&quot;: 8
+  }
+]</pre><h2>Current blockers</h2><ul></ul><h2>Later PoC work remains pending</h2><ul><li>VM-data domain and both-host access</li><li>VM networking</li><li>Oracle Linux template and test VM</li><li>Live migration</li><li>Planned host maintenance</li><li>Prerequisite script</li><li>Troubleshooting handoff</li><li>Installation script</li></ul><p>Supplied evidence only; no live target inspected by this notebook.</p></main></html>

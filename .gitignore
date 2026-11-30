@@ -148,3 +148,18 @@
 !/docs/images/ova-output-fields.png
 !/docs/images/she-host-health.png
 !/docs/images/next-day-migration.png
+
+# Saved synthetic examples referenced by the guided practice PDF.
+!/Practice records/
+!/Practice records/3-node standalone/
+!/Practice records/2-node SHE/
+!/Practice records/*/03-deployment.json
+!/Practice records/*/03-deployment.html
+!/Practice records/*/04-storage.json
+!/Practice records/*/04-storage.html
+!/Practice records/*/05-guest.json
+!/Practice records/*/05-guest.html
+!/Practice records/*/06-migration.json
+!/Practice records/*/06-migration.html
+!/Practice records/*/07-maintenance.json
+!/Practice records/*/07-maintenance.html
