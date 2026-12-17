@@ -13,7 +13,9 @@ from practice_runs import (
     SCENARIOS,
     STAGES,
     Profile,
+    delivery_deadline,
     install_generated,
+    prepare_delivery,
     repeat_profile,
     verify_same_profile,
 )
@@ -322,12 +324,25 @@ class Companion:
                 and self.stage.value == 8
                 and self.engine.value,
             )
-        session = profile.build()
+        started = utcnow()
+        generated = profile.build(started)
         if repeating:
-            verify_same_profile(prior, profile, session)
-        book = self.workbook(self.mode)
-        install_generated(book, profile.stage, session)
-        summary = session.summary(utcnow())
+            verify_same_profile(prior, profile, generated)
+
+        # Replay and rendering still consume real evidence time. If a slow
+        # render crosses expiry, retry once from the untouched new journal.
+        for _ in range(2):
+            book = self.workbook(self.mode)
+            session = prepare_delivery(generated, started, utcnow())
+            install_generated(book, profile.stage, session)
+            summary = session.summary(utcnow())
+            if utcnow() < delivery_deadline(book, profile.stage):
+                break
+        else:
+            raise ValueError(
+                "Practice readings expired while opening the tabs. "
+                "Retry when the kernel is less busy or choose an earlier stage."
+            )
         description = profile.description()
         state = escape(summary["state"])
         self.activate(book, description)

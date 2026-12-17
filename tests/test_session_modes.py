@@ -400,6 +400,101 @@ class ModeTests(unittest.TestCase):
         app.previous.value = 1
         self.assertIs(app.book, first)
 
+    def test_slow_new_and_repeat_keep_relative_time_and_expire_normally(self):
+        from practice_runs import exercise_signature
+        from readiness_model import stamp
+
+        app = self.app
+        app.practice.click()
+        app.topology.value = "she"
+        app.profile.value = "FC"
+        app.stage.value = 4
+        first = None
+        for button in (app.generate, app.repeat):
+            # The generation request was yesterday. The UI receives the run today.
+            start = utcnow() - timedelta(days=1)
+            with patch("practice_runs.utcnow", return_value=start), patch(
+                "companion_ui.utcnow", side_effect=[start] + [utcnow()] * 16
+            ):
+                button.click()
+            book = app.book
+            record = book.d.session
+            self.assertIsNotNone(record, app.message.value)
+            summary = record.summary()
+            self.assertTrue(summary["verified"], app.message.value)
+            self.assertIn(summary["state"], app.message.value)
+            self.assertIn(summary["state"], book.d.status.value)
+            self.assertEqual(len(summary["results"]), 8)
+            self.assertEqual(book.b.session.to_dict(), record.b.to_dict())
+            self.assertFalse(record.summary(stamp(record.cycle["expiry"]))["verified"])
+            if first is not None:
+                self.assertEqual(first.to_dict(), original)
+                self.assertEqual(exercise_signature(first), exercise_signature(record))
+                self.assertNotEqual(
+                    original["record_id"], record.to_dict()["record_id"]
+                )
+            first, original = record, record.to_dict()
+
+    def test_delayed_maintenance_preserves_the_full_linked_record(self):
+        from practice_runs import Profile, exercise_signature, prepare_delivery
+        from readiness_model import stamp
+
+        for topology in ("standalone", "she"):
+            with self.subTest(topology=topology):
+                started = utcnow() - timedelta(days=1)
+                generated = Profile(topology, 8, "NFS").build(started)
+                original = generated.to_dict()
+                delivered = utcnow()
+                result = prepare_delivery(generated, started, delivered)
+                self.assertEqual(original, generated.to_dict())
+                self.assertEqual(
+                    exercise_signature(generated), exercise_signature(result)
+                )
+                self.assertEqual(
+                    stamp(result.horizon()) - delivered,
+                    stamp(generated.horizon()) - started,
+                )
+                self.assertFalse(generated.summary(delivered)["satisfied"])
+                summary = result.summary(delivered)
+                self.assertTrue(summary["satisfied"])
+                self.assertEqual([row[1] for row in summary["results"]], ["PASS"] * 13)
+                self.assertFalse(result.summary(stamp(result.horizon()))["satisfied"])
+
+    def test_slow_install_retries_once_and_preserves_the_active_run_on_timeout(self):
+        import companion_ui
+
+        app = self.app
+        app.practice.click()
+        initial = app.book
+        app.topology.value = "standalone"
+        app.stage.value = 2
+        app.scenario.value = "missing"
+        install = companion_ui.install_generated
+        for persistent in (True, False):
+            clock = [utcnow() - timedelta(days=2 if persistent else 1)]
+            calls = []
+
+            def delayed_install(*args):
+                install(*args)
+                calls.append(args[0])
+                if persistent or len(calls) == 1:
+                    clock[0] += timedelta(days=1)
+
+            with patch("companion_ui.utcnow", side_effect=lambda: clock[0]), patch(
+                "practice_runs.utcnow", side_effect=lambda: clock[0]
+            ), patch("companion_ui.install_generated", side_effect=delayed_install):
+                app.generate.click()
+            self.assertEqual(len(calls), 2, app.message.value)
+            if persistent:
+                self.assertIs(app.book, initial)
+                self.assertEqual(len(app.runs), 1)
+                self.assertIn("expired", app.message.value)
+                self.assertNotIn("Fresh practice", app.message.value)
+            else:
+                self.assertIs(app.book, calls[-1])
+                self.assertEqual(len(app.runs), 2)
+                self.assertEqual(app.book.a.session.summary(clock[0])["passed"], 46)
+
     def test_fc_repeat_preserves_profile_saved_bytes_and_new_ids(self):
         from session_mode import origins
 

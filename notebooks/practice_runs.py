@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 import re
 
 from preparation_model import identifier, require, restore_a, synthetic_preparation
-from readiness_model import synthetic_session, utcnow
+from readiness_model import stamp, synthetic_session, utcnow
 from session_mode import origins, panels
 
 STAGES = {
@@ -92,10 +92,10 @@ class Profile:
             CUSTOM,
         )
 
-    def build(self):
+    def build(self, now=None):
         """Every branch constructs a new synthetic journal. No previous row is an input."""
         self.validate()
-        now = utcnow()
+        now = now or utcnow()
         # Leave room for the builders' ordered action starts, effects and probes.
         at = now - timedelta(seconds=60)
         topology = self.topology
@@ -278,6 +278,106 @@ _TIME_FIELDS = {
 }
 
 
+def _time_field(key):
+    return key.endswith("_at") or key in _TIME_FIELDS
+
+
+def _move_generated(data, elapsed):
+    """Translate one newly built journal, including the snapshots its events sign."""
+    from deployment_model import (
+        preparation_digest,
+        preparation_updates,
+        updated_preparation,
+    )
+    from storage_network_model import digest
+
+    def move(value, key=""):
+        if isinstance(value, dict):
+            return {k: move(v, k) for k, v in value.items()}
+        if isinstance(value, list):
+            return [move(v, key) for v in value]
+        if isinstance(value, str) and value and _time_field(key):
+            return (datetime.fromisoformat(value) + elapsed).isoformat()
+        return value
+
+    shifted = move(data)
+    if data["schema"] < 4:
+        return shifted
+
+    # A deployment can embed compact updates to its preparation record. Replay
+    # the original deltas before computing their new time-dependent digests.
+    original, deployment = data, shifted
+    storage = None
+    while deployment["schema"] > 4:
+        if deployment["schema"] == 5:
+            storage = deployment
+        original, deployment = original["base"], deployment["base"]
+    before = original["preparation"]
+    for old, new in zip(
+        original["deployment"]["events"], deployment["deployment"]["events"]
+    ):
+        if old["kind"] != "preparation":
+            continue
+        payload = old["payload"]
+        if "record" in payload:
+            before = payload["record"]
+            continue
+        after = updated_preparation(before, payload)
+        left, right = move(before), move(after)
+        new["payload"] = dict(
+            previous=preparation_digest(left),
+            result=preparation_digest(right),
+            updates=preparation_updates(left, right),
+        )
+        before = after
+
+    if storage is not None:
+        base_digest = digest(deployment)
+        for event in storage["storage_networking"]["events"]:
+            if "base_digest" in event["payload"]:
+                event["payload"]["base_digest"] = base_digest
+    return shifted
+
+
+def prepare_delivery(generated, started, now):
+    """Exclude builder latency only for an unpublished, synthetic exercise.
+
+    Keep every interval and outcome. Replay the translated record under its
+    normal rules before showing it. No reopen event or saved input is involved.
+    """
+    from preparation_records import validate_payload as preparation
+    from deployment_records import validate_payload as deployment
+    from storage_network_records import validate_payload as storage
+    from template_vm_records import validate_payload as guest
+    from live_migration_records import validate_payload as migration
+    from host_maintenance_records import validate_payload as maintenance
+
+    require(now >= started, "The clock moved backwards. Check the time and retry.")
+    require(
+        origins(generated) == {"synthetic"},
+        "Practice requires entirely synthetic evidence.",
+    )
+    data = _move_generated(generated.to_dict(), now - started)
+    stage = data["schema"]
+    if stage == 2:
+        result = restore_a(data)
+    elif stage == 3:
+        result = preparation(data)
+    else:
+        reader = (deployment, storage, guest, migration, maintenance)[stage - 4]
+        result = reader(data, now)
+    require(exercise_signature(generated) == exercise_signature(result), CUSTOM)
+    return result
+
+
+def delivery_deadline(book, stage):
+    """The earliest expiry across the actual installed tabs."""
+    return min(
+        stamp(panel.session.horizon() if schema >= 5 else panel.session.cycle["expiry"])
+        for schema, panel in enumerate(panels(book)[: stage - 1], 2)
+    )
+
+
 def exercise_signature(record):
     """Compare all facts and linked history relative to the generated run.
 
@@ -315,7 +415,7 @@ def exercise_signature(record):
             return [normalize(item, key) for item in value]
         if not isinstance(value, str):
             return type(value), value
-        if value and (key.endswith("_at") or key in _TIME_FIELDS):
+        if value and _time_field(key):
             try:
                 return datetime.fromisoformat(value) - start
             except (TypeError, ValueError):
