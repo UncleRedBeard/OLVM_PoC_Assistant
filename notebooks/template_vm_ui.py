@@ -8,7 +8,7 @@ import standalone_template_vm_guide as guide
 from standalone_field_help import time_help
 from deployment_records import report_json
 from pathlib import Path
-import ipywidgets as w
+from session_mode import widgets as w
 
 from preparation_model import require
 from readiness_model import utcnow, stamp

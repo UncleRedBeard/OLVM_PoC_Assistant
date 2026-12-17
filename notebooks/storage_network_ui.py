@@ -6,7 +6,7 @@ from html import escape
 import session_mode as modes
 import json
 from deployment_records import report_json
-import ipywidgets as w
+from session_mode import widgets as w
 import standalone_storage_network_guide as guide
 from deployment_ui import PoCWorkbook as DeploymentWorkbook
 from preparation_catalog import specs

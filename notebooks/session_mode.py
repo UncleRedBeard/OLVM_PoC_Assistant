@@ -4,10 +4,12 @@ The model readers keep their original formats. A session boundary protects norma
 notebook operations, not arbitrary Python execution or a shared OS account.
 """
 
+from contextlib import ExitStack, contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 
-from ipywidgets import Layout
+import ipywidgets
 
 from preparation_model import require
 from preparation_records import safe_path
@@ -15,6 +17,48 @@ from storage_network_model import all_origins
 
 ADMIN = ("administrator", "administrator-supplied")
 SYNTHETIC = "synthetic"
+
+
+class _WorkbookWidgets:
+    """Own only the controls built by the Companion for a pending attempt.
+
+    Rebuilding forms can detach controls before the workbook is ready. Capture
+    them at construction, without changing ipywidgets' kernel-wide hooks.
+    """
+
+    def __init__(self):
+        self._pending = ContextVar("pending_workbook", default=None)
+
+    @contextmanager
+    def attempt(self):
+        with ExitStack() as cleanup:
+            token = self._pending.set(cleanup)
+            try:
+                yield cleanup.pop_all
+            finally:
+                self._pending.reset(token)
+
+    def __getattr__(self, name):
+        constructor = getattr(ipywidgets, name)
+        cleanup = self._pending.get()
+        if cleanup is None:
+            return constructor
+
+        def create(*args, **kwargs):
+            control = constructor(*args, **kwargs)
+            # Implicit styles and layouts have their own comms. Explicit
+            # instances are shared, or registered by their own constructor.
+            for key in ("layout", "style"):
+                part = getattr(control, key, None)
+                if isinstance(part, ipywidgets.Widget) and part is not kwargs.get(key):
+                    cleanup.callback(part.close)
+            cleanup.callback(control.close)
+            return control
+
+        return create
+
+
+widgets = _WorkbookWidgets()
 
 
 def origins(record):
@@ -120,12 +164,12 @@ class SessionMode:
             # Use one new/repeat selector. The legacy per-stage generators load
             # unrelated profiles and are kept for standalone component consumers.
             for widget in getattr(panel, "example_controls", ()):
-                widget.layout = Layout(display="none")
+                widget.layout = widgets.Layout(display="none")
                 if hasattr(widget, "disabled"):
                     widget.disabled = True
         if not self.practice:
             for widget in (book.b.practice_fill, book.hm.timeline_button):
-                widget.layout = Layout(display="none")
+                widget.layout = widgets.Layout(display="none")
                 widget.disabled = True
 
 

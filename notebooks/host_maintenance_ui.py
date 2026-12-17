@@ -6,7 +6,7 @@ from html import escape
 import session_mode as modes
 import json
 from pathlib import Path
-import ipywidgets as w
+from session_mode import widgets as w
 from preparation_model import require, identifier
 from readiness_model import stamp, utcnow
 from storage_network_model import all_origins, digest

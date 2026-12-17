@@ -20,7 +20,7 @@ from practice_runs import (
     verify_same_profile,
 )
 from readiness_model import Session, utcnow
-from session_mode import SessionMode, panels
+from session_mode import SessionMode, panels, widgets
 
 
 def picker(label, choices):
@@ -267,20 +267,30 @@ class Companion:
         ]
 
     def activate(self, book, label):
+        if not self.mode.practice:
+            self.book = book
+            self.area.children = (book.view,)
+            return
+
+        # Observers can fail after changing a trait. Publish the run only
+        # once both the selector and the display accept the new workbook.
+        index = len(self.runs)
+        options, selected = self.previous.options, self.previous.value
+        children = self.area.children
+        self.previous.unobserve(self.restore, names="value")
+        try:
+            self.previous.options = (*options, (f"{index+1} · {label}", index))
+            self.previous.value = index
+            self.area.children = (book.view,)
+        except Exception:
+            self.previous.options = options
+            self.previous.value = selected
+            self.area.children = children
+            raise
+        finally:
+            self.previous.observe(self.restore, names="value")
+        self.runs.append(book)
         self.book = book
-        self.area.children = (book.view,)
-        if self.mode.practice:
-            self.runs.append(book)
-            index = len(self.runs) - 1
-            self.previous.unobserve(self.restore, names="value")
-            try:
-                self.previous.options = (
-                    *self.previous.options,
-                    (f"{index+1} · {label}", index),
-                )
-                self.previous.value = index
-            finally:
-                self.previous.observe(self.restore, names="value")
 
     def restore(self, change):
         index = change["new"]
@@ -332,21 +342,28 @@ class Companion:
         # Replay and rendering still consume real evidence time. If a slow
         # render crosses expiry, retry once from the untouched new journal.
         for _ in range(2):
+            if self._deliver_practice(profile, generated, started):
+                return
+        raise ValueError(
+            "Practice readings expired while opening the tabs. "
+            "Retry when the kernel is less busy or choose an earlier stage."
+        )
+
+    def _deliver_practice(self, profile, generated, started):
+        """Keep a candidate only if it reaches the display before expiry."""
+        with widgets.attempt() as keep:
             book = self.workbook(self.mode)
             session = prepare_delivery(generated, started, utcnow())
             install_generated(book, profile.stage, session)
             summary = session.summary(utcnow())
-            if utcnow() < delivery_deadline(book, profile.stage):
-                break
-        else:
-            raise ValueError(
-                "Practice readings expired while opening the tabs. "
-                "Retry when the kernel is less busy or choose an earlier stage."
-            )
-        description = profile.description()
-        state = escape(summary["state"])
-        self.activate(book, description)
+            if utcnow() >= delivery_deadline(book, profile.stage):
+                return False
+            description = profile.description()
+            state = escape(summary["state"])
+            self.activate(book, description)
+            keep()
         self.message.value = f"<b>Fresh practice only.</b> {escape(description)}. {state}. Review the selected tab for individual results."
+        return True
 
     def open_record(self):
         self.settled()

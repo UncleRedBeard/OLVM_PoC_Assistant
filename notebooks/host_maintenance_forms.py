@@ -1,7 +1,7 @@
 """Typed maintenance controls, including bounded horizons and nested evidence."""
 
 from html import escape
-import ipywidgets as w
+from session_mode import widgets as w
 from preparation_model import require
 from template_vm_catalog import BOOL, QUALREF, REF, integer, POS
 from template_vm_ui import TypedForm, INTEGER_FIELDS, initial, full_layout

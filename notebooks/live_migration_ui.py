@@ -7,7 +7,7 @@ import session_mode as modes
 import json
 from pathlib import Path
 from deployment_records import report_json
-import ipywidgets as w
+from session_mode import widgets as w
 from preparation_model import require
 from readiness_model import utcnow
 from template_vm_ui import (

@@ -6,7 +6,7 @@ from html import escape
 import session_mode as modes
 from pathlib import Path
 import json
-import ipywidgets as w
+from session_mode import widgets as w
 import standalone_guide
 import she_guide
 import standalone_storage_network_guide as sn_guide

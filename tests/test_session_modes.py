@@ -1,12 +1,14 @@
 """Exercise the same startup path, mode boundaries and synthetic profiles as the notebook."""
 
 from datetime import timedelta
+import gc
 import json
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
+from weakref import ref
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "notebooks"))
@@ -485,15 +487,155 @@ class ModeTests(unittest.TestCase):
             ), patch("companion_ui.install_generated", side_effect=delayed_install):
                 app.generate.click()
             self.assertEqual(len(calls), 2, app.message.value)
+            self.assertIsNone(calls[0].view.comm)
             if persistent:
+                self.assertIsNone(calls[1].view.comm)
                 self.assertIs(app.book, initial)
                 self.assertEqual(len(app.runs), 1)
                 self.assertIn("expired", app.message.value)
                 self.assertNotIn("Fresh practice", app.message.value)
             else:
                 self.assertIs(app.book, calls[-1])
+                self.assertIsNotNone(app.book.view.comm)
                 self.assertEqual(len(app.runs), 2)
                 self.assertEqual(app.book.a.session.summary(clock[0])["passed"], 46)
+
+    def test_repeated_expiry_releases_only_abandoned_practice(self):
+        import companion_ui
+        from ipywidgets.widgets.widget import _instances
+
+        install = companion_ui.install_generated
+        app = self.app
+        app.practice.click()
+        app.stage.value = 2
+        app.scenario.value = "missing"
+        for topology in ("standalone", "she"):
+            with self.subTest(topology=topology):
+                app.topology.value = topology
+                app.generate.click()
+                original = app.book
+                self.assertEqual(original.a.session.plan["topology"], topology)
+                saved = original.a.session.to_dict()
+                index = app.previous.value
+                runs = list(app.runs)
+                before = set(_instances)
+                abandoned = []
+
+                def expire(book, stage, session):
+                    install(book, stage, session)
+                    abandoned.append((ref(book.view), ref(session)))
+                    clock[0] += timedelta(days=1)
+
+                for click in range(1, 4):
+                    clock = [utcnow() - timedelta(days=2)]
+                    with patch("companion_ui.utcnow", lambda: clock[0]), patch(
+                        "companion_ui.install_generated", expire
+                    ):
+                        app.repeat.click()
+                    self.assertIn("expired", app.message.value)
+                    self.assertEqual(len(abandoned), click * 2)
+                    gc.collect()
+                    for view, session in abandoned:
+                        self.assertIsNone(view())
+                        self.assertIsNone(session())
+                    self.assertEqual(set(_instances), before)
+                    self.assertIs(app.book, original)
+                    self.assertEqual(app.area.children, (original.view,))
+                    self.assertEqual(app.runs, runs)
+                    self.assertEqual(app.previous.value, index)
+                    self.assertEqual(original.a.session.to_dict(), saved)
+
+                app.repeat.click()
+                self.assertIsNot(app.book, original, app.message.value)
+                self.assertNotIn("R17|host02|vm-data", app.book.a.session.observations)
+                self.assertIsNotNone(app.book.a.reviewer.layout.comm)
+                app.previous.value = index
+                self.assertIs(app.book, original)
+                self.assertEqual(original.a.session.to_dict(), saved)
+                original.a.reviewer.value = "Unrecorded after timeout"
+                app.repeat.click()
+                self.assertIn("pending edits", app.message.value)
+                self.assertEqual(original.a.reviewer.value, "Unrecorded after timeout")
+                original.a.discard.click()
+
+    def test_failed_assembly_preserves_shared_and_unrelated_controls(self):
+        import companion_ui
+        import ipywidgets
+        from ipywidgets.widgets.widget import _instances
+
+        app = self.app
+        app.practice.click()
+        original = app.book
+        app.topology.value = "she"
+        app.stage.value = 2
+        shared = original.a.reviewer.layout
+        before = set(_instances)
+        unrelated = []
+        abandoned = []
+        install = companion_ui.install_generated
+
+        def fail_binding(mode, book):
+            abandoned.append(ref(book.view))
+            raise ValueError("Interrupted workbook")
+
+        def fail_install(book, stage, session):
+            install(book, stage, session)
+            abandoned.extend((ref(book.view), ref(session)))
+            # A separate notebook callback can create a control in the same kernel.
+            unrelated.append(ipywidgets.Button(layout=shared))
+            raise ValueError("Interrupted installation")
+
+        with patch("session_mode.SessionMode.bind", fail_binding):
+            app.generate.click()
+        self.assertIn("Interrupted workbook", app.message.value)
+        self.assertEqual(set(_instances), before)
+        with patch("companion_ui.install_generated", fail_install):
+            app.generate.click()
+        self.assertIn("Interrupted installation", app.message.value)
+        gc.collect()
+        for candidate in abandoned:
+            self.assertIsNone(candidate())
+        self.assertIs(app.book, original)
+        self.assertEqual(app.runs, [original])
+        button = unrelated[0]
+        self.assertIsNotNone(shared.comm)
+        self.assertEqual(
+            set(_instances), before | {button.model_id, button.style.model_id}
+        )
+        button.on_click(lambda _: setattr(button, "description", "Still working"))
+        button.click()
+        self.assertEqual(button.description, "Still working")
+
+    def test_failed_practice_display_restores_run_picker_and_view(self):
+        from ipywidgets.widgets.widget import _instances
+
+        app = self.app
+        app.practice.click()
+        app.topology.value = "standalone"
+        app.generate.click()
+        original = app.book
+        runs = list(app.runs)
+        options = app.previous.options
+        before = set(_instances)
+
+        def fail_display(change):
+            if change["new"] != (original.view,):
+                raise ValueError("Interrupted display")
+
+        app.area.observe(fail_display, names="children")
+        try:
+            app.repeat.click()
+        finally:
+            app.area.unobserve(fail_display, names="children")
+        self.assertIn("Interrupted display", app.message.value)
+        self.assertEqual(set(_instances), before)
+        self.assertIs(app.book, original)
+        self.assertEqual(app.area.children, (original.view,))
+        self.assertEqual(app.runs, runs)
+        self.assertEqual(app.previous.options, options)
+        self.assertEqual(app.previous.value, 1)
+        app.previous.value = 0
+        self.assertIs(app.book, runs[0])
 
     def test_fc_repeat_preserves_profile_saved_bytes_and_new_ids(self):
         from session_mode import origins

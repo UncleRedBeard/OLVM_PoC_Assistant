@@ -9,7 +9,7 @@ import session_mode as modes
 from pathlib import Path
 import re
 
-import ipywidgets as widgets
+from session_mode import widgets
 
 from poc_workbook import (
     STYLE,
