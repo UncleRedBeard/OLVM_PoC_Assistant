@@ -5,6 +5,7 @@ from __future__ import annotations
 from copy import deepcopy
 from datetime import timedelta
 from html import escape
+import session_mode as modes
 from pathlib import Path
 import re
 
@@ -178,6 +179,10 @@ class ReadinessWorkbook:
         self.export_button = widgets.Button(description="Export HTML record")
         self.refresh_button = widgets.Button(description="Refresh review")
         self.review = paragraph("")
+        self.example_intro = paragraph(
+            "<h3>Try the workflow with synthetic data</h3><p>Loads a separate example for the chosen topology. Prior evidence remains in history.</p>"
+        )
+        self.example_controls = (self.example_intro, self.scenario, self.sample)
         plan_view = widgets.VBox(
             [
                 paragraph(
@@ -195,9 +200,7 @@ class ReadinessWorkbook:
                 self.cycle_expiry,
                 self.cycle_help,
                 self.start_cycle,
-                paragraph(
-                    "<h3>Try the workflow with synthetic data</h3><p>Loads a complete practice plan and evidence for the chosen topology. Existing evidence is retained as history. Synthetic results always remain Practice only.</p>"
-                ),
+                self.example_intro,
                 self.scenario,
                 self.sample,
             ]
@@ -205,7 +208,7 @@ class ReadinessWorkbook:
         checks_view = widgets.VBox(
             [
                 paragraph(
-                    "<h2>Guided checks</h2><p>Select a group, check and target. Choose the evidence origin before entering readings. Changing the origin clears the input fields so earlier readings keep their original source. Inspect the indicated system and enter the requested observations. A manual PASS cannot override a mismatch or missing qualification.</p>"
+                    "<h2>Guided checks</h2><p>Select a group, check and target. Check the session origin before entering readings. Save your work and restart the kernel to change modes. Inspect the indicated system and enter the requested observations. A manual PASS cannot override a mismatch or missing qualification.</p>"
                 ),
                 self.group,
                 self.check,
@@ -293,6 +296,7 @@ class ReadinessWorkbook:
         )
 
     def show_saved_session(self, session):
+        modes.check_record(self, session)
         self.session = session
         self._load_plan_controls()
         self._navigation()
@@ -316,8 +320,9 @@ class ReadinessWorkbook:
             )
             if plan["topology"] == "standalone":
                 rows.append(paragraph(standalone_guide.PLAN))
-                rows.append(paragraph(field_help.sample_sheet(utcnow())))
-            elif plan["topology"] == "she":
+                if modes.practice_allowed(self):
+                    rows.append(paragraph(field_help.sample_sheet(utcnow())))
+            elif plan["topology"] == "she" and modes.practice_allowed(self):
                 rows.append(paragraph(she_guide.sample_sheet(utcnow())))
             self.node_fields = {}
             self.profile_fields = {}
@@ -602,7 +607,8 @@ class ReadinessWorkbook:
                     paragraph(field_help.readiness_map(key[:3], check["fields"]))
                 )
             self.evidence_controls.children = (*rows, *self.fields.values())
-            self.origin.value = obs["origin"] if obs else "synthetic"
+            if not hasattr(self, "session_mode"):
+                self.origin.value = obs["origin"] if obs else "synthetic"
             self.observed_at.value = obs["observed_at"] if obs else ""
             self.outcome.value = obs["outcome"] if obs else "BLOCKED"
             self.reviewer.value = obs["reviewer"] if obs else ""
@@ -695,6 +701,7 @@ class ReadinessWorkbook:
 
     def _sample(self, _: object) -> None:
         try:
+            modes.require_practice(self)
             if self._drafts or self._dirty or self._cycle_dirty:
                 raise ValueError(
                     "Record/discard evidence edits and apply plan edits before loading a scenario."
@@ -752,7 +759,7 @@ class ReadinessWorkbook:
             + "".join(
                 "<li>" + escape(x) + "</li>" for x in future_checks(self.session.plan)
             )
-            + "</ul><p>Checkpoint A does not establish deployment, VM I/O or application success. Collected observations remain administrator-supplied.</p></div>"
+            + "</ul><p>Checkpoint A does not establish deployment, VM I/O or application success. The origin of each reading is preserved.</p></div>"
         )
 
     def refresh_files(self, selected: str = "") -> None:
@@ -770,7 +777,7 @@ class ReadinessWorkbook:
                 raise ValueError(
                     "Apply plan changes and record or discard unrecorded evidence before saving. Drafts are retained in the form."
                 )
-            path = save_session(self.session, self.session_dir)
+            path = save_session(self.session, modes.destination(self))
             self.refresh_files(path.name)
             self._tell("Saved new record: " + str(path))
         except (ValueError, OSError) as error:
@@ -786,6 +793,11 @@ class ReadinessWorkbook:
                 raise ValueError("Choose a saved local record.")
             path = self.session_dir / self.files.value
             payload = read_payload(path)
+            if not isinstance(payload, dict):
+                raise ValueError(
+                    "Choose a Companion record. The JSON must contain an object."
+                )
+            modes.check_record(self, payload, path)
             stage_by_schema = {
                 3: "Checkpoint B · Preparation → Open local record",
                 4: "Deploy and verify → Open record / preview",
@@ -794,7 +806,7 @@ class ReadinessWorkbook:
                 7: "Live migration → Open record",
                 8: "Host maintenance → Open record",
             }
-            schema = payload.get("schema") if isinstance(payload, dict) else None
+            schema = payload.get("schema")
             if type(schema) is int and schema in stage_by_schema:
                 self._tell(
                     f"To resume this stage, paste {path} into the record path under "
@@ -802,9 +814,8 @@ class ReadinessWorkbook:
                 )
                 return
             if (
-                isinstance(payload, dict)
-                and type(payload.get("schema")) is int
-                and payload["schema"] == 1
+                type(schema) is int
+                and schema == 1
                 and set(payload) == {"schema", "record"}
             ):
                 legacy = validate_record(payload["record"])
@@ -834,7 +845,7 @@ class ReadinessWorkbook:
                 raise ValueError(
                     "Apply plan changes and record or discard unrecorded evidence before exporting."
                 )
-            path = write_new(self.session_dir, "html", report_html(self.session))
+            path = write_new(modes.destination(self), "html", report_html(self.session))
             self._tell(
                 "Exported static record: "
                 + str(path)

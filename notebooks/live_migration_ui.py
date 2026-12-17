@@ -3,6 +3,7 @@
 from copy import deepcopy
 from datetime import timedelta
 from html import escape
+import session_mode as modes
 import json
 from pathlib import Path
 from deployment_records import report_json
@@ -161,6 +162,11 @@ class LiveMigrationWorkbook:
             ),
             description="Draft group",
         )
+        self.examples = (
+            self.button("Standalone practice", lambda: self.practice("standalone")),
+            self.button("SHE practice", lambda: self.practice("she")),
+        )
+        self.example_controls = (*self.examples,)
         self.view = w.VBox(
             [
                 w.HTML(
@@ -170,10 +176,7 @@ class LiveMigrationWorkbook:
                 w.HBox(
                     [
                         self.button("Continue qualified template/VM", self.start),
-                        self.button(
-                            "Standalone practice", lambda: self.practice("standalone")
-                        ),
-                        self.button("SHE practice", lambda: self.practice("she")),
+                        *self.examples,
                     ]
                 ),
                 self.origin,
@@ -278,6 +281,7 @@ class LiveMigrationWorkbook:
             )
 
     def install(self, session, linked=False):
+        modes.check_record(self, session)
         known = self.retained + ([self.session.to_dict()] if self.session else [])
         session.retain_attempt_history(known)
         require(
@@ -314,6 +318,7 @@ class LiveMigrationWorkbook:
         self.install(candidate, linked=True)
 
     def practice(self, topology):
+        modes.require_practice(self)
         from live_migration_practice import complete_practice
         from preparation_model import identifier
 
@@ -387,7 +392,7 @@ class LiveMigrationWorkbook:
 
     def render(self):
         if not self.session:
-            self.status.value = "<p>Continue a qualified template/VM record, or explore a labeled practice example.</p>"
+            self.status.value = "<p>Continue a qualified template/VM record or open a saved migration.</p>"
             return
         s = self.session
         # Defaults refer to the plan, cycle and placement that exist now. Only
@@ -775,6 +780,7 @@ class LiveMigrationWorkbook:
 
         self.check_link()
         payload = dict(record=read_payload(Path(self.refresh_path.value)))
+        modes.check_record(self, payload["record"])
         candidate = deepcopy(self.session)
         candidate.pending = False
         self.record_event(candidate, "upstream-refresh", payload, self.clock())
@@ -922,7 +928,7 @@ class LiveMigrationWorkbook:
 
     def write_json(self, writer, now):
         try:
-            path = writer(self.session, self.directory, now)
+            path = writer(self.session, modes.destination(self), now)
         except (ValueError, OSError) as exc:
             raise ValueError(
                 f"Save JSON failed. {exc} {self.recovery_instructions()}"
@@ -941,7 +947,9 @@ class LiveMigrationWorkbook:
         self.settled()
         self.check_link()
         require(self.session is not None, "Open a migration record first.")
-        path = save_storage_record(self.session.upstream, self.directory, self.clock())
+        path = save_storage_record(
+            self.session.upstream, modes.destination(self), self.clock()
+        )
         self.message.value = (
             "<p>Saved retained storage JSON. Copy this path into "
             "<b>Storage and networks</b> and click <b>Open / preview record</b>.</p>"
@@ -953,7 +961,7 @@ class LiveMigrationWorkbook:
         self.settled()
         self.check_link()
         require(self.session is not None, "No active migration record.")
-        path = export_html(self.session, self.directory, self.clock())
+        path = export_html(self.session, modes.destination(self), self.clock())
         self.message.value = "<p>Exported " + escape(str(path)) + "</p>"
         return path
 
@@ -991,6 +999,7 @@ class LiveMigrationWorkbook:
         self.settled(exclude="import")
         path = Path(self.import_path.value).absolute()
         result = load_record(path, self.clock(), self.origin.value)
+        modes.check_record(self, result, path)
         if isinstance(result, dict):
             self.show_preview(result, path)
         else:

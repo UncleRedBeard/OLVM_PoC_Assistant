@@ -18,7 +18,7 @@ The notebook opens with a blank plan. Its seven tabs cover readiness, preparatio
 2. Choose **Select Kernel** at the top right, then your `.venv` Python environment. If it is not shown initially, choose **Select Another Kernel** and **Python Environments**. [Kernel selection](https://code.visualstudio.com/docs/datascience/jupyter-kernel-management)
 3. Read the introduction, then click **Run** on the code cell below “Start the interactive readiness workflow.” A deployment dropdown should appear below it. [Opening and running a notebook](https://code.visualstudio.com/docs/datascience/jupyter-notebooks)
 
-Access is ready when **Checkpoint A → 1 · Plan** shows **Deployment → Choose deployment…** under the code cell. If you landed lower in the tutorial, select the startup code cell, open the Command Palette, and choose **Notebook: Focus In Active Cell Output**.
+Access is ready when **Practice** and **Customer deployment** appear under the code cell. Choose **Practice** for a workshop. If you landed lower in the tutorial, select the startup code cell, open the Command Palette, and choose **Notebook: Focus In Active Cell Output**.
 
 If VS Code shows **Restricted Mode**, use **Manage** to review workspace trust for this project folder. If Python reports a missing module, compare the kernel path with the interpreter where you installed the requirements. If the selected kernel starts but the output stays blank after trusting the folder, open the Command Palette and choose **Developer: Reload Window**. Reopen the notebook, confirm the project kernel and run the startup cell again. **Jupyter: Show Output** shows the kernel path and startup errors.
 

@@ -38,9 +38,10 @@ class SheGuideTests(unittest.TestCase):
         h.setUp()
         self.addCleanup(h.doCleanups)
         h.fixture = synthetic_preparation("she", h.at)
-        book = kernel_book if kernel_book is not None else h.main_workbook()
+        book = kernel_book if kernel_book is not None else h.main_workbook(directory)
         a, b, d = book.a, book.b, book.d
-        d.directory = directory.resolve()
+        if kernel_book is not None and not hasattr(d, "session_mode"):
+            d.directory = directory.resolve()
         self.assertEqual(len(book.tabs.children), 7)
         h.apply_plan(a)
         for resource in a.session.plan["resources"]:

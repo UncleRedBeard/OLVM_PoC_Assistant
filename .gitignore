@@ -164,3 +164,9 @@
 !/Practice records/*/06-migration.html
 !/Practice records/*/07-maintenance.json
 !/Practice records/*/07-maintenance.html
+
+# Session choice, synthetic rehearsal and boundary tests
+!/notebooks/session_mode.py
+!/notebooks/companion_ui.py
+!/notebooks/practice_runs.py
+!/tests/test_session_modes.py

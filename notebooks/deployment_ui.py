@@ -4,6 +4,7 @@ from copy import deepcopy
 from dataclasses import replace
 from datetime import timedelta
 from html import escape
+import session_mode as modes
 import json
 import ipywidgets as w
 import standalone_guide
@@ -55,6 +56,10 @@ class DeploymentWorkbook:
             value="administrator-supplied",
             description="Evidence origin",
         )
+        self.example_button = self.button(
+            "Start synthetic practice", self.load_practice
+        )
+        self.example_controls = (self.topology, self.example_button)
         self.view = w.VBox(
             [
                 w.HTML(
@@ -66,7 +71,7 @@ class DeploymentWorkbook:
                     [
                         self.button("Continue current preparation", self.start),
                         self.topology,
-                        self.button("Start synthetic practice", self.load_practice),
+                        self.example_button,
                     ]
                 ),
                 self.origin,
@@ -141,7 +146,8 @@ class DeploymentWorkbook:
             "Record or discard the other form drafts first.",
         )
         require(
-            self.session is not None, "Continue preparation or start practice first."
+            self.session is not None,
+            "Continue from Checkpoint B or open a deployment record.",
         )
         require(
             not self.b._dirty and not (self.b.session and self.b.session.pending),
@@ -153,6 +159,7 @@ class DeploymentWorkbook:
         )
 
     def commit(self, candidate, *, restore_links=False):
+        modes.check_record(self, candidate)
         validate_payload(candidate.to_dict())
         self._updating = True
         try:
@@ -190,6 +197,7 @@ class DeploymentWorkbook:
         self.commit(DeploymentSession.from_b(self.b.session))
 
     def load_practice(self):
+        modes.require_practice(self)
         require(
             self.session is None,
             "Use a separate notebook instance for another practice record.",
@@ -706,13 +714,13 @@ class DeploymentWorkbook:
     def save_current(self):
         self.settled()
         self.message.value = "Saved " + escape(
-            str(save_record(self.session, self.directory))
+            str(save_record(self.session, modes.destination(self)))
         )
 
     def export_current(self):
         self.settled()
         self.message.value = "Exported " + escape(
-            str(export_report(self.session, self.directory))
+            str(export_report(self.session, modes.destination(self)))
         )
 
     def clear_preview(self, _=None):
@@ -722,7 +730,8 @@ class DeploymentWorkbook:
 
     def load_current(self):
         self.clear_preview()
-        candidate = load_record(self.path.value)
+        candidate = load_record(self.path.value, origin=self.origin.value)
+        modes.check_record(self, candidate, self.path.value)
         require(
             not self._dirty,
             "Valid record inspected; retain active drafts until recorded/discarded.",
@@ -731,7 +740,8 @@ class DeploymentWorkbook:
         if isinstance(candidate, DeploymentSession):
             self.commit(
                 candidate,
-                restore_links=sn_guide.applies(candidate.plan),
+                restore_links=hasattr(self, "session_mode")
+                or sn_guide.applies(candidate.plan),
             )
             self.message.value = "Reopened as stale historical evidence. Begin a new cycle and recollect observations."
         else:
@@ -748,7 +758,7 @@ class DeploymentWorkbook:
             "Use a separate notebook instance with a historical B preview to continue explicitly.",
         )
         self.guard_linked_drafts()
-        self.commit(continue_b(self.historical["data"]))
+        self.commit(continue_b(self.historical["data"], origin=self.origin.value))
         self.message.value = "Continued the saved preparation. Record the intended deployment identities and choices."
 
     def guard_linked_drafts(self):

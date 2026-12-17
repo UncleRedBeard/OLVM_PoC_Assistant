@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 from html import escape
+import session_mode as modes
 import json
 import standalone_template_vm_guide as guide
 from standalone_field_help import time_help
@@ -359,6 +360,10 @@ class TemplateVMWorkbook:
         for i, name in enumerate(STAGES):
             self.stages.set_title(i, name)
         self.stages.observe(self.stage_changed, names="selected_index")
+        self.example_button = self.button(
+            "Start synthetic practice", self.load_practice
+        )
+        self.example_controls = (self.topology, self.example_button)
         self.view = w.VBox(
             [
                 w.HTML(
@@ -369,7 +374,7 @@ class TemplateVMWorkbook:
                     [
                         self.button("Continue Storage and networks", self.start),
                         self.topology,
-                        self.button("Start synthetic practice", self.load_practice),
+                        self.example_button,
                     ],
                     layout=w.Layout(display="flex", flex_flow="row wrap"),
                 ),
@@ -442,6 +447,7 @@ class TemplateVMWorkbook:
             )
 
     def install(self, session, linked=False):
+        modes.check_record(self, session)
         self.session = session
         self.dirty.clear()
         self.event_forms = {}
@@ -470,6 +476,7 @@ class TemplateVMWorkbook:
         )
 
     def load_practice(self):
+        modes.require_practice(self)
         self.settled()
         s, at = start_practice(self.topology.value, self.clock())
         self.install(s)
@@ -495,7 +502,7 @@ class TemplateVMWorkbook:
         self.check_link()
         require(
             self.session is not None,
-            "Continue Storage and networks or start practice first.",
+            "Continue Storage and networks or open a saved record.",
         )
         candidate = deepcopy(self.session)
         candidate.pending = False
@@ -727,7 +734,11 @@ class TemplateVMWorkbook:
                     self.evidence,
                     self.outcome,
                     self.button("Record observation", self.submit_observation),
-                    self.button("Fill synthetic values", self.fill_synthetic),
+                    *(
+                        [self.button("Fill synthetic values", self.fill_synthetic)]
+                        if modes.practice_allowed(self)
+                        else []
+                    ),
                 ]
             ),
             w.VBox(
@@ -1173,6 +1184,7 @@ class TemplateVMWorkbook:
         self._updating = False
 
     def fill_synthetic(self):
+        modes.require_practice(self)
         require(
             self.session.origins() == {"synthetic"},
             "Synthetic assistance is available only in an entirely synthetic record.",
@@ -1344,7 +1356,7 @@ class TemplateVMWorkbook:
 
     def refresh_status(self):
         if not self.session:
-            self.status.value = "<p>Continue Storage and networks or start clearly labeled synthetic practice.</p>"
+            self.status.value = "<p>Continue Storage and networks or open a saved template and VM record.</p>"
             return
         self.session.pending = bool(self.dirty) or self.linked_pending()
         summary = self.session.summary(self.clock())
@@ -1441,7 +1453,7 @@ class TemplateVMWorkbook:
         self.settled()
         self.check_link()
         self.session.pending = False
-        path = save_record(self.session, self.directory, self.clock())
+        path = save_record(self.session, modes.destination(self), self.clock())
         self.message.value = "<p>Saved " + escape(str(path)) + "</p>"
         return path
 
@@ -1449,7 +1461,7 @@ class TemplateVMWorkbook:
         self.settled()
         self.check_link()
         self.session.pending = False
-        path = export_report(self.session, self.directory, self.clock())
+        path = export_report(self.session, modes.destination(self), self.clock())
         self.message.value = "<p>Exported " + escape(str(path)) + "</p>"
         return path
 
@@ -1461,6 +1473,7 @@ class TemplateVMWorkbook:
     def load_current(self):
         self.clear_preview()
         candidate = load_record(self.path.value, self.clock(), self.origin.value)
+        modes.check_record(self, candidate, self.path.value)
         if isinstance(candidate, dict):
             self.historical = candidate
             self.message.value = (

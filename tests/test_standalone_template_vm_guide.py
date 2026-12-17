@@ -6,7 +6,6 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import subprocess
-from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 import test_standalone_storage_network_guide as storage
@@ -309,31 +308,30 @@ class StandaloneGuestTests(TestCase):
         result = tv.session.summary(tv.clock())
         self.assertTrue(result["satisfied"], result)
         self.assertIn("Practice only", tv.status.value)
-        with TemporaryDirectory() as directory:
-            tv.directory = Path(directory).resolve()
-            self.click("Save new record")
-            (record,) = tv.directory.glob("*.json")
-            saved = json.loads(record.read_text())
-            self.assertEqual(saved, tv.session.to_dict())
-            self.click("Export HTML")
-            (report,) = tv.directory.glob("*.html")
-            for token in (
-                failed["id"],
-                recheck["id"],
-                issue["id"],
-                "Practice only",
-                "endpoint01",
-            ):
-                self.assertIn(token, report.read_text())
-            tv.path.value = str(record)
-            self.click("Open / preview record")
-            self.assertTrue(tv.session.needs_cycle)
-            self.assertEqual(tv.session.to_dict()["base"], original)
-            self.assertEqual(
-                tv.session.to_dict()["template_vm"]["events"][:-1],
-                saved["template_vm"]["events"],
-            )
-            self.assertFalse(tv.session.summary(tv.clock())["satisfied"])
+        self.assertEqual(tv.directory, tv.session_mode.directory)
+        self.click("Save new record")
+        (record,) = tv.directory.glob("*.json")
+        saved = json.loads(record.read_text())
+        self.assertEqual(saved, tv.session.to_dict())
+        self.click("Export HTML")
+        (report,) = tv.directory.glob("*.html")
+        for token in (
+            failed["id"],
+            recheck["id"],
+            issue["id"],
+            "Practice only",
+            "endpoint01",
+        ):
+            self.assertIn(token, report.read_text())
+        tv.path.value = str(record)
+        self.click("Open / preview record")
+        self.assertTrue(tv.session.needs_cycle)
+        self.assertEqual(tv.session.to_dict()["base"], original)
+        self.assertEqual(
+            tv.session.to_dict()["template_vm"]["events"][:-1],
+            saved["template_vm"]["events"],
+        )
+        self.assertFalse(tv.session.summary(tv.clock())["satisfied"])
 
     def test_task19_to_running_guest_in_same_main_notebook(self):
         book, _ = self.upstream.verified_storage_and_networks()
@@ -744,8 +742,8 @@ class GuestEvidenceBoundaryTests(TestCase):
 
         original = practice.start_practice
 
-        def legacy_start(topology, now):
-            seed, at = original(topology, now)
+        def legacy_start(topology, now, *, manager_owner):
+            seed, at = original(topology, now, manager_owner=manager_owner)
             seed.current_rules = False
             seed._data["template_vm"]["ruleset"] = RULESET
             return seed, at

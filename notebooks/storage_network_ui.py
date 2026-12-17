@@ -3,6 +3,7 @@
 from copy import copy, deepcopy
 from datetime import timedelta
 from html import escape
+import session_mode as modes
 import json
 from deployment_records import report_json
 import ipywidgets as w
@@ -242,6 +243,10 @@ class StorageNetworkWorkbook:
         )
         self.path = w.Text(description="Record path", layout=FULL)
         self.path.observe(self.clear_preview, names="value")
+        self.example_button = self.button(
+            "Start synthetic practice", self.load_practice
+        )
+        self.example_controls = (self.topology, self.example_button)
         self.view = w.VBox(
             [
                 w.HTML(
@@ -251,7 +256,7 @@ class StorageNetworkWorkbook:
                     [
                         self.button("Continue current deployment", self.start),
                         self.topology,
-                        self.button("Start synthetic practice", self.load_practice),
+                        self.example_button,
                     ]
                 ),
                 self.origin,
@@ -351,6 +356,7 @@ class StorageNetworkWorkbook:
             )
 
     def install(self, candidate, linked=False):
+        modes.check_record(self, candidate)
         self.session = candidate
         self._linked_digest = (
             digest(self.d.session.to_dict()) if linked and self.d.session else None
@@ -362,9 +368,7 @@ class StorageNetworkWorkbook:
 
     def mutate(self, section, method, *args, **kwargs):
         self.settled(section)
-        require(
-            self.session is not None, "Continue deployment or start practice first."
-        )
+        require(self.session is not None, "Continue deployment or open a saved record.")
         candidate = deepcopy(self.session)
         candidate.pending = False
         result = getattr(candidate, method)(*args, **kwargs)
@@ -387,6 +391,7 @@ class StorageNetworkWorkbook:
         self.install(StorageNetworkSession.from_deployment(self.d.session), True)
 
     def load_practice(self):
+        modes.require_practice(self)
         self.settled()
         # Leave room for the fixture's explicitly ordered setup actions in the past.
         s, at = start_practice(self.topology.value, utcnow() - timedelta(minutes=2))
@@ -422,7 +427,7 @@ class StorageNetworkWorkbook:
 
     def refresh(self):
         if self.session is None:
-            self.status.value = "<p>Continue a reviewed deployment record, or start an explicitly synthetic practice.</p>"
+            self.status.value = "<p>Continue a reviewed deployment or open saved storage and network evidence.</p>"
             return
         stale_link = bool(
             self._linked_digest
@@ -787,6 +792,7 @@ class StorageNetworkWorkbook:
             )
 
         def synthetic():
+            modes.require_practice(self)
             require(
                 s.origins() == {"synthetic"},
                 "Synthetic values are available only for synthetic-only records.",
@@ -843,7 +849,11 @@ class StorageNetworkWorkbook:
             w.HBox(
                 [
                     self.button("Record observation", record),
-                    self.button("Fill synthetic fields", synthetic),
+                    *(
+                        [self.button("Fill synthetic fields", synthetic)]
+                        if modes.practice_allowed(self)
+                        else []
+                    ),
                 ]
             ),
         )
@@ -1193,13 +1203,13 @@ class StorageNetworkWorkbook:
     def save_current(self):
         self.settled()
         require(self.session is not None, "No active record.")
-        self.path.value = str(save_record(self.session, self.directory))
+        self.path.value = str(save_record(self.session, modes.destination(self)))
         self.message.value = "<p>Saved " + escape(self.path.value) + "</p>"
 
     def export_current(self):
         self.settled()
         require(self.session is not None, "No active record.")
-        self.path.value = str(export_report(self.session, self.directory))
+        self.path.value = str(export_report(self.session, modes.destination(self)))
         self.message.value = "<p>Exported " + escape(self.path.value) + "</p>"
 
     def clear_preview(self, _=None):
@@ -1211,6 +1221,7 @@ class StorageNetworkWorkbook:
         self.clear_preview()
         # Parse first, so malformed import never destroys a draft or active object.
         candidate = load_record(self.path.value, origin=self.origin.value)
+        modes.check_record(self, candidate, self.path.value)
         if isinstance(candidate, dict):
             self.historical = candidate
             self.message.value = (
@@ -1245,6 +1256,7 @@ class StorageNetworkWorkbook:
         )
 
     def restore_linked(self, candidate):
+        modes.check_record(self, candidate)
         linked = candidate.she_nfs_rules or (
             candidate.base.plan["topology"] == "standalone"
             and guide.applies(candidate.base.plan)

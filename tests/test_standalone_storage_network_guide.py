@@ -4,7 +4,6 @@ from copy import deepcopy
 from datetime import timedelta
 from importlib import import_module
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 import json
@@ -611,21 +610,20 @@ class StandaloneNfsTests(TestCase):
     def test_task18_handoff_to_verified_storage_and_networks(self):
         book, wrong_id = self.verified_storage_and_networks()
         sn = book.sn
-        with TemporaryDirectory() as folder:
-            sn.directory = Path(folder).resolve()
-            self.click("Save new record")
-            self.assertTrue(sn.path.value.endswith(".json"), sn.message.value)
-            record = Path(sn.path.value)
-            self.assertEqual(json.loads(record.read_text()), sn.session.to_dict())
-            self.click("Export HTML")
-            self.assertTrue(sn.path.value.endswith(".html"), sn.message.value)
-            html = Path(sn.path.value).read_text()
-            for token in ("Practice only", wrong_id, "SN08", "sample-auto-profile"):
-                self.assertIn(token, html)
-            sn.path.value = str(record)
-            self.click("Open / preview record")
-            self.assertIn(wrong_id, [r["id"] for r in sn.session.history])
-            self.assertFalse(sn.session.summary()["satisfied"])
+        self.assertEqual(sn.directory, sn.session_mode.directory)
+        self.click("Save new record")
+        self.assertTrue(sn.path.value.endswith(".json"), sn.message.value)
+        record = Path(sn.path.value)
+        self.assertEqual(json.loads(record.read_text()), sn.session.to_dict())
+        self.click("Export HTML")
+        self.assertTrue(sn.path.value.endswith(".html"), sn.message.value)
+        html = Path(sn.path.value).read_text()
+        for token in ("Practice only", wrong_id, "SN08", "sample-auto-profile"):
+            self.assertIn(token, html)
+        sn.path.value = str(record)
+        self.click("Open / preview record")
+        self.assertIn(wrong_id, [r["id"] for r in sn.session.history])
+        self.assertFalse(sn.session.summary()["satisfied"])
 
     def test_copyable_commands_target_and_field_guidance(self):
         plan = self.enroll.fixture.plan

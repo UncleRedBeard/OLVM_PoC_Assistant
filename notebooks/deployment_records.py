@@ -76,10 +76,10 @@ def validate_payload(data, now=None):
         raise ValueError("Malformed deployment record structure/reference.") from exc
 
 
-def from_dict(data, now=None):
+def from_dict(data, now=None, origin="administrator-supplied"):
     now = now or utcnow()
     candidate = validate_payload(data, now)
-    candidate.reopen(now)
+    candidate.reopen(now, origin)
     return candidate
 
 
@@ -97,20 +97,20 @@ def historical_record(data):
     return legacy_preview(data)
 
 
-def load_record(path, now=None):
+def load_record(path, now=None, origin="administrator-supplied"):
     data = read_payload(path)
     return (
-        from_dict(data, now)
+        from_dict(data, now, origin)
         if isinstance(data, dict) and data.get("schema") == 4
         else historical_record(data)
     )
 
 
-def continue_b(data, now=None):
+def continue_b(data, now=None, origin="administrator-supplied"):
     now = now or utcnow()
     b = validate_b(data)
     s = DeploymentSession.from_b(b, now)
-    s.reopen(now)
+    s.reopen(now, origin)
     return s
 
 

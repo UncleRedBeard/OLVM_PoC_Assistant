@@ -851,8 +851,8 @@ class DeploymentSession:
             now,
         )
 
-    def reopen(self, now=None):
-        return self._event("reopen", {}, "administrator-supplied", now)
+    def reopen(self, now=None, origin="administrator-supplied"):
+        return self._event("reopen", {}, origin, now)
 
     def invalidate(self, origin, now=None):
         return self._event("invalidate", {}, origin, now)

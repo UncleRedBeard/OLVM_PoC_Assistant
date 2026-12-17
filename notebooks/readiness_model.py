@@ -1034,9 +1034,13 @@ def synthetic_session(topology: str, now: datetime | None = None) -> Session:
     )
     for resource in plan["resources"]:
         resource.update(identity="sample-" + resource["id"], protocol="NFS", target="")
+    from uuid import uuid4
+
     session = Session(plan)
     session.begin_cycle(
-        "Synthetic practice", now - timedelta(minutes=5), now + timedelta(hours=2)
+        "Synthetic practice " + uuid4().hex[:12],
+        now - timedelta(minutes=5),
+        now + timedelta(hours=2),
     )
     for key in session.bindings():
         check, target, resource = key.split("|")

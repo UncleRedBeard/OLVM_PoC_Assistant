@@ -20,16 +20,16 @@ A hands-on notebook for an administrator setting up an Oracle Linux Virtualizati
    python -m pip install -r notebooks/requirements.txt
    ```
 
-4. Open the [Companion notebook](notebooks/olvm_poc_assistant.ipynb). Choose **Select Kernel → .venv**. Read **Start the interactive readiness workflow**. For synthetic practice, keep the startup cell's default `record_directory` (`notebooks/.poc-sessions/`). For customer work, set `record_directory` **before running that cell**. Replace the example path below with the full path to an approved operational folder outside this project.
+4. Open the [Companion notebook](notebooks/olvm_poc_assistant.ipynb), select the **.venv** kernel and run the startup cell. [Help if the output is blank](docs/GETTING_STARTED_JUPYTER.md#open-the-notebook)
+5. Choose **Practice** for a rehearsal. For **Customer deployment**, first enter the absolute path to an existing, approved records folder outside this project on the kernel computer. Confirm you have approval. Verify access and isolation with the owner of that computer. The folder check cannot establish either.
+6. For a blank plan, choose **Checkpoint A → 1 · Plan → Deployment**. Select the three-node standalone Manager (preferred) or two-node self-hosted engine (SHE) to see its diagram. Each tab uses the session’s evidence origin. In Customer deployment, collect and review every reading yourself. Save your JSON and restart the kernel to change modes. Running the startup cell again keeps the current session.
 
-   ```python
-   record_directory = Path("/absolute/path/to/approved/record-folder")
-   ```
+### Practice together
 
-   Run the startup cell. Look for **Checkpoint A → 1 · Plan → Deployment → Choose deployment…**. [Help if the output is blank](docs/GETTING_STARTED_JUPYTER.md#open-the-notebook)
-5. Choose **three-node standalone Manager** (preferred) or **two-node self-hosted engine (SHE)**. The choice reveals the matching architecture. To rehearse by hand, expand the selected topology's **Practice by hand** build sheet, enter the values in the blank plan and select the synthetic evidence origin for practice readings. Continue the same record across tabs. To try the other path from scratch, save your JSON, restart the kernel and run the startup cell again.
-
-For the [illustrated workshop walkthrough (PDF)](output/pdf/OLVM_Deployment_Companion_Guided_Practice.pdf), open [Practice records](Practice%20records/) in your clone and choose **3-node standalone** or **2-node SHE**. When the guide names a stage, open its HTML report in your browser and load the matching JSON in the notebook.
+- **New practice** builds a separate synthetic example. Choose a deployment, profile, stage and exercise above the tabs. The notebook evaluates the generated readings without asking you to confirm every PASS. Missing data and wrong-OS examples are available at Checkpoint A. OL9 covers readiness, OL8 with Fibre Channel or iSCSI goes through deployment and OL8 with NFS covers all seven stages.
+- **Repeat this profile** repeats the active generated exercise through its furthest stage, even if you changed the setup choices. For workshop histories and custom readings, use **Resume saved practice**. Each run gets fresh readings and its own history. Pick an earlier run under **Run in this kernel** to revisit it. Save any runs you need before restarting.
+- **Resume saved practice** opens the JSON you specify with its original history. Expired readings still need renewal. For a custom exercise that Repeat cannot reproduce, keep the original and continue manually. **New blank plan** lets you use the **Practice by hand** build sheet instead.
+- For the [illustrated workshop (PDF)](output/pdf/OLVM_Deployment_Companion_Guided_Practice.pdf), choose **Practice** first. Use [Practice records](Practice%20records/) in the clone. Start with **3-node standalone**, then **2-node SHE**. Open each HTML report in a browser and paste the matching JSON path into **Saved JSON**. Click **Resume saved practice** for that stage. If the guide asks you to continue into the next tab, use its Open and Continue controls. Skip earlier instructions to edit the startup cell or select an origin per reading.
 
 ## What you will build
 

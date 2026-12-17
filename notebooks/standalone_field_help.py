@@ -164,7 +164,7 @@ def sample_sheet(now):
         + table(
             ("R01 field", "Enter or select"),
             (
-                ("Evidence origin", "synthetic — select this first"),
+                ("Evidence origin", "synthetic — set by Practice"),
                 (
                     "Role, FQDN and stable inventory identities verified",
                     "Yes, after all three rows match",
@@ -389,7 +389,7 @@ DEPLOYMENT = {
 }
 
 
-REVIEW_HELP = "<p>Choose the evidence origin first. Use <b>synthetic</b> for practice and <b>administrator-supplied</b> for your observations. In the review outcome select your actual conclusion. Enter the person who verified it in <b>Reviewer</b>. In <b>rationale</b> record the comparison and any missing, failed or conflicting facts.</p>"
+REVIEW_HELP = "<p>Check the session origin. Practice uses <b>synthetic</b> and Customer deployment uses <b>administrator-supplied</b>. In the review outcome select your actual conclusion. Enter the person who verified it in <b>Reviewer</b>. In <b>rationale</b> record the comparison and any missing, failed or conflicting facts.</p>"
 METHOD_HELP = "<p>For the observation method and location enter the console, portal page or source record and the selected target/interface. For a recheck copy the existing issue ID. Leave the issue reference empty on an original observation.</p>"
 ACTION_HELP = "<p>Use the native completion record or Events entry. In the identity field copy the actual affected node or assigned object ID. Choose the outcome that occurred and record the effect or failure plus its non-secret evidence reference.</p>"
 ISSUE_HELP = "<p>Select the affected checks. Enter the expected fact from the qualified plan and the observed discrepancy from this target. Identify the blocked action, responsible owner and supporting record. For a correction select or copy the original issue ID. Record the approved proposal, actual target, work performed, result and dependencies that need rechecking, as applicable. Resolve only after fresh matching observations.</p>"

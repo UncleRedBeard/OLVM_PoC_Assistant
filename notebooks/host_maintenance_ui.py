@@ -3,6 +3,7 @@
 from copy import deepcopy
 from datetime import timedelta
 from html import escape
+import session_mode as modes
 import json
 from pathlib import Path
 import ipywidgets as w
@@ -194,6 +195,18 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
             ),
             description="SHE placement",
         )
+        self.timeline_button = self.button(
+            "Practice on saved timeline", lambda: self.continue_history(practice=True)
+        )
+        self.examples = (
+            self.button("Standalone practice", lambda: self.practice("standalone")),
+            self.button("SHE practice", lambda: self.practice("she")),
+        )
+        self.example_controls = (
+            self.practice_route,
+            self.practice_engine,
+            *self.examples,
+        )
         self.view = w.VBox(
             [
                 w.HTML(
@@ -205,10 +218,7 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
                 self.practice_engine,
                 w.HBox(
                     [
-                        self.button(
-                            "Standalone practice", lambda: self.practice("standalone")
-                        ),
-                        self.button("SHE practice", lambda: self.practice("she")),
+                        *self.examples,
                     ]
                 ),
                 self.origin,
@@ -233,10 +243,7 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
                         ),
                     ]
                 ),
-                self.button(
-                    "Practice on saved timeline",
-                    lambda: self.continue_history(practice=True),
-                ),
+                self.timeline_button,
                 w.HBox(
                     [
                         self.discard_group,
@@ -312,6 +319,7 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
         )
 
     def install(self, session, linked=False, practice_at=None):
+        modes.check_record(self, session)
         known = self.retained + ([self.session.to_dict()] if self.session else [])
         session.retain_attempt_history(known)
         require(
@@ -331,12 +339,13 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
         self.practice_time.value = (
             practice_at.isoformat() if practice_at is not None else ""
         )
-        self.origin.options = (
-            ("synthetic",)
-            if practice_at is not None
-            else ("administrator", "synthetic")
-        )
-        self.origin.disabled = practice_at is not None
+        if not hasattr(self, "session_mode"):
+            self.origin.options = (
+                ("synthetic",)
+                if practice_at is not None
+                else ("administrator", "synthetic")
+            )
+            self.origin.disabled = practice_at is not None
         self.origin.value = (
             "synthetic" if "synthetic" in session.origins() else "administrator"
         )
@@ -359,6 +368,7 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
         self.install(candidate, linked=True)
 
     def practice(self, topology):
+        modes.require_practice(self)
         from host_maintenance_practice import complete_practice
 
         self.settled()
@@ -453,7 +463,7 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
     def render(self):
         self.clear_steps()
         if not self.session:
-            self.status.value = "<p>Continue qualified live migration or choose a labeled practice scenario before recording, saving or exporting maintenance evidence.</p>"
+            self.status.value = "<p>Continue qualified live migration or open a saved maintenance record before recording, saving or exporting maintenance evidence.</p>"
             return
         from host_maintenance_catalog import PAYLOADS
 
@@ -839,6 +849,7 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
         self.check_link()
         require(self.session is not None, "Open maintenance evidence first.")
         payload = dict(record=read_payload(Path(self.refresh_path.value)))
+        modes.check_record(self, payload["record"])
         if self.practice_at is not None:
             require(
                 wholly_synthetic(payload["record"]),
@@ -917,10 +928,11 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
 
     def active_for_save(self):
         self.check_link()
-        require(
-            self.session is not None,
-            "Continue qualified live migration or choose a practice scenario before saving or exporting maintenance evidence.",
-        )
+        if self.session is None:
+            guidance = "Continue qualified live migration or open a saved maintenance record before saving or exporting maintenance evidence."
+            if modes.practice_allowed(self):
+                guidance += " For practice, choose a host maintenance example."
+            raise ValueError(guidance)
         self.settled()
 
     def save_current(self):
@@ -933,7 +945,7 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
         from host_maintenance_records import export_html
 
         self.active_for_save()
-        path = export_html(self.session, self.directory, self.evidence_time())
+        path = export_html(self.session, modes.destination(self), self.evidence_time())
         self.message.value = "<p>Exported " + escape(str(path)) + "</p>"
         return path
 
@@ -946,8 +958,13 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
         result = load_record(
             path,
             self.clock(),
-            "administrator" if self.practice_at is not None else self.origin.value,
+            (
+                "administrator"
+                if self.practice_at is not None and not hasattr(self, "session_mode")
+                else self.origin.value
+            ),
         )
+        modes.check_record(self, result, path)
         if isinstance(result, dict):
             self.show_preview(result, path)
         else:
@@ -967,6 +984,7 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
         data = self.preview["data"]
         now = self.clock()
         if practice:
+            modes.require_practice(self)
             require(
                 wholly_synthetic(data),
                 "Practice on saved timeline requires wholly synthetic history.",
@@ -981,6 +999,7 @@ class HostMaintenanceWorkbook(LiveMigrationWorkbook):
             retained=self.retained + ([self.session] if self.session else []),
         )
         if practice:
+            modes.require_practice(self)
             require(
                 candidate.she_guide,
                 "This practice timeline requires the SHE handoff with both VMs on host01.",

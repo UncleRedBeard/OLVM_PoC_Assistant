@@ -10,6 +10,7 @@ from contextlib import ExitStack
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from importlib import import_module
 from unittest.mock import patch
 from xml.etree import ElementTree
@@ -53,17 +54,27 @@ class StandaloneGuideTests(unittest.TestCase):
         )
         # Load the notebook's downstream tabs before patching clocks. Otherwise
         # their from-imports can retain this test's clock after cleanup.
-        import_module("host_maintenance_ui")
+        import_module("companion_ui")
         for module in [import_module(name) for name in modules]:
             stack.enter_context(patch.object(module, "utcnow", lambda: self.at))
         self.fixture = synthetic_preparation("standalone", START)
 
-    def main_workbook(self):
+    def main_workbook(self, workspace=None):
+        # Bind the real startup cell to isolated practice storage from the start.
+        if workspace is None:
+            isolated = TemporaryDirectory()
+            self.addCleanup(isolated.cleanup)
+            workspace = Path(isolated.name)
+        notebooks = workspace.resolve() / "notebooks"
+        notebooks.mkdir(exist_ok=True)
+        shutil.copyfile(
+            ROOT / "notebooks/poc_workbook.py", notebooks / "poc_workbook.py"
+        )
         notebook = json.loads((ROOT / "notebooks/olvm_poc_assistant.ipynb").read_text())
         namespace = {}
         with patch("IPython.display.display") as display, patch.object(
-            Path, "cwd", return_value=ROOT
-        ):
+            Path, "cwd", return_value=workspace.resolve()
+        ), patch.object(sys, "path", sys.path.copy()):
             exec(
                 next(
                     "".join(c["source"])
@@ -72,9 +83,11 @@ class StandaloneGuideTests(unittest.TestCase):
                 ),
                 namespace,
             )
-        book = namespace["workbook"]
-        display.assert_called_once_with(book.view)
-        return book
+        companion = namespace["companion"]
+        display.assert_called_once_with(companion.view)
+        self.assertIsNone(companion.book)
+        companion.practice.click()
+        return companion.book
 
     def apply_plan(self, a, nfs_identity=None):
         self.assertEqual(a.session.plan["topology"], "")

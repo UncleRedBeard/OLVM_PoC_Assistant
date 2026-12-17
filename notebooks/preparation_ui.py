@@ -3,6 +3,7 @@
 from copy import deepcopy
 from datetime import timedelta
 from html import escape
+import session_mode as modes
 from pathlib import Path
 import json
 import ipywidgets as w
@@ -169,9 +170,7 @@ class PreparationWorkbook:
         self._dirty = set()
         self.entries = {}
         self.profile_entries = {}
-        self.message = paragraph(
-            "Start with a reviewed A record, or load a clearly labeled synthetic example."
-        )
+        self.message = paragraph("Start with a reviewed Checkpoint A record.")
         self.status = paragraph("No preparation record.")
         self.guidance = paragraph("")
         self.fields_box = w.VBox()
@@ -189,6 +188,7 @@ class PreparationWorkbook:
             layout=FULL,
         )
         self.sample = self.button("Load synthetic preparation", self.load_sample)
+        self.example_controls = (self.topology, self.sample)
         self.stage = w.Dropdown(
             description="Stage / target / resource",
             options=[],
@@ -556,6 +556,7 @@ class PreparationWorkbook:
             self.session.pending = bool(self._dirty)
 
     def commit_candidate(self, candidate):
+        modes.check_record(self, candidate)
         # Preconstruct controls and summaries before changing the active object.
         require(
             bool(candidate.required()), "Candidate has no supported selected checks."
@@ -592,6 +593,7 @@ class PreparationWorkbook:
             self.session is None,
             "A preparation record is already active. Save it and use a new notebook instance for another real deployment.",
         )
+        modes.check_record(self, self.a.session)
         self.commit_candidate(PreparationSession.from_a(self.a.session))
         self.link_a()
 
@@ -614,12 +616,14 @@ class PreparationWorkbook:
                 if t["id"] != "engine-vm"
             }
             candidate.configure(self.a.session.plan, profiles)
+        modes.check_record(self, self.a.session)
         candidate.update_a(self.a.session)
         candidate.pending = False
         self.link_a()
         self.commit_candidate(candidate)
 
     def load_sample(self):
+        modes.require_practice(self)
         self.settled()
         require(self.topology.value, "Choose the practice deployment first.")
         require(
@@ -841,7 +845,8 @@ class PreparationWorkbook:
                 entry.control.value = o.get(k, "") if o else ""
             if self.guided_stage() and values.get("receipt_id"):
                 self.metadata["observed_at"].control.value = ""
-            self.origin.value = o["origin"] if o else "administrator-supplied"
+            if not hasattr(self, "session_mode"):
+                self.origin.value = o["origin"] if o else "administrator-supplied"
             self.outcome.value = o["outcome"] if o else "NOT TESTED"
             card = preparation_card(s.stage)
             self.guidance.value = (
@@ -1132,14 +1137,14 @@ class PreparationWorkbook:
     def save_current(self):
         self.settled()
         require(self.session is not None, "No B record to save.")
-        path = save_record(self.session, self.session_dir)
+        path = save_record(self.session, modes.destination(self))
         self.path.value = str(path)
         self.message.value = "Saved new local record: " + escape(str(path))
 
     def export_current(self):
         self.settled()
         require(self.session is not None, "No B record to export.")
-        path = export_report(self.session, self.session_dir)
+        path = export_report(self.session, modes.destination(self))
         self.message.value = "Static HTML report: " + escape(str(path))
 
     def clear_preview(self, _=None):
@@ -1151,6 +1156,7 @@ class PreparationWorkbook:
         self.clear_preview()
         self.settled()
         candidate = load_record(Path(self.path.value))
+        modes.check_record(self, candidate, self.path.value)
         if isinstance(candidate, PreparationSession):
             self._linked_a = None
             self._a_changed = False
@@ -1181,6 +1187,7 @@ class PreparationWorkbook:
         self.message.value = "Created a preparation draft from the saved readiness plan. Review the historical evidence and collect current readings."
 
     def fill_practice(self):
+        modes.require_practice(self)
         self.settled()
         require(
             self.session is not None and self.session.origins() <= {"synthetic"},

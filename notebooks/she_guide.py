@@ -56,7 +56,7 @@ def sample_sheet(now):
             + escape((now - timedelta(minutes=5)).isoformat())
             + " and expiry "
             + escape((now + timedelta(hours=4)).isoformat())
-            + ". Click <b>Apply verification cycle</b>. Under <b>2 · Checks → Plan, identity and access → R01</b>, select synthetic. Match both physical identities and the distinct Manager reservation. Enter Yes, actual time, PASS, reviewer and your reason. Click <b>Record and evaluate</b>. Repeat the host checks separately. The Engine VM becomes available for sign-in after deployment.</p>",
+            + ". Click <b>Apply verification cycle</b>. Under <b>2 · Checks → Plan, identity and access → R01</b>, verify the synthetic origin. Match both physical identities and the distinct Manager reservation. Enter Yes, actual time, PASS, reviewer and your reason. Click <b>Record and evaluate</b>. Repeat the host checks separately. The Engine VM becomes available for sign-in after deployment.</p>",
         )
     )
 
