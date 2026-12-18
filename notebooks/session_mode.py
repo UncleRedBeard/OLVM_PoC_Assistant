@@ -32,7 +32,7 @@ class _WorkbookWidgets:
     @contextmanager
     def attempt(self):
         with ExitStack() as cleanup:
-            token = self._pending.set(cleanup)
+            token = self._pending.set((cleanup, {}))
             try:
                 yield cleanup.pop_all
             finally:
@@ -40,12 +40,22 @@ class _WorkbookWidgets:
 
     def __getattr__(self, name):
         constructor = getattr(ipywidgets, name)
-        cleanup = self._pending.get()
-        if cleanup is None:
+        pending = self._pending.get()
+        if pending is None:
             return constructor
+        cleanup, styles = pending
 
         def create(*args, **kwargs):
+            # Every implicit style opens a separate widget channel. During
+            # launch a burst of hundreds can leave the browser missing models.
+            # Only reuse defaults we never mutate, within this attempt. Layouts
+            # (visibility), custom styles and controls remain independent.
+            share = name in ("HTML", "Button") and "style" not in kwargs
+            if share and name in styles:
+                kwargs["style"] = styles[name]
             control = constructor(*args, **kwargs)
+            if share:
+                styles[name] = control.style
             # Implicit styles and layouts have their own comms. Explicit
             # instances are shared, or registered by their own constructor.
             for key in ("layout", "style"):

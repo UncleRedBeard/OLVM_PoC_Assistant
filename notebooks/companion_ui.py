@@ -3,8 +3,6 @@
 from html import escape
 from pathlib import Path
 
-import ipywidgets as w
-
 from host_maintenance_ui import PoCWorkbook
 from host_maintenance_records import read_payload
 from preparation_model import require
@@ -20,7 +18,37 @@ from practice_runs import (
     verify_same_profile,
 )
 from readiness_model import Session, utcnow
-from session_mode import SessionMode, panels, widgets
+from session_mode import SessionMode, panels, widgets as w
+
+# Keep long evidence inside the stage. Large jumps in the outer cell's
+# height can put the active notebook cell outside JupyterLab's rendered window.
+# Give each stage its own scroll position, so changing tabs at the foot of
+# a report doesn't land at the foot of the next stage. Keep the tab bar visible.
+TAB_STYLE = """
+<style>
+.olvm-workbook > .widget-tab > .widget-tab-contents > .widget-vbox {
+    height: 100%;
+    overflow: auto;
+}
+.olvm-workbook > .widget-tab > .widget-tab-contents > .widget-vbox > * {
+    flex-shrink: 0;
+}
+.olvm-workbook .jupyter-widget-tab > .lm-TabBar {
+    flex-shrink: 0;
+}
+.olvm-workbook .jupyter-widget-tab > .lm-TabBar .lm-TabBar-tab {
+    flex: 1 1 auto;
+    max-width: none;
+    min-width: 0;
+    padding: 3px 6px;
+}
+.olvm-workbook .jupyter-widget-tab > .lm-TabBar .lm-TabBar-tabLabel {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+}
+</style>
+"""
 
 
 def picker(label, choices):
@@ -123,7 +151,13 @@ class Companion:
         self.customer.on_click(lambda _: self.perform(self.start, False))
 
     def perform(self, action, *args):
-        self.message.value = "<p>Checking the record and its dependencies. Later stages may take a few minutes.</p>"
+        if action == self.start:
+            self.message.value = (
+                "<p>Opening the workbook. If the kernel is idle and this chooser "
+                "is still here, click the same button again to show your session.</p>"
+            )
+        else:
+            self.message.value = "<p>Checking the record and its dependencies. Later stages may take a few minutes.</p>"
         try:
             action(*args)
         except (
@@ -143,12 +177,27 @@ class Companion:
     def workbook(self, mode):
         book = PoCWorkbook(mode.directory)
         mode.bind(book)
+        book.tabs.layout.height = "clamp(24rem, 72vh, 60rem)"
+        for panel in panels(book):
+            if not panel.origin.style.description_width:
+                panel.origin.style.description_width = "initial"
         return book
 
     def start(self, practice):
-        require(
-            self.mode is None, "Save your work and restart the kernel to change modes."
-        )
+        if self.mode is not None:
+            require(
+                self.mode.practice == practice,
+                "Save your work and restart the kernel to change modes.",
+            )
+            # A second click can arrive while the client still shows the
+            # chooser. Re-send the existing display without replacing any run.
+            self.view.send_state("children")
+            self.message.value = (
+                "Your work is unchanged. If the chooser is still visible in JupyterLab, "
+                "save any notebook edits, reload the page and rerun the startup cell "
+                "in the same kernel. Keep the kernel running to preserve unsaved runs."
+            )
+            return
         mode = (
             SessionMode.rehearsal(self.notebooks)
             if practice
@@ -156,14 +205,32 @@ class Companion:
                 self.notebooks, self.folder.value, self.approved.value
             )
         )
-        book = self.workbook(mode)
+        chooser = self.view.children
+        with w.attempt() as keep:
+            try:
+                self._launch(mode)
+            except BaseException:
+                # Trait observers can fail after applying a change. Discard
+                # only this unpublished first run and leave the chooser usable.
+                self.mode = self.book = None
+                self.runs.clear()
+                self.area = None
+                self.view.children = chooser
+                raise
+            keep()
+
+    def _launch(self, mode):
+        practice = mode.practice
         label = (
             "Practice only · synthetic readings"
             if practice
             else "Customer deployment · administrator observations"
         )
         header = w.HTML(
-            f"<h3>{label}</h3>JSON and HTML go to <code>{escape(str(mode.directory))}</code>. Save each record before restarting the kernel to switch modes."
+            TAB_STYLE
+            + f"<h3>{label}</h3>JSON and HTML go to <code>{escape(str(mode.directory))}</code>. "
+            + "Save each record before restarting the kernel to switch modes. "
+            + "Scroll inside each tab to reach all steps."
         )
         self.path = w.Text(
             description="Saved JSON",
@@ -175,8 +242,10 @@ class Companion:
             "Resume saved practice" if practice else "Open customer record"
         )
         self.resume.on_click(lambda _: self.perform(self.open_record))
-        self.area = w.VBox()
+        self.area = w.VBox().add_class("olvm-workbook")
         tools = self.practice_tools() if practice else []
+        # Register the launcher's own controls before the much larger workbook.
+        book = self.workbook(mode)
         self.mode = mode
         self.activate(book, "Blank plan")
         self.view.children = (
@@ -206,7 +275,7 @@ class Companion:
         self.source = picker(
             "Guest starts on",
             {
-                None: "Workshop default · standalone host01, SHE host02",
+                "default": "Workshop default · standalone host01, SHE host02",
                 0: "host01",
                 1: "host02",
             },
@@ -261,7 +330,10 @@ class Companion:
                 layout=w.Layout(flex_flow="row wrap"),
             ),
             w.HTML(
-                "Repeat creates fresh readings through the furthest stage of a supported generated exercise. To revisit workshop or custom records, use Resume saved practice. Resume keeps the history and checks its age. Unsaved runs last only until kernel restart."
+                "Repeat creates fresh readings through the furthest stage of a supported generated exercise. To revisit workshop or custom records, use Resume saved practice. Resume keeps the history and checks its age. Unsaved runs last only until kernel restart. "
+                "<p>JupyterLab may hide <code>.poc-sessions</code>. In Host maintenance, "
+                "scroll back to the top of the tab after each save or export and copy the full path. "
+                "Use the JSON path below to resume. For local practice, open the HTML path in your browser on the kernel computer.</p>"
             ),
             self.previous,
         ]
@@ -328,7 +400,7 @@ class Companion:
                 self.stage.value,
                 self.profile.value,
                 self.scenario.value if self.stage.value == 2 else "complete",
-                self.source.value,
+                None if self.source.value == "default" else self.source.value,
                 self.route.value,
                 self.topology.value == "she"
                 and self.stage.value == 8
@@ -351,7 +423,7 @@ class Companion:
 
     def _deliver_practice(self, profile, generated, started):
         """Keep a candidate only if it reaches the display before expiry."""
-        with widgets.attempt() as keep:
+        with w.attempt() as keep:
             book = self.workbook(self.mode)
             session = prepare_delivery(generated, started, utcnow())
             install_generated(book, profile.stage, session)

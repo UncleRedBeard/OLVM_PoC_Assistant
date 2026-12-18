@@ -41,6 +41,126 @@ class ModeTests(unittest.TestCase):
         self.assertIsNotNone(self.app.book, self.app.message.value)
         return self.app.book
 
+    def test_retry_practice_redisplays_the_same_run_and_preserves_drafts(self):
+        app = self.app
+        app.practice.click()
+        book = app.book
+        book.a.cycle_name.value = "Pending work"
+        with patch.object(app.view, "send_state", wraps=app.view.send_state) as send:
+            app.practice.click()
+            send.assert_any_call("children")
+        self.assertNotIn("Stopped", app.message.value)
+        self.assertNotIn("Checking", app.message.value)
+        self.assertIn("reload the page", app.message.value)
+        self.assertIn("same kernel", app.message.value)
+        self.assertEqual(app.runs, [book])
+        self.assertIs(app.book, book)
+        self.assertEqual(book.a.cycle_name.value, "Pending work")
+        self.assertTrue(book.a._cycle_dirty)
+        app.customer.click()
+        self.assertIn("restart the kernel to change modes", app.message.value)
+        self.assertIs(app.book, book)
+
+    def test_interrupted_first_display_leaves_a_retryable_chooser(self):
+        app = self.app
+        chooser = app.view.children
+        abandoned = []
+
+        def reject(change):
+            if change["new"] != chooser:
+                abandoned.append(ref(app.book))
+                raise RuntimeError("Interrupted launch")
+
+        app.view.observe(reject, names="children")
+        app.practice.click()
+        self.assertIn("Interrupted launch", app.message.value)
+        self.assertEqual(app.view.children, chooser)
+        self.assertIsNone(app.mode)
+        self.assertIsNone(app.book)
+        self.assertEqual(app.runs, [])
+        app.view.unobserve(reject, names="children")
+        gc.collect()
+        self.assertIsNone(abandoned[0]())
+        app.practice.click()
+        self.assertIsNotNone(app.book)
+        self.assertEqual(app.runs, [app.book])
+        self.assertIn(app.area, app.view.children)
+
+    def test_early_failure_before_display_can_retry_without_mode_switch(self):
+        app = self.app
+        chooser = app.view.children
+        activate = app.activate
+
+        def stop(book, label):
+            activate(book, label)
+            raise RuntimeError("Interrupted before display")
+
+        with patch.object(app, "activate", side_effect=stop):
+            app.practice.click()
+        self.assertIn("Interrupted before display", app.message.value)
+        self.assertIsNone(app.mode)
+        self.assertEqual(app.view.children, chooser)
+        self.assertEqual(app.runs, [])
+        app.practice.click()
+        self.assertIn(app.area, app.view.children)
+        self.assertEqual(app.runs, [app.book])
+
+    def test_tabs_are_bounded_on_new_runs_and_customer_workbooks(self):
+        app = launch(self.notebooks)
+        app.practice.click()
+        app.blank.click()
+        self.assertEqual(len(app.runs), 2)
+        customer = self.customer()
+        self.assertFalse(self.app.mode.practice)
+        for book in [*app.runs, customer]:
+            self.assertTrue(book.tabs.layout.height)
+            self.assertEqual(len(book.tabs.children), 7)
+            for panel in (book.d, book.sn, book.lm, book.hm):
+                self.assertEqual(panel.origin.style.description_width, "initial")
+            self.assertEqual(book.tv.origin.style.description_width, "220px")
+
+    def test_unchanged_styles_are_shared_only_within_one_attempt(self):
+        from session_mode import widgets as w
+
+        with w.attempt():
+            first = w.HTML()
+            second = w.HTML()
+            button = w.Button()
+            other = w.Button()
+            styled = w.Button(style={"font_weight": "bold"})
+            self.assertIs(first.style, second.style)
+            self.assertIs(button.style, other.style)
+            self.assertIsNot(first.layout, second.layout)
+            self.assertIsNot(button.style, styled.style)
+            self.assertEqual(styled.style.font_weight, "bold")
+            with w.attempt():
+                nested = w.HTML()
+                self.assertIsNot(nested.style, first.style)
+            self.assertIsNone(nested.style.comm)
+            self.assertIsNotNone(first.style.comm)
+        self.assertIsNone(first.style.comm)
+        self.assertIsNone(button.style.comm)
+
+    def test_workshop_default_has_a_selected_option_on_direct_entry(self):
+        from practice_runs import Profile
+
+        app = self.app
+        app.practice.click()
+        for topology, expected in (("standalone", 0), ("she", 1)):
+            app.topology.value = topology
+            app.stage.value = 8
+            self.assertIsNotNone(app.source.value)
+            self.assertEqual(app.source.index, 0)
+            self.assertIn("Workshop default", app.source.label)
+            with patch.object(
+                Profile, "build", autospec=True, side_effect=ValueError
+            ) as build:
+                for selection, host in ((0, expected), (1, 0), (2, 1)):
+                    app.source.index = selection
+                    app.generate.click()
+                    self.assertEqual(build.call_args.args[0].source_index, host)
+            app.source.index = 0
+
     def test_customer_requires_external_directory(self):
         self.assertIsNone(self.app.book)
         self.app.customer.click()
