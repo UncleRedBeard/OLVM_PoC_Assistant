@@ -4,10 +4,20 @@ from copy import deepcopy
 from datetime import timedelta
 import unittest
 from test_template_vm import NOW
-from template_vm_catalog import validate_plan, validate_payload, validate, VALUES
+from template_vm_catalog import text, validate_plan, validate_payload, validate, VALUES
 
 
 class ContractTests(unittest.TestCase):
+    def test_text_rejects_control_characters_except_tab_and_line_breaks(self):
+        for code in range(128):
+            value = f"α{chr(code)}β"
+            with self.subTest(code=code):
+                if code in (9, 10, 13) or 32 <= code < 127:
+                    self.assertEqual(text(value), value)
+                else:
+                    with self.assertRaisesRegex(ValueError, "Control characters"):
+                        text(value)
+
     @classmethod
     def setUpClass(cls):
         from template_vm_practice import complete_practice

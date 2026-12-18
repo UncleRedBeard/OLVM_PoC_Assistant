@@ -186,9 +186,13 @@ class LiveMigrationSession(Operations, Assessment):
             require(external, "Wrong reference owner.")
             if ref == self.upstream_ref:
                 return dict(kind="upstream", id=ref["id"])
-            inventory = reference_inventory(self._data["base"])
-            inventory.update(reference_inventory(self.upstream.to_dict()))
-            event = inventory.get((ref["owner"], ref["id"]))
+            key = (ref["owner"], ref["id"])
+            event = reference_inventory(self.upstream._data).get(key)
+            if event is None:
+                event = reference_inventory(self._data["base"]).get(key)
+            else:
+                # Detach the requested item, not the entire storage journal.
+                event = deepcopy(event)
             require(event is not None, "Unknown external reference.")
             if "payload" in event:
                 event = dict(event, **event["payload"])
@@ -226,7 +230,16 @@ class LiveMigrationSession(Operations, Assessment):
             origin=origin,
             payload=deepcopy(payload),
         )
-        candidate = deepcopy(self)
+        # Storage histories are read-only during this transaction. _refresh
+        # validates a separate record before replacing the current projection.
+        # Keep the seed's mutable assessment caches on the candidate.
+        memo = {
+            id(self._data["base"]): self._data["base"],
+            id(self.upstream): self.upstream,
+            id(self.seed.base): self.seed.base,
+            id(self.seed._data["base"]): self.seed._data["base"],
+        }
+        candidate = deepcopy(self, memo)
         candidate._apply(event)
         candidate._data["live_migration"]["events"].append(event)
         check_bounds(candidate._data)

@@ -1,6 +1,6 @@
 """Immutable schema5 event history and independent supplied-evidence evaluation."""
 
-from copy import deepcopy
+from copy import copy, deepcopy
 from hashlib import sha256
 import json
 
@@ -1712,19 +1712,28 @@ class StorageNetworkSession:
         if transient_host or self.attachments:
             # Derived evaluation changes only the explicitly superseded state fields.
             # Identity, build, freshness, storage, health and action checks still run.
-            evaluation = deepcopy(self.base)
-            placement = evaluation.observations.get("E02|placement")
+            evaluation = copy(self.base)
+            evaluation.observations = self.base.observations.copy()
+
+            def project(key):
+                row = self.base.observations.get(key)
+                if row:
+                    row = dict(row, values=row["values"].copy())
+                    evaluation.observations[key] = row
+                return row
+
+            placement = project("E02|placement")
             if placement and placement["values"]["dc_state"] in ("Up", "Uninitialized"):
                 placement["values"].update(dc_state="Up", storage_pending=False)
             if transient_host:
-                host = evaluation.observations.get("E03|" + transient_host)
+                host = project("E03|" + transient_host)
                 if host and host["values"]["status"] in (
                     "Up",
                     "Maintenance",
                     "NonOperational",
                 ):
                     host["values"]["status"] = "Up"
-                participant = evaluation.observations.get("E05|" + transient_host)
+                participant = project("E05|" + transient_host)
                 if participant:
                     participant["values"]["local_maintenance"] = False
         for k in deployment_bindings(self.base.plan):

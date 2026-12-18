@@ -249,7 +249,7 @@ class Operations:
         if losses:
             boundary = max(stamp(r["observed_at"]) for r in losses)
             view = (
-                self.historical_view(available)
+                self._historical_view(available)
                 if available < len(self.events)
                 else self
             )
@@ -838,7 +838,7 @@ class Operations:
                             return False
         cycle = self.resolve_ref(r["cycle_ref"])
         snapshot = (
-            self.seed.upstream.to_dict()
+            self.seed.upstream._data
             if cycle["upstream_ref"]["owner"] != self.owner
             else self.resolve_ref(cycle["upstream_ref"])["record"]
         )
@@ -857,7 +857,7 @@ class Operations:
                 return False
         # Exact frozen prerequisites remain qualified at actual start. The prefix
         # contains no future success or this operation's own effects.
-        view = self.historical_view(r["seq"])
+        view = self._historical_view(r["seq"])
         if action["action"] == "enter" and not view.first_responses_received(start):
             return False
         if action["action"] == "activate":

@@ -110,13 +110,16 @@ PENDING = (
 )
 
 
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
 def text(value, cap=2000, empty=False):
     require(
         isinstance(value, str) and (empty or bool(value.strip())) and len(value) <= cap,
         "Invalid or oversized text.",
     )
     require(
-        not any(ord(c) < 32 and c not in "\n\r\t" or ord(c) == 127 for c in value),
+        _CONTROL.search(value) is None,
         "Control characters are not accepted.",
     )
     return value

@@ -171,7 +171,7 @@ class Assessment:
                     "STALE",
                     "A retained effective change invalidates this historical observation.",
                 )
-            view = self.historical_view(row["seq"])
+            view = self._historical_view(row["seq"])
             status, reason = view._assess(
                 row,
                 stamp(row["observed_at"]),
@@ -576,7 +576,7 @@ class Assessment:
                 continue
             if row["outcome"] == "failed":
                 return True
-            view = self.historical_view(row["seq"])
+            view = self._historical_view(row["seq"])
             report = view.action_state(ref, row["seq"])["report"]
             if (
                 not view.comparison(row)[0]
@@ -1010,7 +1010,7 @@ class Assessment:
                 "FAIL",
                 "Coverage cutoff must equal the latest original postreturn collection.",
             )
-        view = self.historical_view(max(r["seq"] for r in observations))
+        view = self._historical_view(max(r["seq"] for r in observations))
         upstream_cutoff = len(view.upstream._data["storage_networking"]["events"])
         if any(
             change["sequence"] > upstream_cutoff

@@ -38,7 +38,9 @@ class HostMaintenanceSession(Operations, Assessment):
         s.owner = owner or identifier()
         s.seed = seed if _shared else deepcopy(seed)
         s.template = s.seed.seed
-        s.upstream = deepcopy(seed.upstream)
+        # Only internal read-only prefixes borrow the original storage state.
+        # A refresh validates and replaces the whole projection.
+        s.upstream = seed.upstream if _shared else deepcopy(seed.upstream)
         standalone = not s.template.plan["context"]["she_engine_vm_id"]
         inherited_ha = seed.current("LM01")
         host01 = s.template.plan["context"]["host_ids"][0]
@@ -77,7 +79,7 @@ class HostMaintenanceSession(Operations, Assessment):
             else seed_certificate(s.seed, now)
         )
         s.plan = s.plan_ref = s.cycle = s.cycle_ref = None
-        owner5 = s.upstream.to_dict()["record_id"]
+        owner5 = s.upstream._data["record_id"]
         s.upstream_ref = dict(owner=owner5, id=owner5)
         s.events, s.observations, s.actions, s.receipts, s.issues = {}, {}, {}, {}, {}
         s.reports, s.children = {}, {}
@@ -294,6 +296,7 @@ class HostMaintenanceSession(Operations, Assessment):
         memo = {
             id(self.seed): self.seed,
             id(self.template): self.template,
+            id(self.upstream): self.upstream,
             id(self._data["base"]): self._data["base"],
         }
         candidate = deepcopy(self, memo)
@@ -307,30 +310,40 @@ class HostMaintenanceSession(Operations, Assessment):
         return self.ref(event["id"])
 
     def historical_view(self, seq):
+        """Give callers a detached prefix they can edit without affecting replay."""
+        return self._historical_view(seq, shared=False)
+
+    def _historical_view(self, seq, *, shared=True):
+        """Only internal assessments can share prefixes in this generation."""
         require(
             type(seq) is int and 0 <= seq <= len(self.events),
             "Invalid historical cutoff.",
         )
-        cache = self.__dict__.setdefault("_history_cache", {})
-        if seq not in cache:
-            view = self._empty(
-                self.seed,
-                stamp(self._data["created_at"]),
-                self.owner,
-                self.certificate,
-                _shared=True,
-                _base=self._data["base"],
-                ruleset=self._data["host_maintenance"]["ruleset"],
-            )
-            view._trusted_prefix = True
-            for event in self._data["host_maintenance"]["events"][:seq]:
-                view._apply(deepcopy(event))
-                view._data["host_maintenance"]["events"].append(deepcopy(event))
-            view.retained_attempts = deepcopy(self.retained_attempts)
-            view._trusted_prefix = False
+        cache = self.__dict__.setdefault("_history_cache", {}) if shared else {}
+        if seq in cache:
+            return cache[seq]
+        base = self._data["base"]
+        view = self._empty(
+            self.seed,
+            stamp(self._data["created_at"]),
+            self.owner,
+            self.certificate,
+            _shared=shared,
+            _base=base if shared else deepcopy(base),
+            ruleset=self._data["host_maintenance"]["ruleset"],
+        )
+        view._trusted_prefix = True
+        for event in self._data["host_maintenance"]["events"][:seq]:
+            # _apply detaches the projected event from its journal entry.
+            entry = deepcopy(event)
+            view._apply(entry)
+            view._data["host_maintenance"]["events"].append(entry)
+        view.retained_attempts = deepcopy(self.retained_attempts)
+        view._trusted_prefix = False
+        if shared:
             view._history_cache = cache
             cache[seq] = view
-        return cache[seq]
+        return view
 
     def projection_bounds(self):
         keys = {

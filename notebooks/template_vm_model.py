@@ -199,7 +199,10 @@ class TemplateVMSession(Operations, Assessment):
             origin=origin,
             payload=deepcopy(payload),
         )
-        candidate = deepcopy(self)
+        # Reconciliation replaces storage only after validating its history.
+        # Copy the editable journal and projections, leaving its inputs in place.
+        memo = {id(self.base): self.base, id(self._data["base"]): self._data["base"]}
+        candidate = deepcopy(self, memo)
         candidate.apply_current_rules()
         journal = candidate._data["template_vm"]
         if candidate.current_rules and journal["ruleset"] == RULESET:

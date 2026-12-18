@@ -7,6 +7,7 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "notebooks"))
 
@@ -86,6 +87,50 @@ class SheMaintenanceTests(TestCase):
         )
         cls.before_activate = cls.full.historical_view(review["seq"] - 1)
         cls.loss = stamp(review["at"]) - timedelta(milliseconds=400)
+
+    def test_assessment_reads_storage_without_serializing_or_editing_history(self):
+        s = deepcopy(self.full)
+        original = s.to_dict()
+        storage = s.upstream
+        rows = storage.base.observations
+        # Only these three derived fields may change during the upstream check.
+        rows["E02|placement"]["values"].update(
+            dc_state="Uninitialized", storage_pending=True
+        )
+        rows["E03|host02"]["values"]["status"] = "Maintenance"
+        rows["E05|host02"]["values"]["local_maintenance"] = True
+        before = deepcopy(rows)
+        with patch.object(
+            type(storage), "to_dict", side_effect=AssertionError("full storage copy")
+        ):
+            self.assertFalse(storage.upstream_gaps(self.end, "host02"))
+            self.assertTrue(storage.upstream_gaps(self.end))
+            self.assertEqual(rows, before)
+            # Re-evaluate the unmodified practice run, including its frozen starts.
+            self.assertTrue(deepcopy(self.full).summary(self.end)["satisfied"])
+        self.assertEqual(s.to_dict(), original)
+
+    def test_prefix_edits_and_rejected_appends_cannot_change_retained_evidence(self):
+        s = deepcopy(self.full)
+        seq = len(s.events)
+        original = s.to_dict()
+        prefix = s.historical_view(seq)
+        self.assertEqual(prefix.to_dict(), original)
+        prefix.upstream.observations.clear()
+        prefix.seed.upstream.observations.clear()
+        prefix._data["base"]["record_id"] = "changed"
+        self.assertTrue(s.upstream.observations)
+        self.assertTrue(s.seed.upstream.observations)
+        self.assertTrue(s.summary(self.end)["satisfied"])
+        self.assertEqual(s.to_dict(), original)
+        for session in (s, s.seed, s.template):
+            with self.subTest(owner=session.owner):
+                before = session.to_dict()
+                with self.assertRaises(ValueError):
+                    session.append("cycle", {}, "synthetic", self.end)
+                self.assertEqual(before, session.to_dict())
+        self.assertEqual(s.to_dict(), original)
+        self.assertTrue(s.summary(self.end)["satisfied"])
 
     def test_same_guest_and_manager_with_distinct_ha_readers(self):
         s = self.full
